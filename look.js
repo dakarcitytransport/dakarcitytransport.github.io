@@ -375,7 +375,7 @@
   var ICONE_DE = { 'Déplacer':'⇄', 'Détacher':'✕' };
   function actionsClients(){
     var v2 = effectif() === 'v2';
-    [].forEach.call(document.querySelectorAll('#s-depart-detail .dep-cli-btns'), function(g){
+    [].forEach.call(document.querySelectorAll('#s-depart-detail .dep-cli-btns, #s-dep-depot-dakar .dep-cli-btns'), function(g){
       if(!v2){
         if(g.getAttribute('data-lk')){
           [].forEach.call(g.children, function(b){ if(b.hasAttribute('data-lk-orig')){ b.innerHTML = b.getAttribute('data-lk-orig'); b.removeAttribute('data-lk-orig'); b.removeAttribute('title'); } b.classList.remove('lk-main','lk-ico'); });
@@ -409,11 +409,12 @@
   }
   var obsAction = null;
   function surveillerActions(){
-    var zone = document.getElementById('s-depart-detail');
+    var zone = document.getElementById('s-depart-detail'), zone2 = document.getElementById('s-dep-depot-dakar');
     if(obsAction || !zone || !window.MutationObserver) return;
     var en = false;
     obsAction = new MutationObserver(function(){ if(en) return; en = true; try{ actionsClients(); }catch(e){} en = false; });
     obsAction.observe(zone, { childList:true, subtree:true });
+    if(zone2) obsAction.observe(zone2, { childList:true, subtree:true });   // le Dépôt Dakar a les mêmes cartes client
   }
 
   /* ---------- carrousel des départs, sur l'accueil (V2 seulement) ----------

@@ -512,6 +512,9 @@ html.look-v2 #s-depart-detail .dep-cli.dc-remis .cli-bd{background:rgba(26,138,9
 html.look-v2 #s-depart-detail .dep-cli.dc-attente{box-shadow:inset 0 0 0 2.5px rgba(224,140,30,.8) !important}
 html.look-v2 #s-depart-detail .dep-cli.dc-attente .cli-hd{background:linear-gradient(135deg,rgba(224,140,30,.42),rgba(224,140,30,.18)) !important}
 html.look-v2 #s-depart-detail .dep-cli.dc-attente .cli-bd{background:rgba(224,140,30,.16) !important}
+html.look-v2 #s-depart-detail .dep-cli.dc-alerte{box-shadow:inset 0 0 0 2.5px rgba(179,38,30,.8) !important}
+html.look-v2 #s-depart-detail .dep-cli.dc-alerte .cli-hd{background:linear-gradient(135deg,rgba(179,38,30,.38),rgba(179,38,30,.16)) !important}
+html.look-v2 #s-depart-detail .dep-cli.dc-alerte .cli-bd{background:rgba(179,38,30,.12) !important}
 
 /* ── clients d'une collecte : même carte que dans un container (bandeau / paiement / contenu / auteur-camion-bouton) ── */
 html.look-v2 #collecte-content .client-row:has(> .cr-hd){display:block !important;padding:0 !important;overflow:hidden;background:var(--lk-glass);border:1px solid var(--lk-edge) !important;border-radius:24px;margin:0 0 12px;box-shadow:var(--shadow);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4)}
@@ -1018,5 +1021,10 @@ out.append(r"""
 """)
 out.append(gen_dark_remap.css_sombre())
 out.append(TEINTES)
+# Le Dépôt Dakar a la même carte client que le container (28/11/2026) : on reprend ses règles de carte telles quelles
+_css = "\n".join(out)
+_dup = [l.replace('#s-depart-detail ', '#s-dep-depot-dakar ', 1) for l in _css.split("\n")
+        if l.startswith('html.look-v2 #s-depart-detail ') and ('.cli-' in l or '.dep-cli' in l)]
+out.append("/* ── Dépôt Dakar : mêmes cartes client que le container ── */\n" + "\n".join(_dup))
 open(sys.argv[1], 'w', encoding='utf-8').write("\n".join(out) + "\n")
 print('ok', len("\n".join(out)), 'octets')

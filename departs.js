@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.127';
+var DEP_VERSION = 'v2.22.128';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -13810,30 +13810,41 @@ function depRenderDepotDakar(){
         ? "depOuvrirFicheFranceDepuisDakar('"+x.clientId+"')"
         : "depOuvrirFicheClient('"+x.collecteId+"','"+x.clientId+"',false,true)");
     var info = _depInfoGardiennage(x.tsArrivee);
-    h += '<div class="dep-cli" style="cursor:pointer;'
-      + (info.alerte60 ? 'background:#FDECEC;border-color:#F3B8B8;' : '') + 'border-left:4px solid '
-      + (info.alerte60 ? '#B3261E' : (info.enRetard ? '#E0A030' : '#E0E0E0'))
-      + ';" onclick="'+clic+'">'
-      +   '<div class="dep-cli-n">'+esc(c.name || ((c.prenom||'')+' '+(c.nom||'')))
-      +     (x.depot ? ' <span style="font-size:10.5px;font-weight:700;color:#006b2d;">&#127970; D&eacute;p&ocirc;t direct</span>' : '')
-      +     (x.france ? ' <span style="font-size:10.5px;font-weight:700;color:#1a237e;">&#9992;&#65039; France</span>' : '')
-      +     (c.livraisonDakar
-              ? ' <span style="font-size:10.5px;font-weight:700;color:#4A2E8A;">&#128666; Livraison</span>'
-              : ' <span style="font-size:10.5px;font-weight:700;color:#8A5200;">&#127978; Retrait</span>')+'</div>'
-      +   '<div style="font-size:11px;color:#999;margin:2px 0 6px;">Venu de <b style="color:#555;">'+esc(nomDepart(x.departId)||'—')+'</b>'
-      +     (x.tsArrivee ? (' &middot; arriv&eacute; le '+esc(dateHeureFr(x.tsArrivee))) : '') + '</div>'
-      +   '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">'
-      +     _depBadgeDepotDakar(c, x.tsArrivee)
-      +     _depPastillePaiementDakar(c)
+    // 28/11/2026 — Cobey : « ici, ce n'est pas la même présentation de prix que dans les autres interfaces » → même carte que dans un container :
+    // bandeau (place, nom, prix) puis bloc TOTAL / PAYÉ / RESTE, colis, boutons. Contour rouge (alerte 60 j) ou orange (gardiennage) conservés.
+    var _clsDd = info.alerte60 ? ' dc-alerte' : (info.enRetard ? ' dc-attente' : '');
+    var _tags = (x.depot ? ' <span style="font-size:10.5px;font-weight:700;color:#006b2d;">&#127970; D&eacute;p&ocirc;t direct</span>' : '')
+      + (x.france ? ' <span style="font-size:10.5px;font-weight:700;color:#1a237e;">&#9992;&#65039; France</span>' : '')
+      + (c.livraisonDakar
+          ? ' <span class="cli-liv2">&#128666; Livraison</span>'
+          : ' <span style="font-size:10.5px;font-weight:700;color:#8A5200;">&#127978; Retrait</span>');
+    h += '<div class="dep-cli' + _clsDd + '" style="cursor:pointer;' + (info.alerte60 ? 'background:#FDECEC;border-color:#F3B8B8;' : '') + '" onclick="'+clic+'">'
+      +   '<div class="cli-hd ' + _depEtatCarte(c, x) + '">'
+      +     '<div class="dep-cli-n">' + _depPastilleRang(c, x.departId)
+      +       '<span class="cli-nom">' + esc(c.name || ((c.prenom||'')+' '+(c.nom||''))) + '</span>'
+      +       '<span class="cli-tags">' + _tags + '</span></div>'
+      +     '<div class="dep-cli-s" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px;">'
+      +       '<span class="cli-px">' + (c.prixADefinir ? '&agrave; d&eacute;finir' : ((parseFloat(c.prix)||0) + ' &euro;')) + '</span>'
+      +       _depLienTelIcone(c.tel) + '</div>'
       +   '</div>'
-      +   '<div class="dep-cli-btns" style="margin-top:10px;">'
-      +     '<button class="dep-cli-btn" style="background:#EAF7EE;border-color:#C8E6D0;color:#006b2d;" '
-      +       (x.france
-          ? 'onclick="event.stopPropagation();depOuvrirFactureFrance(\''+x.clientId+'\',false,false,true)"'
-          : 'onclick="event.stopPropagation();depOuvrirFacture(\''+(x.collecteId||'')+'\',\''+x.clientId+'\','+(x.depot?'true':'false')+',false,false,false,\'\',false,true)"')
-      +       '>&#129534; Facture</button>'
-      +     '<button class="dep-cli-btn" style="background:#F3EFFF;border-color:#D9C8F5;color:#6d28d9;" '
-      +       'onclick="event.stopPropagation();depOuvrirPhotosRapide(\''+(x.collecteId||'')+'\',\''+x.clientId+'\','+(x.depot?'true':'false')+','+(x.france?'true':'false')+')">&#128247; Photos</button>'
+      +   '<div class="cli-bd">'
+      +     (typeof _htmlBlocPrix === 'function' ? _htmlBlocPrix(c, !!x.france) : _depPastillePaiementDakar(c))
+      +     '<div style="font-size:11px;color:#999;margin:2px 0 4px;">Venu de <b style="color:#555;">'+esc(nomDepart(x.departId)||'—')+'</b>'
+      +       (x.tsArrivee ? (' &middot; arriv&eacute; le '+esc(dateHeureFr(x.tsArrivee))) : '') + '</div>'
+      +     '<div class="cli-b1" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">' + _depBadgeDepotDakar(c, x.tsArrivee) + '</div>'
+      +     (String(c.colis || '').trim()
+            ? ('<div class="cli-ct"><span class="cli-n">' + (parseInt(c.nb, 10) > 0 ? parseInt(c.nb, 10) : '&#128230;') + '</span>'
+               + '<span class="cli-t">' + esc(String(c.colis).trim()) + '</span></div>')
+            : '')
+      +     '<div class="dep-cli-btns" style="margin-top:10px;">'
+      +       '<button class="dep-cli-btn" style="background:#EAF7EE;border-color:#C8E6D0;color:#006b2d;" '
+      +         (x.france
+            ? 'onclick="event.stopPropagation();depOuvrirFactureFrance(\''+x.clientId+'\',false,false,true)"'
+            : 'onclick="event.stopPropagation();depOuvrirFacture(\''+(x.collecteId||'')+'\',\''+x.clientId+'\','+(x.depot?'true':'false')+',false,false,false,\'\',false,true)"')
+      +         '>&#129534; Facture</button>'
+      +       '<button class="dep-cli-btn" style="background:#F3EFFF;border-color:#D9C8F5;color:#6d28d9;" '
+      +         'onclick="event.stopPropagation();depOuvrirPhotosRapide(\''+(x.collecteId||'')+'\',\''+x.clientId+'\','+(x.depot?'true':'false')+','+(x.france?'true':'false')+')">&#128247; Photos</button>'
+      +     '</div>'
       +   '</div>'
       + '</div>';
   });

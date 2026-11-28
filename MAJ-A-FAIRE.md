@@ -7281,3 +7281,10 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Cause : quand une carte a deux boutons d'action (ex. « Prévenu » et « Relancé — date »), le 2e devenait une petite icône de la grille à 3 colonnes alors que son texte est long.
 - `look.js` : tout 2e bouton d'action (Relancer/Relancé/Prévenir/Prévenu/Demander un avis…) reçoit la classe `lk-long` → pleine largeur, texte qui passe à la ligne ; `look-v2.css` : `.lk-long` et `.lk-ico{min-width:0;overflow:hidden}` (généré par `tools/gen_look_css.py`).
 - Testé (faux Firebase, capture V2) : carte avec « Prévenir (arrivé) » + « Relancé — 18/11 à 22h09 » + Facture + Photos : le bouton « Relancé » est sur sa propre ligne, entier.
+
+## 28/11/2026 — v3.99.400 (departs.js v2.22.128, look.js, look-v2.css) — Dépôt Dakar : même carte client que le container
+- Cobey (capture Dépôt Dakar) : « ici, ce n'est pas la même présentation de prix que dans les autres interfaces » → « ok ».
+- Avant : une pastille « ✅ Soldé · 600 € / ◐ Reste … / ❌ Non payé » (format d'octobre, v2.21.6).
+- Maintenant, `depRenderDepotDakar` rend la même carte que le container : bandeau (place N°, nom, tags Dépôt direct / France / Retrait / Livraison, téléphone), bloc de prix `_htmlBlocPrix` (TOTAL / PAYÉ / RESTE, COLIS / LIVRAISON, « TOTAL PAYÉ ✓ »), « Venu de … », décompte de gardiennage, colis, boutons Facture / Photos côte à côte. Contour orange (gardiennage en cours) ou rouge (alerte 60 jours : `dc-alerte`).
+- `tools/gen_look_css.py` : règles de carte client du container reprises pour `#s-dep-depot-dakar` ; `look.js` : rangement des boutons (`actionsClients`) aussi dans cet écran.
+- Testé (faux Firebase, capture V2) : clients payé / non payé / en retard de gardiennage avec la nouvelle carte.
