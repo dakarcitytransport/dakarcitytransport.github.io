@@ -72,7 +72,7 @@ if(/[?&]facture=/.test(location.search)){
 (function(){ try{ var t=localStorage.getItem('dct_look_test'), c=localStorage.getItem('dct_look_cache'), v=(t==='v1'||t==='v2')?t:c;
   var h=document.documentElement; if(v==='v2') h.classList.add('look-v2'); h.setAttribute('data-mode', localStorage.getItem('dct_look_mode')||'auto'); }catch(e){} })();
 </script>
-<link rel="stylesheet" href="look-v2.css?v=3.99.406">
+<link rel="stylesheet" href="look-v2.css?v=3.99.407">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -2296,7 +2296,7 @@ function _fusionnerListeCollectes(distant, local, supprimees){
 
 // ===== FIN FIREBASE =====
 
-var APP_VERSION = 'v3.99.406';
+var APP_VERSION = 'v3.99.407';
 var APP_UPDATE = '19/08/2026 à 13:40';
 var COLLABS = [
   {id:'IS',name:'Issyaka',   bg:'#FFE8CC',color:'#A04800'},
@@ -10281,6 +10281,8 @@ function saveClientConfirme(){
   window.dctContacts[ckey]={civilite:_civDct.f,prenom:prenom,nom:nom,name:_composeNom(_civDct.f,prenom,nom),tel:tel.trim(),tel2:tel2,adresse:adresse.trim(),infos:infos,ville:ville.trim(),cp:cp,dept:dept,by:currentUser.name};
   addActivity('➕',currentUser.bg,'<strong style="color:'+currentUser.color+'">'+currentUser.name+'</strong> a ajouté <strong>'+prenom+' '+nom+'</strong> — '+colis+' — '+prix+' €'+_sufColl(),"À l'instant");
   sauvegarder();
+  // Case « À rappeler » (rappels.js) : si ce client vient d'une fiche à rappeler, elle se ferme toute seule avec sa trace.
+  try{ if(typeof window._rappelApresClient==='function') window._rappelApresClient(currentCollecteId,id); }catch(e){ console.error('rappels',e); }
   var t2=document.getElementById('toast-add');
   if(t2){t2.textContent='✅ '+prenom+' '+nom+' ajouté !';t2.className='toast toast-success show';setTimeout(function(){t2.classList.remove('show');goTo('s-collecte');renderCollecteContent();renderCollectesList();},1500);}
 }
@@ -16533,5 +16535,6 @@ setTimeout(function(){
 <script>document.write('<script src="bandeau.js?v=' + encodeURIComponent(APP_VERSION) + '"><\/script>');</script>
 <script>document.write('<script src="objectifs.js?v=' + encodeURIComponent(APP_VERSION) + '"><\/script>');</script>
 <script>document.write('<script src="bilans.js?v=' + encodeURIComponent(APP_VERSION) + '"><\/script>');</script>
+<script>document.write('<script src="rappels.js?v=' + encodeURIComponent(APP_VERSION) + '"><\/script>');</script>
 </body>
 </html>

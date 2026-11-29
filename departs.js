@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.130';
+var DEP_VERSION = 'v2.22.131';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -2261,6 +2261,7 @@ var DEP_CASES = [
   { cle:'depot',    el:'dep-case-depot'    },
   { cle:'stockage', el:'dep-case-stockage' },
   { cle:'futs',     el:'dep-case-futs'     },
+  { cle:'rappel',   el:'dep-case-rappel'   },   // 29/11/2026 : clients à rappeler (rappels.js), ouverte à tout le monde
   { cle:'devis',    el:'dep-case-devis'    },
   { cle:'factureManuelle', el:'dep-case-fm' },
   { cle:'fidelite', el:'dep-case-fid' },
@@ -2283,7 +2284,7 @@ var DEP_CASES_TOUTES = DEP_CASES.map(function(c){ return c.cle; });
 
 // Ce que les collaborateurs voyaient déjà : tout sauf les quatre cases
 // de la direction. C'est le repli, donc personne ne perd un accès.
-var DEP_CASES_TERRAIN = ['client','collecte','france','depot','devis','articles','qr','archive','planning'];
+var DEP_CASES_TERRAIN = ['client','collecte','france','depot','devis','articles','qr','archive','planning','rappel'];
 
 // v2.20.0 : « programme de fidélité » — liste de TOUS les clients et leurs
 // remises, réservée à la direction et au Bureau (voir plus bas,
@@ -2307,7 +2308,7 @@ var DEP_CASES_TERRAIN = ['client','collecte','france','depot','devis','articles'
    v2.20.50 : « departs » s'y ajoute aussi — Cobey, le 12/10/2026 :
    « Aminata de Bureau, on lui rajoute la case de départ. » */
 var DEP_CASES_BUREAU = ['devis','articles','client','collecte','france','depot','stockage','futs',
-                        'qr','archive','stats','planning','annonce','factureManuelle','fidelite','departs'];
+                        'qr','archive','stats','planning','annonce','factureManuelle','fidelite','departs','rappel'];
 
 var DEP_CASES_PAR_ID = { AM:DEP_CASES_BUREAU };
 
@@ -3189,6 +3190,12 @@ function injecterEcrans(){
   +         '<div class="dep-case-ico">&#128738;&#65039;</div>'
   +         '<div class="dep-case-tit" style="color:#1565A8;">F&Ucirc;TS</div>'
   +         '<div class="dep-case-sub" id="dep-case-sub-futs">&mdash;</div>'
+  +       '</div>'
+  // 29/11/2026 — Clients à rappeler (Cobey) : ouvert à tout le monde, voir rappels.js.
+  +       '<div class="dep-case" id="dep-case-rappel" style="background:#FBE5E1;" onclick="depOuvrirEspaceRappels()">'
+  +         '<div class="dep-case-ico">&#128222;</div>'
+  +         '<div class="dep-case-tit" style="color:#C0392B;">&Agrave; RAPPELER</div>'
+  +         '<div class="dep-case-sub" id="dep-case-sub-rappel">&mdash;</div>'
   +       '</div>'
   // v1.19.85 : nouveau carré DEVIS, ouvert à tout le monde (retour de
   // Cobey du 29/08/2026) — permet d'établir un devis avant même
@@ -6065,6 +6072,9 @@ window.depRenderEspaces = function(){
     sft.innerHTML = (stF.achetes + stF.vendus) === 0 ? 'Aucun f&ucirc;t'
       : '<b style="color:#1565A8;">' + stF.restants + '</b> au d&eacute;p&ocirc;t<br><b style="color:#B8720C;">' + stF.chezNb + '</b> chez les clients';
   }
+
+  // Case À RAPPELER (rappels.js)
+  try{ if(typeof window._rappelsSousTitre === 'function') window._rappelsSousTitre(); }catch(e){}
 
   // Case DEVIS (v1.19.85)
   var sdv = $('dep-case-sub-devis');
