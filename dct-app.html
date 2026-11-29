@@ -72,7 +72,7 @@ if(/[?&]facture=/.test(location.search)){
 (function(){ try{ var t=localStorage.getItem('dct_look_test'), c=localStorage.getItem('dct_look_cache'), v=(t==='v1'||t==='v2')?t:c;
   var h=document.documentElement; if(v==='v2') h.classList.add('look-v2'); h.setAttribute('data-mode', localStorage.getItem('dct_look_mode')||'auto'); }catch(e){} })();
 </script>
-<link rel="stylesheet" href="look-v2.css?v=3.99.403">
+<link rel="stylesheet" href="look-v2.css?v=3.99.404">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -2228,7 +2228,7 @@ function sauvegarderFirebase(){
       Object.keys(clientsParCollecte).forEach(function(id){
         if(supp[id] || !existe[id]) return;
         var js = JSON.stringify(clientsParCollecte[id]);
-        if(js !== _baseSync.clients[id]){ maj['clients/'+id] = clientsParCollecte[id]; _baseSync.clients[id] = js; }
+        if(js !== _baseSync.clients[id]){ _prevuAvantEcriture(id, _baseSync.clients[id]); maj['clients/'+id] = clientsParCollecte[id]; _baseSync.clients[id] = js; }
       });
       Object.keys(dispatchParCollecte).forEach(function(id){
         if(supp[id] || !existe[id]) return;
@@ -2296,7 +2296,7 @@ function _fusionnerListeCollectes(distant, local, supprimees){
 
 // ===== FIN FIREBASE =====
 
-var APP_VERSION = 'v3.99.403';
+var APP_VERSION = 'v3.99.404';
 var APP_UPDATE = '19/08/2026 à 13:40';
 var COLLABS = [
   {id:'IS',name:'Issyaka',   bg:'#FFE8CC',color:'#A04800'},
@@ -9824,6 +9824,7 @@ var DCT_MSG_CONNEXION = '⚠️ Connexion impossible. Vérifiez le réseau et r�
 function finalisLogin(collab){
   // v3.99.136 : les écoutes de données démarrent maintenant, pas avant le PIN.
   try{ _demarrerEcoutesApresPin(); }catch(e){ console.error('écoutes après PIN', e); }
+  try{ _ecouterPrevu(); }catch(e){ console.error('prévu', e); }
   // Afficher écran de chargement et charger les données fraîches depuis Firebase
   var loadScreen = document.getElementById('login-loading-screen');
   if(loadScreen) loadScreen.classList.add('show');
@@ -10078,7 +10079,7 @@ function makeCollecteCard(c){
       Object.keys(tkc).forEach(function(k){ var v=tkc[k]&&tkc[k].validated; if(!v) return; (Array.isArray(v)?v:Object.keys(v).map(function(i){return v[i];})).forEach(function(id){ ramC+=(cc[id]&&cc[id].prix)||0; }); });
     }catch(e){}
     ramC=Math.round(ramC*100)/100;
-    totalTxt='<div class="collecte-stat">🕒 Prévu <span style="color:#3b82f6;">'+total+' €</span></div><div class="collecte-stat">✅ Ramassé <span style="color:#12a05c;">'+ramC+' €</span></div>';
+    totalTxt='<div class="collecte-stat">🕒 Prévu <span style="color:#3b82f6;">'+prevuDe(c)+' €</span></div><div class="collecte-stat">✅ Ramassé <span style="color:#12a05c;">'+ramC+' €</span></div>';
   }
   stats.innerHTML='<div class="collecte-stat"><span>'+nb+'</span> client'+(nb!==1?'s':'')+'</div>'+totalTxt+dispBadge;
   card.appendChild(stats);
@@ -11061,6 +11062,50 @@ function renderCollecteContent(){
   else renderDispatchTab();
 }
 
+/* Prévu figé (Cobey, 29/11/2026) : « le prix prévu reste fixe à la fin de la journée du samedi à 00h : tout changement à partir de dimanche, en positif ou
+   en négatif, ne touche plus le prévu ; on compare avec le ramassé ». Le prévu d'une collecte est gelé la première fois qu'on la touche le jour J (ou après) :
+   - à la première sauvegarde d'un changement de ce jour-là, avec les prix tels que la base les avait juste avant (_baseSync) ;
+   - sinon, à la première fois qu'on la regarde ce jour-là (prix du moment).
+   Stocké dans dct/prevu/<collecte> = { total, n, ts }. Une collecte sans trace (à venir, ou passée avant cette mise à jour) garde le total du moment. */
+window.prevuFige = window.prevuFige || {};
+var _prevuEcoute = false;
+function _ecouterPrevu(){
+  if(_prevuEcoute || !db || !firebaseReady) return; _prevuEcoute = true;
+  db.ref('dct/prevu').on('value', function(s){
+    window.prevuFige = s.val() || {};
+    try{ majBarreCollecte(); var a=document.querySelector('.screen.active'); if(a && a.id==='s-home') renderCollectesList(); }catch(e){}
+  }, function(e){ console.error('prevu', e); });
+}
+function _aujourdhuiParis(){ try{ return new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Paris'}); }catch(e){ return new Date().toISOString().slice(0,10); } }
+function _collecteJourJ(c){
+  try{ var iso = typeof window._depIsoDeCollecte==='function' ? window._depIsoDeCollecte(c) : ''; return !!iso && iso <= _aujourdhuiParis(); }catch(e){ return false; }
+}
+function _figerPrevu(id, jsAvant){
+  try{
+    if(window.prevuFige[id] || !db || !firebaseReady) return;
+    var cl = jsAvant ? JSON.parse(jsAvant) : (clientsParCollecte[id]||{}), tot = 0, n = 0;
+    Object.keys(cl||{}).forEach(function(k){ if(cl[k]){ tot += parseFloat(cl[k].prix)||0; n++; } });
+    var rec = { total: Math.round(tot*100)/100, n: n, ts: Date.now() };
+    window.prevuFige[id] = rec;
+    db.ref('dct/prevu/'+id).transaction(function(cur){ return cur ? undefined : rec; }).then(function(r){ try{ var v=r.snapshot.val(); if(v) window.prevuFige[id]=v; }catch(e){} }).catch(function(e){ console.error('prevu figé', e); });
+  }catch(e){ console.error('prevu figé', e); }
+}
+// Avant d'écrire un changement de clients : si c'est le jour J et que le prévu n'est pas encore gelé, on le gèle avec les prix d'avant.
+function _prevuAvantEcriture(id, jsAvant){
+  try{
+    if(window.prevuFige[id] || !jsAvant) return;
+    var c = (collectes||[]).find(function(x){ return x && x.id===id; });
+    if(c && _collecteJourJ(c)) _figerPrevu(id, jsAvant);
+  }catch(e){}
+}
+// Le prévu à afficher pour une collecte.
+function prevuDe(c){
+  var cl = clientsParCollecte[c.id]||{}, tot = Object.values(cl).reduce(function(s,x){ return s+(parseFloat(x&&x.prix)||0); },0);
+  var f = window.prevuFige && window.prevuFige[c.id];
+  if(f && typeof f.total==='number') return f.total;
+  if(c.statut==='en_cours' && _collecteJourJ(c)) _figerPrevu(c.id, null);   // première fois qu'on la regarde le jour J
+  return Math.round(tot*100)/100;
+}
 // Barre verte de la collecte. Cobey (29/11/2026) : « en cours de semaine c'est bien d'avoir ce chiffre car on peut prévisualiser ce qu'on va
 // toucher ; mais lors de la collecte ça porte à confusion : on a l'impression que c'est ce qu'on a ramassé » → « Prévu » (tous les clients
 // inscrits) ; le jour de la collecte (et après), « Ramassé » à côté : seulement les clients validés par un chauffeur.
@@ -11070,7 +11115,7 @@ function majBarreCollecte(){
     var total=Object.values(cls).reduce(function(s,x){return s+(x.prix||0);},0);
     var ram=Object.keys(trks).reduce(function(s,k){return s+getTruckCollected(k,trks,cls);},0);
     var fmt=function(n){ return (Math.round(n*100)/100)+' €'; };
-    var st=document.getElementById('sbar-total'); if(st) st.textContent=fmt(total);
+    var st=document.getElementById('sbar-total'); if(st) st.textContent=fmt(c?prevuDe(c):total);
     var w=document.getElementById('sbar-ram-w'), r=document.getElementById('sbar-ram');
     var jour=!!c && c.statut!=='a_venir';
     if(w) w.style.display=jour?'':'none';

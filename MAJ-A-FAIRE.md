@@ -7310,3 +7310,10 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Cobey : « mais dans l'interface des collectes, t'as pas fait de changement ? » → « okok ».
 - `makeCollecteCard` : carte « À venir » inchangée (clients · total) ; carte « En cours » ou terminée : « 🕒 Prévu 5 935 € » (bleu) et « ✅ Ramassé 5 485 € » (vert, clients validés par un chauffeur dans les camions de cette collecte).
 - Testé (faux Firebase, capture V2) : en cours 5 clients, Prévu 500 € / Ramassé 200 € ; à venir : 0 clients · 0 €.
+
+## 29/11/2026 — v3.99.404 (dct-app.html) — Prévu figé le jour de la collecte
+- Cobey : « le montant prévu peut changer le jour de la collecte, car un client peut envoyer plus ou moins de colis » → « le prix prévu reste fixe à la fin de la journée du samedi à 00h : tout changement à partir de dimanche, en positif ou négatif » → (on retire la ligne « Écart » : « la 2 ») → « ok fais » ; « ça sera rétroactif sur la collecte d'aujourd'hui ? » → non.
+- Le prévu d'une collecte est gelé la première fois qu'on la touche le jour J (ou après) : à la première sauvegarde d'un changement de ce jour-là (avec les prix d'avant, `_baseSync`), sinon à la première fois qu'on la regarde ce jour-là (prix du moment). Stocké dans `dct/prevu/<collecte>` = { total, n, ts } (transaction : jamais écrasé). Fonctions : `_figerPrevu`, `_prevuAvantEcriture` (dans `sauvegarderFirebase`), `prevuDe`, `_ecouterPrevu`.
+- Barre de la collecte et carte « En cours » : « Prévu » = total figé ; « Ramassé » = prix du moment des clients validés. Une collecte à venir ou sans trace garde le total du moment. Pas de ligne « Écart » : on compare Prévu et Ramassé.
+- Limite : collecte du 29/11 → gelée à la première ouverture après la mise à jour (les prix de samedi soir n'ont pas été gardés) ; exact dès le 6 décembre.
+- Testé (faux Firebase) : gel à la première consultation ; prix 100→160 le jour J : prévu inchangé, ramassé monte ; premier changement avant toute consultation : gel avec les prix d'avant.
