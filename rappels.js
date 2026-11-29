@@ -67,7 +67,8 @@
       var el = $('dep-case-sub-rappel'); if(!el) return;
       var l = liste().filter(function(r){ return r.statut === 'a_rappeler' || r.statut === 'en_appel'; });
       var urgent = l.filter(function(r){ return r.rappelAvant && String(r.rappelAvant) <= auj(); }).length;
-      el.innerHTML = l.length === 0 ? 'Aucun client<br>à rappeler' : '<b style="color:#C0392B;">' + l.length + '</b> à rappeler' + (urgent ? '<br><span style="color:#C0392B;font-weight:800;">' + urgent + ' urgent' + (urgent > 1 ? 's' : '') + '</span>' : '');
+      var decider = l.filter(function(r){ return r.statut === 'a_rappeler' && (r.tentatives || 0) >= 3; }).length;
+      el.innerHTML = l.length === 0 ? 'Aucun client<br>à rappeler' : '<b style="color:#C0392B;">' + l.length + '</b> à rappeler' + (urgent ? '<br><span style="color:#C0392B;font-weight:800;">' + urgent + ' urgent' + (urgent > 1 ? 's' : '') + '</span>' : '') + (decider ? '<br><span style="color:#B45A00;font-weight:800;">' + decider + ' à décider</span>' : '');
     }catch(e){}
   }
   window._rappelsSousTitre = majSous;
@@ -92,7 +93,9 @@
     var lock = enAppelPar(r), mien = lock && r.appel.parId === moi().id;
     var perdu = lock && (Date.now() - (r.appel.debut || 0) > DUREE_VERROU);
     var urgent = r.statut === 'a_rappeler' && r.rappelAvant && String(r.rappelAvant) <= auj();
-    var h = '<div class="rp-carte' + (urgent ? ' urg' : '') + '" data-rp="' + esc(r.id) + '"><div class="rp-l1"><b>' + esc(nomAff(r)) + '</b>' + (r.tentatives ? '<span class="rp-chip o">' + r.tentatives + ' tentative' + (r.tentatives > 1 ? 's' : '') + '</span>' : '') + '</div>'
+    var nbApp = traces(r).filter(function(e){ return e.type === 'resultat'; }).length;
+    var decider = r.statut === 'a_rappeler' && (r.tentatives || 0) >= 3, refusRappel = r.statut === 'clos' && r.resultat === 'refus' && nbApp >= 2;
+    var h = '<div class="rp-carte' + (urgent || decider ? ' urg' : '') + '" data-rp="' + esc(r.id) + '"><div class="rp-l1"><b>' + esc(nomAff(r)) + '</b>' + (r.tentatives ? '<span class="rp-chip o">' + r.tentatives + ' tentative' + (r.tentatives > 1 ? 's' : '') + '</span>' : '') + '</div>'
       + '<div class="rp-tel">📞 ' + esc(r.tel || '—') + '</div>'
       + '<div class="rp-l2"><span class="rp-chip">' + esc(MOTIFS[r.motif] || 'Motif non précisé') + '</span>' + (r.envoi ? ' <span>📦 ' + esc(r.envoi) + '</span>' : '') + '</div>'
       + ((r.prixPropose || r.prixVoulu) ? '<div class="rp-l2">💶 ' + (r.prixPropose ? 'proposé ' + esc(r.prixPropose) + ' €' : '') + (r.prixPropose && r.prixVoulu ? ' · ' : '') + (r.prixVoulu ? 'il voulait ' + esc(r.prixVoulu) + ' €' : '') + '</div>' : '')
@@ -105,6 +108,10 @@
     } else {
       h += '<div class="rp-fin">' + (r.resultat === 'envoie' ? '✅ A envoyé' + (r.cliCol ? ' · client créé dans la collecte' : '') : '❌ Pas intéressé' + (r.raison ? ' · ' + esc(RAISONS[r.raison] || r.raison) : '')) + '</div>';
     }
+    if(decider) h += '<div class="rp-lock pb">⚠️ ' + r.tentatives + ' tentatives sans réponse : à supprimer ou à garder ?</div>';
+    if(refusRappel) h += '<div class="rp-lock pb">⚠️ Refus encore après rappel : à supprimer ?</div>';
+    // supprimable par tout le monde : « pas intéressé » ou au moins une tentative sans réponse (jamais en cours d'appel, ni un client qui a envoyé)
+    if((r.statut === 'a_rappeler' && (r.tentatives || 0) >= 1) || (r.statut === 'clos' && r.resultat === 'refus')) h += '<button type="button" class="rp-btn g" data-rp-suppr="' + esc(r.id) + '">🗑️ Supprimer cette fiche</button>';
     return h + '</div>';
   }
   function pageHtml(){
@@ -123,6 +130,21 @@
     var z = $('rp-page'); if(!z) return;
     var a = document.querySelector('.screen.active'); if(!a || a.id !== 's-rappels') return;
     var h = pageHtml(); if(z.getAttribute('data-sig') === h) return; z.setAttribute('data-sig', h); z.innerHTML = h;
+  }
+
+  /* ---------- supprimer (tout le monde) : la fiche part dans la Corbeille de 30 jours ---------- */
+  function supprimer(id){
+    var r = data[id]; if(!r || !pret()) return;
+    if(r.statut === 'en_appel'){ toast('📞 Cette fiche est en cours d’appel.'); return; }
+    if(r.statut === 'clos' && r.resultat === 'envoie'){ toast('✅ Ce client a envoyé : la fiche reste en historique.'); return; }
+    if(!window.confirm('Supprimer la fiche de ' + nomAff(r) + ' (' + (r.tel || '') + ') ? Elle reste 30 jours dans la Corbeille.')) return;
+    var raison = r.statut === 'clos' ? 'pas intéressé' : (r.tentatives || 0) + ' tentative' + ((r.tentatives || 0) > 1 ? 's' : '') + ' sans réponse';
+    var copie = JSON.parse(JSON.stringify(r)); delete copie.id;
+    try{ if(typeof window._depCorbeille === 'function') window._depCorbeille('rappel', id, { titre: nomAff(r) + ' · ' + (r.tel || ''), sous: 'À rappeler · ' + raison, conteneur: '', ecritures: [{ p: K + '/' + id, v: copie }] }); }catch(e){ console.error('rappels : corbeille', e); }
+    ref(id).remove().then(function(){
+      try{ var u = user(); if(typeof addActivity === 'function') addActivity('🗑️', u.bg, '<strong style="color:' + (u.color || '#333') + '">' + esc(moi().nom) + '</strong> a supprimé la fiche à rappeler <strong>' + esc(nomAff(r)) + '</strong> (' + esc(r.tel || '') + ') — ' + raison); }catch(e){}
+      toast('🗑️ Fiche supprimée (Corbeille 30 jours)');
+    }).catch(function(e){ toast('❌ Échec : ' + ((e && e.message) || 'refusé')); });
   }
 
   /* ---------- fenêtres ---------- */
@@ -301,7 +323,8 @@
 
   /* ---------- clics ---------- */
   document.addEventListener('click', function(e){
-    var t = e.target.closest ? e.target.closest('[data-rp-prendre],[data-rp-appel],[data-rp-liberer],[data-rp-onglet],[data-rp-res],#rp-nouveau,.rp-carte') : null; if(!t) return;
+    var t = e.target.closest ? e.target.closest('[data-rp-suppr],[data-rp-prendre],[data-rp-appel],[data-rp-liberer],[data-rp-onglet],[data-rp-res],#rp-nouveau,.rp-carte') : null; if(!t) return;
+    if(t.hasAttribute('data-rp-suppr')){ e.stopPropagation(); supprimer(t.getAttribute('data-rp-suppr')); return; }
     if(t.id === 'rp-nouveau'){ ouvrirInscription(); return; }
     if(t.hasAttribute('data-rp-onglet')){ onglet = t.getAttribute('data-rp-onglet'); rendre(); return; }
     if(t.hasAttribute('data-rp-prendre')){ prendre(t.getAttribute('data-rp-prendre')); return; }
@@ -340,5 +363,5 @@
     + '#rp-page .rp-lock{background:#e8f0fd;color:#1a4fa0;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:12.5px}#rp-page .rp-lock.pb{background:#fff3e0;color:#b45a00;font-weight:700}#rp-page .rp-fin{margin-top:8px;font-weight:800;font-size:13px}';
   document.head.appendChild(st);
 
-  window.rappels = { liste: liste, _test: { data: function(){ return data; }, prendre: prendre, terminer: terminer, enregistrer: enregistrer, ouvrirAppel: ouvrirAppel } };
+  window.rappels = { liste: liste, _test: { data: function(){ return data; }, prendre: prendre, terminer: terminer, supprimer: supprimer, enregistrer: enregistrer, ouvrirAppel: ouvrirAppel } };
 })();

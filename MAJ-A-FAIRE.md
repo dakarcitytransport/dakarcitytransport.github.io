@@ -7344,3 +7344,10 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - `dct-app.html` : `saveClientConfirme` appelle `window._rappelApresClient` ; icône V2 (`rappel`) dans `tools/gen_look_css.py`.
 - Testé (faux Firebase, Playwright) : case visible, inscription (numéro seul), doublon, « Je le rappelle » (fenêtre non fermable, clic à côté sans effet), pas de réponse (tentative 1), fiche verrouillée par Samba vue par un autre, il envoie (fiche client pré-remplie, fenêtre qui revient si on quitte la fiche, fiche close avec le client créé), historique complet.
 - Pas fait : choix « Dépôt direct / France » pour « Il envoie » (collecte seulement), alerte « 3 tentatives » pour Eric, notification téléphone.
+
+## 29/11/2026 — v3.99.408 (rappels.js, departs.js v2.22.132, dct-app.html) — À rappeler : suppression par tout le monde, alertes « à décider »
+- Cobey : « on peut supprimer un client qui n'est pas intéressé ou sans réponse » → « tout le monde peut supprimer » → « ok fais ».
+- Bouton **🗑️ Supprimer cette fiche** (tout le monde, avec confirmation) sur les fiches « pas intéressé » et celles avec au moins 1 tentative sans réponse. Jamais sur une fiche en cours d'appel, ni sur « il envoie » (elle garde le lien avec le client créé).
+- La fiche supprimée va dans la **Corbeille de 30 jours** (nouvelle section « Clients à rappeler » dans `DEP_CORB_SECTIONS`, rétablissement par la Corbeille de Réglages) + une ligne dans l'Activité (« X a supprimé la fiche à rappeler … — pas intéressé / N tentatives sans réponse »).
+- Alertes : **3 tentatives sans réponse** → « à supprimer ou à garder ? » (contour rouge, compteur « N à décider » sur la case de l'accueil) ; **refus encore après rappel** → « à supprimer ? ». Rien n'est supprimé automatiquement.
+- Testé (faux Firebase) : alertes et boutons selon l'état de 5 fiches (3 tentatives, refus après rappel, envoyé, en appel, neuve) ; suppression → fiche retirée, copie en corbeille, ligne d'Activité ; fiche en appel refusée.

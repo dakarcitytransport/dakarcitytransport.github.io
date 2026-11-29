@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.131';
+var DEP_VERSION = 'v2.22.132';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -28564,6 +28564,7 @@ var DEP_CORB_SECTIONS = [
   { cle:'client',   ico:'&#128100;', titre:'Clients',             types:['clientFr', 'clientCol', 'clientDepot'], parConteneur:true },
   { cle:'photo',    ico:'&#128247;', titre:'Photos des colis',    types:['photoColis'] },
   { cle:'contact',  ico:'&#128210;', titre:'Contacts du carnet',  types:['contact'] },
+  { cle:'rappel',   ico:'&#128222;', titre:'Clients à rappeler', types:['rappel'] },
   { cle:'facture',  ico:'&#129534;', titre:'Factures manuelles',  types:['facture'] },
   { cle:'depense',  ico:'&#128182;', titre:'D&eacute;penses',     types:['depense'], parConteneur:true }
 ];
