@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.129';
+var DEP_VERSION = 'v2.22.130';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -11815,7 +11815,11 @@ function _depOuvrirConfirmationVersement(p){
     texte.innerHTML = 'Enregistrer un versement' + natureTxt
       + ' de <strong>' + montantTxt + '</strong> par <strong>' + methodeTxt + '</strong>'
       + ' pour <strong>' + esc(p.c.name || '') + '</strong>&nbsp;?'
-      + (p.estAcompte ? '<br><span style="font-size:11.5px;color:#B45309;">Non remboursé en cas de refus/annulation.</span>' : '');
+      + (p.estAcompte ? '<br><span style="font-size:11.5px;color:#B45309;">Non remboursé en cas de refus/annulation.</span>' : '')
+      // Cobey (29/11/2026) : un paiement corrigé ou oublié, reçu AVANT la collecte, ne doit pas compter comme « touché le jour de la collecte » dans le rapport.
+      + ((p.type === 'colis' && typeof estDirection === 'function' && estDirection())
+          ? '<br><label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;font-weight:700;color:#B45309;"><input type="checkbox" id="dep-vers-avant" style="width:18px;height:18px;"> 📅 Reçu avant la collecte (pas aujourd\u2019hui)</label>'
+          : '');
   }
   openModal('modal-dep-vers-confirm');
 }
@@ -11824,6 +11828,7 @@ function _depOuvrirConfirmationVersement(p){
 // livraison selon _depVersPending.type), puis nettoie l'état en attente.
 window.depConfirmerVersement = function(){
   var p = _depVersPending;
+  try{ var cbAv = $('dep-vers-avant'); if(p && cbAv && cbAv.checked) p.avant = true; }catch(e){}
   closeModal('modal-dep-vers-confirm');
   _depVersPending = null;
   if(!p) return;
@@ -11874,6 +11879,7 @@ function _depAjouterVersementExecuter(p){
   // annulation (voir _depAcomptesConservesCamion).
   if(p.estAcompte) v.estAcompte = true;
   if(p.nature) v.nature = p.nature;
+  if(p.avant) v.avant = true;   // reçu avant la collecte (voir le rapport de collecte)
 
   var versements = Array.isArray(c.versements) ? c.versements : [];
   versements.push(v);
@@ -11930,6 +11936,27 @@ function _depFinaliserAcompteInscription(collecteId, clientId, fiche){
 // v1.16.2 : corriger un versement (erreur de saisie, trop perçu...) en le
 // supprimant — pas d'édition en place, juste retirer puis en ajouter un
 // bon si besoin, plus simple et sans risque d'erreur de calcul.
+// Cobey (29/11/2026) : marquer un versement « reçu avant la collecte » (ou l'enlever) — direction seulement. N'a aucun effet sur les montants : ça sert
+// au rapport de collecte (« touché le jour de la collecte » / « en attente d'encaissement » / « payé à l'avance »).
+window.depBasculerAvantVersement = function(idx){
+  var ctx = _depFactureCtx;
+  if(!ctx){ toast('⚠️ Facture introuvable.'); return; }
+  if(!estDirection()){ toast('🔒 Réservé à la direction.'); return; }
+  var c = _depClientFacture(ctx);
+  if(!c || !Array.isArray(c.versements) || !c.versements[idx]) return;
+  var v = c.versements[idx];
+  if(v.avant) delete v.avant; else v.avant = true;
+  var u = window.currentUser || {};
+  var hist = Array.isArray(c.hist) ? c.hist : [];
+  hist.push({ q: u.name || u.id || '', a: (v.avant ? 'a marqu&eacute; comme <strong>re&ccedil;u avant la collecte</strong>' : 'a retir&eacute; la mention &laquo; re&ccedil;u avant la collecte &raquo; sur') + ' un versement de <strong>' + (parseFloat(v.montant)||0) + ' &euro;</strong>', ts: Date.now(), type: 'versement' });
+  c.hist = hist;
+  _depEcrireFacture(ctx, { versements: c.versements, hist: hist });
+  toast(v.avant ? '📅 Marqué « reçu avant la collecte »' : '↩️ Mention retirée');
+  var ecranSuivi = $('s-dep-suivi');
+  if(ecranSuivi && ecranSuivi.classList.contains('active')) depRenderSuivi(c, (ctx.depot || ctx.france) ? '' : ctx.collecteId);
+  else depRenderFacture(c);
+};
+
 window.depSupprimerVersement = function(idx){
   var ctx = _depFactureCtx;
   if(!ctx){ toast('⚠️ Facture introuvable.'); return; }
@@ -12307,7 +12334,13 @@ function depRenderFacture(c){
         +   '&#128176; <strong>' + (parseFloat(v.montant)||0) + ' &euro;</strong>' + fcfa
         +   (meth ? (' &middot; ' + meth) : '') + (v.nature === 'fut' ? ' &middot; f&ucirc;t' : (v.nature === 'colis' ? ' &middot; colis' : '')) + ' &middot; ' + esc(dateHeureFr(v.le))
         +   (v.par ? (' &middot; ' + esc(v.par)) : '')
+        +   (v.avant ? ' &middot; <span style="color:#B45309;font-weight:800;">&#128197; re&ccedil;u avant la collecte</span>' : '')
         + '</div>'
+        + (estDirection()
+            ? ('<button type="button" title="Reçu avant la collecte" onclick="depBasculerAvantVersement(' + idxOriginal + ')" '
+               + 'style="background:' + (v.avant ? '#FFF3E0' : '#F4F4F4') + ';color:#B45309;border:1.5px solid ' + (v.avant ? '#E0A050' : '#DDD') + ';border-radius:8px;width:26px;height:26px;'
+               + 'font-size:12px;cursor:pointer;flex-shrink:0;line-height:1;">&#128197;</button>')
+            : '')
         + (supprimable
             ? ('<button type="button" onclick="depSupprimerVersement(' + idxOriginal + ')" '
                + 'style="background:#FDEDED;color:#992020;border:1.5px solid #F5C6C6;border-radius:8px;width:26px;height:26px;'

@@ -7326,3 +7326,11 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - LIMITE : une correction de paiement saisie le jour J (ex. Daramé : 105 € de fût + 95 € d'avance reçus avant, corrigés par Eric le 29/11) est datée du jour J → comptée « reçue ce jour-là » (3 190 € au lieu de 2 990 €). Il faudra un choix « reçu avant la collecte » dans la correction de paiement (pas fait).
 - `depGenererPDFParBlocs(entete, blocs, nom, apres)` : 4e paramètre facultatif appelé en fin de génération (la zone cachée n'est retirée qu'à la fin, sinon la capture s'arrêtait).
 - Testé (Playwright, vraies données lues en lecture seule) : bouton présent, PDF téléchargé (4 pages A4), pages vérifiées une à une.
+
+## 29/11/2026 — v3.99.406 (departs.js v2.22.130, dct-app.html) — « Reçu avant la collecte » sur les paiements
+- Cobey : « ok » (au choix « reçu avant la collecte » pour une correction de paiement, cas Daramé : fût 105 € + 95 € d'avance reçus avant, corrigés le jour J).
+- 1) À la saisie d'un versement (colis) : case **📅 Reçu avant la collecte (pas aujourd'hui)** dans la fenêtre « Confirmer le versement » (direction seulement) → le versement porte `avant:true`.
+- 2) Sur un versement déjà saisi (facture > Détail des versements) : bouton **📅** (direction seulement) pour marquer / retirer « reçu avant la collecte » (`depBasculerAvantVersement`, trace dans l'historique du client) ; badge orange « reçu avant la collecte » sur la ligne.
+- Aucun effet sur les montants (encaissé, reste) : ça sert au **Rapport de la collecte** — le versement passe de « reçu ce jour-là » à « en attente d'encaissement » (client fût) ou « payé à l'avance ».
+- Testé (vraies données lues en lecture seule, faux Firebase) : les 2 versements de Daramé marqués → rapport du 29/11 = 2 990 € reçus ce jour-là (2 480 € espèces / 510 € virement), 600 € en attente, 330 € à l'avance ; nouveau versement saisi avec la case cochée → `avant:true`.
+- À FAIRE par Eric dans l'appli : ouvrir la facture de Daramé (collecte du 29/11) et appuyer sur 📅 pour ses versements de 105 € (fût) et 95 € (colis).
