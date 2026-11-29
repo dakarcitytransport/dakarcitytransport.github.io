@@ -12,6 +12,7 @@
    ═══════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
+  var FIN_DEPUIS = '2026-11-29';   // le premier bilan final est celui du container du 29/11 (envoyé quand il passe en « Parti »)
   var I = function(){ return (window.objectifs && window.objectifs._int) || null; };
   function esc(t){ return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function pl(n, mot){ return n + ' ' + mot + (n > 1 ? 's' : ''); }
@@ -199,6 +200,7 @@
     // 2. un container parti récemment : bilan final
     i.containersPartis().forEach(function(o){
       if(o.statut !== 'parti' && o.statut !== 'arrive' && o.statut !== 'cloture') return;
+      if(String(o.dateDepart || '') < FIN_DEPUIS) return;   // Cobey (30/11/2026) : pas de bilan final pour les containers d'avant celui du 29/11
       var age = i.jours(auj) - i.jours(o.dateDepart); if(isNaN(age) || age > 40 || age < -3) return;
       aFaire.push({ d: o, cle: 'final', final: true });
     });
