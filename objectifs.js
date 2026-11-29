@@ -971,6 +971,7 @@
     });
     return h + '</div></div><div class="pg-pied">Bilan calculé sur les clients ramassés de ce container (collecte validée, France ramassée, dépôt direct).</div>';
   }
+  function nbNonLus(){ try{ return window.bilans ? window.bilans.nonLus() : 0; }catch(e){ return 0; } }
   function htmlPage(){
     var q = qui(), h = '';
     if(q.admin){
@@ -978,7 +979,8 @@
         + collabsClassement().map(function(c){ return '<option value="' + esc(c.id) + '"' + (c.id === lireVue() ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></div>';
     }
     if(pageBilan) return h + bilanHtml(pageBilan);
-    h += '<div class="pg-seg"><button type="button" data-otab="cours" class="' + (pageOnglet === 'cours' ? 'on' : '') + '">🚛 En cours</button><button type="button" data-otab="histo" class="' + (pageOnglet === 'histo' ? 'on' : '') + '">🗂️ Historique</button></div>';
+    h += '<div class="pg-seg"><button type="button" data-otab="cours" class="' + (pageOnglet === 'cours' ? 'on' : '') + '">🚛 En cours</button><button type="button" data-otab="histo" class="' + (pageOnglet === 'histo' ? 'on' : '') + '">🗂️ Historique</button><button type="button" data-otab="msg" class="' + (pageOnglet === 'msg' ? 'on' : '') + '">✉️ Messages<span id="bl-nb" style="' + (nbNonLus() ? '' : 'display:none') + '">' + (nbNonLus() || '') + '</span></button></div>';
+    if(pageOnglet === 'msg') return h + (window.bilans ? window.bilans.pageHtml() : '<div class="pg-pied" style="text-align:center">Chargement…</div>');
     return h + (pageOnglet === 'histo' ? histoHtml() : htmlEnCours());
   }
   // Clients que cette personne a INSCRITS depuis lundi (collecte classique + France), même pas encore ramassés.
@@ -1003,6 +1005,8 @@
     if(!cs.length) return '<div class="pg-pied" style="text-align:center;margin-top:40px">Aucun container en préparation pour le moment.<br>Les containers terminés sont dans l’onglet Historique.</div>';
     // « Pour chaque profil, en haut de la page, son objectif à lui » (Cobey) : la carte personnelle de la personne connectée.
     h += chargementHtml(cs[0]);
+    // Le container reste « en cours » tant que tu ne le passes pas en « Parti » : un petit rappel quand la date est dépassée (réservé à Eric).
+    if(admin && cs[0].dateDepart && String(cs[0].dateDepart) < auj()) h += '<div class="pg-pied" style="margin:0 4px 8px">📅 La date de chargement (' + dateCourte(cs[0].dateDepart) + ') est dépassée : le container reste « en cours » (les clients en plus sont un bonus). Passe-le en « Parti » quand il est chargé : le bilan final partira à tout le monde.</div>';
     var perso = classement.filter(function(x){ return x.id === moi; })[0], inf1 = infoContainer(cs[0]);
     if(perso){
       var fs1 = inf1 ? Math.min(1, (7 * inf1.sem) / ((jours(inf1.fin) - jours(inf1.debut)) + 1)) : null, cible = fs1 === null ? null : Math.round(perso.obj * fs1);
@@ -1111,7 +1115,7 @@
       if(!force && h === pageSig) return;
       pageSig = h; z.innerHTML = h;
       var cs = containers()[0], inf = cs && infoContainer(cs), sous = document.getElementById('obj-sous');
-      if(sous) sous.textContent = (pageBilan ? 'Bilan du container' : (pageOnglet === 'histo' ? 'Historique des containers' : (inf ? 'Semaine ' + inf.sem + ' sur ' + inf.N : 'Container et classement'))) + (estAdminVue() && lireVue() ? ' · vue de ' + (collabsClassement().filter(function(c){ return c.id === lireVue(); })[0] || {}).name : '');
+      if(sous) sous.textContent = (pageBilan ? 'Bilan du container' : (pageOnglet === 'msg' ? 'Mes messages' : pageOnglet === 'histo' ? 'Historique des containers' : (inf ? 'Semaine ' + inf.sem + ' sur ' + inf.N : 'Container et classement'))) + (estAdminVue() && lireVue() ? ' · vue de ' + (collabsClassement().filter(function(c){ return c.id === lireVue(); })[0] || {}).name : '');
     }catch(e){ console.error('objectifs : page', e); }
   }
   function ouvrirPage(){
@@ -1205,5 +1209,7 @@
       maj();
     }).catch(function(err){ try{ showToastNew('❌ Échec : ' + ((err && err.message) || 'écriture refusée')); }catch(x){} });
   });
-  window.objectifs = { admin: estAdminVue, page: ouvrirPage, html: htmlPage, afficher: maj, messages: messages, classement: slidesClassement, defiler: defiler, config: function(){ return cfg; } };
+  window.objectifs = { _int: { collabsClassement: collabsClassement, containers: containers, containersPartis: containersPartis, infoContainer: infoContainer, fichesRamassees: fichesRamassees, dateRamasse: dateRamasse,
+    estExceptionnelle: estExceptionnelle, auteurDe: auteurDe, objPerso: objPerso, jours: jours, isoDe: isoDe, auj: auj, dateCourte: dateCourte, jourLong: jourLong, statsContainer: statsContainer,
+    qui: qui, admin: estAdminVue, rendrePage: rendrePage, config: function(){ return cfg; } }, admin: estAdminVue, page: ouvrirPage, html: htmlPage, afficher: maj, messages: messages, classement: slidesClassement, defiler: defiler, config: function(){ return cfg; } };
 })();
