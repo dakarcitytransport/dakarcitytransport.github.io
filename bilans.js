@@ -244,7 +244,10 @@
           pr = pr.then(function(){ return lireRecs(cid); }).then(function(recs){
             var ordre = Object.keys(recs).sort(function(a, b){ return (recs[a].creeLe || 0) - (recs[b].creeLe || 0); });
             var suite = Promise.resolve();
+            // Cobey (30/11/2026) : « uniquement celui de la semaine passée, pas la peine de mettre ceux d'avant » : un seul bilan de semaine par container (le dernier).
+            var kDernier = 0; ordre.forEach(function(c0){ var m0 = /^s(\d+)$/.exec(c0); if(m0 && recs[c0].v === 2) kDernier = Math.max(kDernier, parseInt(m0[1], 10)); });
             ordre.forEach(function(cle){
+              var mk = /^s(\d+)$/.exec(cle); if(mk && parseInt(mk[1], 10) < kDernier) return;
               var id = cid + '_' + cle; if(mes[id]) return;
               var m = messageDe(recs[cle], cle, moi, ex.slice(-14)); if(!m) return;
               m.creeLe = recs[cle].creeLe || Date.now();

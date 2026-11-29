@@ -7365,3 +7365,8 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Les enregistrements créés avec l'ancienne règle (sans `v:2`, ex. `s4` du 22 au 28/11) sont **refaits automatiquement** avec la nouvelle règle, et les messages déjà fabriqués avec eux sont supprimés (chacun recevra le nouveau ; Issyaka reverra son message corrigé). Plus besoin d'appuyer sur « Recalculer ».
 - Titres : « Du lundi 16 nov. au dimanche 22 nov. » (semaine 1 : « Jusqu'au dimanche… »).
 - Testé (faux Firebase) : ancien `s4` + son message → `s4` refait (16→22/11, v:2) et `s5` créé (23→29/11), messages recréés avec les bons libellés ; formule de `kmax` vérifiée (28 j → 4, 29 j → 5, 35 j → 5, 36 j → 6).
+
+## 30/11/2026 — v3.99.411 (bilans.js, dct-app.html) — Un seul bilan de semaine : le dernier
+- Cobey : « on peut mettre uniquement celle de la semaine passée, pas la peine de mettre ceux d'avant : il y aura trop d'infos ».
+- À la fabrication des messages, seul le bilan de la dernière semaine terminée de chaque container est envoyé ; les semaines plus anciennes ne produisent plus de message (leurs enregistrements restent pour les flèches ▲▼). Le bilan final n'est pas concerné.
+- Testé (faux Firebase) : `s4` et `s5` existent, seul le message `s5` (« Du lundi 23 nov. au dimanche 29 nov. ») est créé ; l'ancien message `s4` d'avant le changement de règle a été supprimé.
