@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.128';
+var DEP_VERSION = 'v2.22.129';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -9901,7 +9901,8 @@ var DEP_PDF_SCALE_CAPTURE = 2;
    reste pas la place sur la page en cours, le bloc suivant démarre une
    nouvelle page. dct-app.html ne peut pas voir les fonctions internes
    de departs.js (deux <script> séparés) — exposée sur window pour ça. */
-window.depGenererPDFParBlocs = function(entete, blocs, nomFichier){
+window.depGenererPDFParBlocs = function(entete, blocs, nomFichier, apres){
+  var fini = function(){ try{ if(typeof apres === 'function') apres(); }catch(e){} };
   toast('⏳ Génération du PDF…');
   _depChargerHtml2canvasEtJsPDF(function(){
     if(!window.html2canvas || !window.jspdf || !window.jspdf.jsPDF){
@@ -9933,6 +9934,7 @@ window.depGenererPDFParBlocs = function(entete, blocs, nomFichier){
         .catch(function(e){
           console.error('departs: échec capture PDF', e);
           toast('❌ Échec de la génération du PDF, réessayez.');
+          fini();
         });
     };
 
@@ -9940,6 +9942,7 @@ window.depGenererPDFParBlocs = function(entete, blocs, nomFichier){
       if(i >= blocs.length){
         try{ pdf.save(nomFichier); }
         catch(e){ console.error('departs: échec génération PDF', e); toast('❌ Échec de la génération du PDF, réessayez.'); }
+        fini();
         return;
       }
       capturer(blocs[i], function(){ suite(i + 1); });
@@ -21367,6 +21370,167 @@ function _depEncaisseGlobalCollecte(){
   return depArrondi2(total);
 }
 
+/* ═══ Rapport de la collecte (PDF) — Cobey, 29/11/2026 ═══
+   « un fichier PDF avec tout le détail, par camion et pour le tout, avec une mise en page facile à lire » ; « un endroit où on a le montant réel
+   qu'ils ont touché au jour de la collecte (en espèces et en virement) » ; « dans chaque camion le même détail ». Bouton « 📄 Rapport de la collecte »
+   sous le suivi financier de l'onglet Dispatch. Pages : le tout (touché le jour J, résumé, origine de l'argent, camions), un camion par page
+   (touché le jour J + détail des clients), À signaler. Un versement est « du jour » s'il est daté du jour de la collecte ; avant = reçu avant
+   (clients fûts : « en attente d'encaissement » ; autres : « à l'avance »). Un versement porte `avant:true` pour forcer « reçu avant ». */
+function _depMinuitParis(iso){
+  var pIso = function(t){ try{ return new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }); }catch(e){ return ''; } };
+  var offs = ['+01:00', '+02:00'];
+  for(var i = 0; i < offs.length; i++){
+    var t = Date.parse(iso + 'T00:00:00' + offs[i]);
+    if(!isNaN(t) && pIso(t) === iso && pIso(t - 1) !== iso) return t;
+  }
+  var t0 = Date.parse(iso + 'T00:00:00Z'); return isNaN(t0) ? 0 : t0;
+}
+function _depRapportDonnees(colId){
+  var col = (window.collectes || []).find(function(c){ return c && c.id === colId; }) || {};
+  var cls = (window.clientsParCollecte || {})[colId] || {}, trks = ((window.dispatchParCollecte || {})[colId] || {}).trucks || {};
+  var iso = _depIsoDeCollecte(col) || new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+  var deb = _depMinuitParis(iso), fin = deb + 86400000;
+  var num = function(x){ return parseFloat(x) || 0; };
+  var R = { col: col, iso: iso, trucks: [], valides: {}, tot: { fact: 0, enc: 0, reste: 0, esp: 0, vir: 0, jEsp: 0, jVir: 0, att: 0, ava: 0, apres: 0, nbVal: 0 }, jourPar: {}, nonValides: [], tropPercu: [], nbClients: Object.keys(cls).length };
+  Object.keys(trks).forEach(function(k){
+    var tk = trks[k]; if(!tk) return;
+    var ids = Array.isArray(tk.validated) ? tk.validated : [];
+    var T = { k: k, nom: tk.name || ('Camion ' + k), clients: [], fact: 0, enc: 0, esp: 0, vir: 0, jEsp: 0, jVir: 0, att: 0, ava: 0, apres: 0, par: {} };
+    ids.forEach(function(id){
+      var c = cls[id]; if(!c) return; R.valides[id] = 1;
+      var fut = !!c.futBascule, L = { nom: String(c.name || c.nom || '').trim(), prix: num(c.prix), fut: fut, jour: 0, att: 0, ava: 0, apres: 0, enc: 0 };
+      (Array.isArray(c.versements) ? c.versements : []).forEach(function(v){
+        var m = num(v && v.montant); if(!m) return;
+        var me = v.methode === 'virement' ? 'vir' : (v.methode === 'especes' ? 'esp' : '');
+        var avant = v.avant === true || (num(v.le) && num(v.le) < deb);
+        L.enc += m;
+        if(me){ T[me] += m; R.tot[me] += m; }
+        if(avant){ if(fut){ L.att += m; T.att += m; R.tot.att += m; } else { L.ava += m; T.ava += m; R.tot.ava += m; } }
+        else if(num(v.le) >= fin){ L.apres += m; T.apres += m; R.tot.apres += m; }
+        else {
+          L.jour += m;
+          if(me === 'esp'){ T.jEsp += m; R.tot.jEsp += m; } else if(me === 'vir'){ T.jVir += m; R.tot.jVir += m; }
+          var who = String(v.par || 'Non précisé'); if(!T.par[who]) T.par[who] = { esp: 0, vir: 0 }; if(!R.jourPar[who]) R.jourPar[who] = { esp: 0, vir: 0 };
+          if(me){ T.par[who][me] += m; R.jourPar[who][me] += m; }
+        }
+      });
+      L.reste = Math.round((L.prix - L.enc) * 100) / 100;
+      if(L.reste < 0) R.tropPercu.push({ nom: L.nom, montant: -L.reste });
+      T.clients.push(L); T.fact += L.prix; T.enc += L.enc;
+    });
+    T.reste = Math.max(0, Math.round((T.fact - T.enc) * 100) / 100);
+    R.tot.fact += T.fact; R.tot.enc += T.enc; R.tot.reste += T.reste; R.tot.nbVal += T.clients.length;
+    T.clients.sort(function(a, b){ return ((a.reste > 0) - (b.reste > 0)) || (b.prix - a.prix); });
+    R.trucks.push(T);
+  });
+  // clients pas encore validés : inscrits mais dans aucun « validé »
+  Object.keys(cls).forEach(function(id){
+    if(R.valides[id]) return; var c = cls[id]; if(!c) return;
+    var etat = 'pas encore validé', camion = '';
+    Object.keys(trks).forEach(function(k){ var tk = trks[k] || {};
+      if((tk.clients || []).indexOf(id) >= 0) camion = tk.name || k;
+      if((tk.refused || []).indexOf(id) >= 0) etat = 'refusé'; else if((tk.cancelled || []).indexOf(id) >= 0) etat = 'annulé'; else if((tk.reported || []).indexOf(id) >= 0) etat = 'reporté';
+    });
+    R.nonValides.push({ nom: String(c.name || c.nom || '').trim(), prix: num(c.prix), etat: etat, camion: camion });
+  });
+  R.prevu = (typeof prevuDe === 'function' && col.id) ? prevuDe(col) : 0;
+  Object.keys(R.tot).forEach(function(k){ R.tot[k] = Math.round(R.tot[k] * 100) / 100; });
+  return R;
+}
+window.depRapportCollecte = function(){
+  var colId = window.currentCollecteId;
+  if(!colId){ toast('⚠️ Ouvre d’abord une collecte.'); return; }
+  if(typeof window.depGenererPDFParBlocs !== 'function'){ toast('⚠️ Génération PDF indisponible pour l’instant.'); return; }
+  var R = _depRapportDonnees(colId), col = R.col;
+  var fe = function(n){ var r = Math.round((n || 0) * 100) / 100, t = String(Math.abs(r)).split('.'); t[0] = t[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' '); return (r < 0 ? '−' : '') + t.join(',') + ' €'; };
+  var esc2 = function(t){ return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+  var dateTxt = col.date || R.iso, dateGen = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  var G = '#0e9f5b', GB = '#e3f4ec', OR = '#b45a00', ORB = '#fff3e0', BL = '#2563c9', BLB = '#e8f0fd', SF = '#f4f7f5', MUT = '#5b6b62', BD = '#d9e0db';
+  var zone = document.createElement('div'); zone.style.cssText = 'position:fixed;left:-9999px;top:0;width:760px;';
+  var bloc = function(html, bas){ var d = document.createElement('div'); d.style.cssText = 'background:#fff;color:#14211b;padding:' + (bas ? '4px 22px 18px' : '4px 22px 6px') + ';font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.45;'; d.innerHTML = html; zone.appendChild(d); return d; };
+  var tete = function(titre, sous){
+    return '<div style="display:flex;align-items:center;gap:12px;border-bottom:3px solid ' + G + ';padding:18px 0 10px;margin-bottom:12px;"><div style="width:42px;height:42px;border-radius:10px;background:' + G + ';color:#fff;font:800 15px Arial;text-align:center;line-height:42px;">DCT</div>'
+      + '<div><div style="font-size:19px;font-weight:800;">' + esc2(titre) + '</div><div style="color:' + MUT + ';font-size:12px;">' + esc2(sous) + '</div></div></div>';
+  };
+  var h2 = function(t){ return '<div style="font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:' + MUT + ';margin:16px 0 8px;">' + t + '</div>'; };
+  var kp = function(items){
+    return '<table style="width:100%;border-collapse:separate;border-spacing:8px 0;margin:0 -8px;"><tr>' + items.map(function(i){
+      return '<td style="background:' + (i.bg || SF) + ';border-radius:12px;padding:10px 12px;vertical-align:top;"><div style="font-size:10.5px;font-weight:800;letter-spacing:.05em;color:' + MUT + ';">' + i.l + '</div><div style="font-size:' + (i.s || 23) + 'px;font-weight:800;color:' + (i.c || '#14211b') + ';">' + i.v + '</div>' + (i.n ? '<div style="font-size:11.5px;color:' + MUT + ';">' + i.n + '</div>' : '') + '</td>';
+    }).join('') + '</tr></table>';
+  };
+  var th = function(t, left){ return '<th style="font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:' + MUT + ';text-align:' + (left ? 'left' : 'right') + ';padding:6px;border-bottom:2px solid ' + BD + ';">' + t + '</th>'; };
+  var td = function(t, o){ o = o || {}; return '<td style="padding:6px;text-align:' + (o.left ? 'left' : 'right') + ';border-bottom:1px solid ' + BD + ';' + (o.b ? 'font-weight:800;' : '') + (o.c ? 'color:' + o.c + ';' : '') + (o.bg ? 'background:' + o.bg + ';' : '') + '">' + t + '</td>'; };
+  var tabPar = function(par, tot){
+    var names = Object.keys(par).sort(function(a, b){ return (par[b].esp + par[b].vir) - (par[a].esp + par[a].vir); });
+    if(!names.length) return '<div style="color:' + MUT + ';font-size:12px;">Rien reçu ce jour-là.</div>';
+    return '<table style="width:100%;border-collapse:collapse;margin-top:8px;"><tr>' + th('Qui a touché', 1) + th('Espèces') + th('Virement') + th('Total') + '</tr>'
+      + names.map(function(n){ return '<tr>' + td(esc2(n), { left: 1 }) + td(fe(par[n].esp)) + td(fe(par[n].vir)) + td(fe(par[n].esp + par[n].vir)) + '</tr>'; }).join('')
+      + '<tr>' + td('Total', { left: 1, b: 1, bg: SF }) + td(fe(tot.esp), { b: 1, bg: SF }) + td(fe(tot.vir), { b: 1, bg: SF }) + td(fe(tot.esp + tot.vir), { b: 1, bg: SF }) + '</tr></table>';
+  };
+  var blocs = [];
+  var T0 = R.tot, jTot = Math.round((T0.jEsp + T0.jVir) * 100) / 100, avantTot = Math.round((T0.att + T0.ava) * 100) / 100;
+  var pct = T0.fact > 0 ? Math.max(0, Math.min(100, T0.enc / T0.fact * 100)) : 0;
+  // — Page 1 : le tout
+  var entete = bloc(tete('Rapport de collecte · ' + dateTxt, 'Dakar City Transport · édité le ' + dateGen)
+    + h2('💰 Touché le jour de la collecte')
+    + kp([{ l: 'ARGENT REÇU CE JOUR-LÀ', v: fe(jTot), bg: GB, c: G, s: 32 }, { l: '💵 EN ESPÈCES', v: fe(T0.jEsp) }, { l: '🏦 EN VIREMENT', v: fe(T0.jVir) }])
+    + tabPar(R.jourPar, { esp: T0.jEsp, vir: T0.jVir })
+    + (avantTot > 0 || T0.apres > 0 ? '<div style="color:' + MUT + ';font-size:12px;margin-top:6px;">Pas compté ici : ' + fe(avantTot) + ' déjà reçus avant la collecte (' + fe(T0.att) + ' en attente d’encaissement + ' + fe(T0.ava) + ' payés à l’avance)' + (T0.apres > 0 ? ' · et ' + fe(T0.apres) + ' reçus après la collecte' : '') + '. Ils font partie de l’encaissé, mais n’ont pas été touchés ce jour-là.</div>' : ''), 0);
+  var b2 = bloc(h2('Le résumé')
+    + kp([{ l: '🕒 PRÉVU', v: fe(R.prevu), bg: BLB, c: BL }, { l: '✅ RAMASSÉ (FACTURÉ)', v: fe(T0.fact), bg: GB, c: G }, { l: 'ENCAISSÉ', v: fe(T0.enc), bg: GB, c: G }, { l: 'RESTE', v: fe(T0.reste), bg: ORB, c: OR }])
+    + '<div style="height:10px;background:' + BD + ';border-radius:6px;overflow:hidden;margin:10px 0 4px;"><div style="height:10px;width:' + pct.toFixed(1) + '%;background:' + G + ';"></div></div>'
+    + '<div style="font-size:12.5px;color:' + MUT + ';">' + Math.round(pct) + ' % encaissé · ' + R.nbClients + ' client' + (R.nbClients > 1 ? 's' : '') + ' inscrit' + (R.nbClients > 1 ? 's' : '') + ', ' + T0.nbVal + ' validé' + (T0.nbVal > 1 ? 's' : '') + (R.nonValides.length ? ' · ' + R.nonValides.length + ' à valider' : '') + '</div>'
+    + h2('Espèces et virement (tout l’encaissé)')
+    + kp([{ l: '💵 ESPÈCES', v: fe(T0.esp) }, { l: '🏦 VIREMENT', v: fe(T0.vir) }])
+    + h2('D’où vient l’argent encaissé')
+    + kp([{ l: 'REÇU CE JOUR-LÀ', v: fe(jTot), n: fe(T0.jEsp) + ' espèces · ' + fe(T0.jVir) + ' virement' }, { l: 'EN ATTENTE D’ENCAISSEMENT', v: fe(T0.att), n: 'reçu avant, clients fûts' }, { l: 'PAYÉ À L’AVANCE', v: fe(T0.ava), n: 'clients non fûts' }].concat(T0.apres > 0 ? [{ l: 'REÇU APRÈS', v: fe(T0.apres) }] : []))
+    + h2('Par camion')
+    + '<table style="width:100%;border-collapse:collapse;"><tr>' + th('Camion', 1) + th('Facturé') + th('Espèces') + th('Virement') + th('Reste') + '</tr>'
+    + R.trucks.map(function(t){ return '<tr>' + td(esc2(t.nom), { left: 1 }) + td(fe(t.fact)) + td(fe(t.esp)) + td(fe(t.vir)) + td(fe(t.reste), { b: 1, c: t.reste > 0 ? OR : G }) + '</tr>'; }).join('')
+    + '<tr>' + td('Total', { left: 1, b: 1, bg: SF }) + td(fe(T0.fact), { b: 1, bg: SF }) + td(fe(T0.esp), { b: 1, bg: SF }) + td(fe(T0.vir), { b: 1, bg: SF }) + td(fe(T0.reste), { b: 1, bg: SF }) + '</tr></table>'
+    + '<div style="margin-top:14px;padding-top:8px;border-top:1px solid ' + BD + ';color:' + MUT + ';font-size:11px;">Facturé = prix des clients validés · Encaissé = argent réellement reçu</div>', 1);
+  blocs.push(b2);
+  // — une page par camion
+  R.trucks.forEach(function(t){
+    var jT = Math.round((t.jEsp + t.jVir) * 100) / 100, av = Math.round((t.att + t.ava) * 100) / 100;
+    blocs.push(bloc(tete('Camion de ' + t.nom, dateTxt + ' · ' + t.clients.length + ' client' + (t.clients.length > 1 ? 's' : '') + ' validé' + (t.clients.length > 1 ? 's' : ''))
+      + kp([{ l: 'FACTURÉ', v: fe(t.fact), bg: GB, c: G }, { l: 'ENCAISSÉ', v: fe(t.enc), bg: GB, c: G }, { l: 'RESTE', v: fe(t.reste), bg: ORB, c: OR }])
+      + '<div style="font-size:12px;color:' + MUT + ';margin-top:6px;">Espèces ' + fe(t.esp) + ' · Virement ' + fe(t.vir) + '</div>'
+      + h2('💰 Touché le jour de la collecte')
+      + kp([{ l: 'REÇU CE JOUR-LÀ', v: fe(jT), bg: GB, c: G }, { l: '💵 EN ESPÈCES', v: fe(t.jEsp) }, { l: '🏦 EN VIREMENT', v: fe(t.jVir) }])
+      + tabPar(t.par, { esp: t.jEsp, vir: t.jVir })
+      + (av > 0 || t.apres > 0 ? '<div style="color:' + MUT + ';font-size:12px;margin-top:6px;">Pas compté ici : ' + fe(av) + ' déjà reçus avant la collecte (' + fe(t.att) + ' en attente d’encaissement + ' + fe(t.ava) + ' payés à l’avance).</div>' : ''), 0));
+    var avecAva = t.ava > 0 || t.clients.some(function(c){ return c.ava > 0; });
+    for(var i = 0; i < t.clients.length; i += 14){
+      var pq = t.clients.slice(i, i + 14), dernier = i + 14 >= t.clients.length;
+      var rows = pq.map(function(c){
+        var soldeTxt = c.reste < 0 ? fe(c.reste) + ' (trop perçu)' : (c.reste === 0 ? 'soldé' : fe(c.reste)), cou = c.reste === 0 ? G : OR, bg = c.reste > 0 ? ORB : '';
+        return '<tr>' + td(esc2(c.nom) + (c.fut ? ' <span style="font-size:9px;font-weight:800;background:' + BLB + ';color:' + BL + ';border-radius:4px;padding:1px 4px;">FÛT</span>' : ''), { left: 1, bg: bg }) + td(fe(c.prix), { bg: bg }) + td(c.jour ? fe(c.jour) : '', { bg: bg }) + td(c.att ? fe(c.att) : '', { bg: bg })
+          + (avecAva ? td(c.ava ? fe(c.ava) : '', { bg: bg }) : '') + td(soldeTxt, { b: 1, c: cou, bg: bg }) + '</tr>';
+      }).join('');
+      var tot = dernier ? '<tr>' + td('Total', { left: 1, b: 1, bg: SF }) + td(fe(t.fact), { b: 1, bg: SF }) + td(fe(t.clients.reduce(function(s, c){ return s + c.jour; }, 0)), { b: 1, bg: SF }) + td(fe(t.att), { b: 1, bg: SF }) + (avecAva ? td(fe(t.ava), { b: 1, bg: SF }) : '') + td(fe(t.reste), { b: 1, bg: SF }) + '</tr>' : '';
+      blocs.push(bloc((i === 0 ? h2('Détail des clients') : '') + '<table style="width:100%;border-collapse:collapse;"><tr>' + th('Client', 1) + th('Prix') + th('Reçu ce jour') + th('En attente') + (avecAva ? th('À l’avance') : '') + th('Reste') + '</tr>' + rows + tot + '</table>', dernier));
+    }
+  });
+  // — À signaler
+  var sig = '';
+  var al = function(t){ return '<div style="background:' + ORB + ';color:' + OR + ';border-radius:10px;padding:8px 12px;margin:6px 0;font-weight:700;">' + t + '</div>'; };
+  if(R.nonValides.length){ sig += h2('Clients non validés (' + fe(R.nonValides.reduce(function(s, c){ return s + c.prix; }, 0)) + ')') + R.nonValides.map(function(c){ return al(esc2(c.nom) + ' · ' + fe(c.prix) + ' · ' + c.etat + (c.camion ? ' · ' + esc2(c.camion) : '')); }).join(''); }
+  if(R.tropPercu.length){ sig += h2('Argent à rendre ou à déduire') + R.tropPercu.map(function(c){ return al(esc2(c.nom) + ' · ' + fe(c.montant) + ' de trop'); }).join(''); }
+  sig += h2('Restes à encaisser (' + fe(T0.reste) + ')') + '<ul style="margin:6px 0 0;padding-left:20px;">' + R.trucks.map(function(t){
+    var l = t.clients.filter(function(c){ return c.reste > 0; }).map(function(c){ return esc2(c.nom) + ' ' + fe(c.reste); }).join(', ');
+    return '<li style="margin:4px 0;"><b>Camion de ' + esc2(t.nom) + ' : ' + fe(t.reste) + '</b>' + (l ? ' · ' + l : ' · rien à encaisser') + '</li>'; }).join('') + '</ul>'
+    + h2('Vérification') + '<ul style="margin:6px 0 0;padding-left:20px;"><li style="margin:4px 0;">Reçu ce jour-là ' + fe(jTot) + ' + en attente d’encaissement ' + fe(T0.att) + ' + payé à l’avance ' + fe(T0.ava) + (T0.apres > 0 ? ' + reçu après ' + fe(T0.apres) : '') + ' = <b>' + fe(T0.enc) + ' encaissés</b></li>'
+    + '<li style="margin:4px 0;">Espèces ' + fe(T0.esp) + ' + virement ' + fe(T0.vir) + (Math.abs(T0.esp + T0.vir - T0.enc) > 0.01 ? ' (+ ' + fe(T0.enc - T0.esp - T0.vir) + ' sans mode de paiement précisé)' : '') + ' = <b>' + fe(T0.enc) + '</b></li></ul>';
+  blocs.push(bloc(tete('À signaler', 'Ce qui demande une action après la collecte') + sig, 1));
+  document.body.appendChild(zone);
+  var nom = 'DCT_Rapport_collecte_' + String(dateTxt).replace(/\s+/g, '_') + '.pdf';
+  var nettoyerZone = function(){ if(zone.parentNode) zone.parentNode.removeChild(zone); };
+  window.depGenererPDFParBlocs(entete, blocs, nom, nettoyerZone);
+  setTimeout(nettoyerZone, 300000);   // filet de sécurité
+};
+window._depRapportDonnees = _depRapportDonnees;
+
 // Insère la ligne "✅ Collecté" dans le bandeau "Suivi financier global"
 // natif de l'onglet Dispatch (Sénégal) — juste après la barre de
 // progression, même emplacement que son équivalent par camion.
@@ -21382,6 +21546,16 @@ function _depInjecterEncaisseGlobalDispatch(){
     + '<span class="finance-val" style="color:#006b2d;">' + _depEncaisseGlobalCollecte() + ' &euro;</span>';
   bar.parentNode.insertBefore(row, bar);
   try{ _depBlocFinanceGlobalV2(box); }catch(e){ console.error('departs: bloc finance V2', e); }
+  // Bouton du rapport PDF (Cobey, 29/11/2026) : seulement pour ceux qui voient les montants.
+  try{
+    if(!document.getElementById('dep-rapport-btn') && (typeof _montantsVisibles !== 'function' || _montantsVisibles())){
+      var bt = document.createElement('button'); bt.type = 'button'; bt.id = 'dep-rapport-btn';
+      bt.style.cssText = 'display:block;width:calc(100% - 0px);margin:10px 0 4px;padding:13px;border-radius:14px;border:2px solid #0E9F5B;background:var(--white,#fff);color:#0E9F5B;font:800 14.5px var(--font,inherit);cursor:pointer;';
+      bt.textContent = '📄 Rapport de la collecte (PDF)';
+      bt.onclick = function(){ window.depRapportCollecte(); };
+      box.parentNode.insertBefore(bt, box.nextSibling);
+    }
+  }catch(e){ console.error('departs: bouton rapport', e); }
 }
 
 // Nouveau look (04/11/2026) — Cobey, 08/11 : « le total reçu en espèces et virement (ici c'est le total de tous les camions) » ;
