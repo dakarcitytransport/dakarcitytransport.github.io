@@ -225,6 +225,8 @@ html.look-v2 #fid-liste-contenu .dep-cli-s b{display:inline-block;padding:3px 11
 html.look-v2 #s-collecte .sbar{margin:12px 16px 8px;border-radius:24px;padding:14px 10px;background:linear-gradient(135deg,#1fae74,#0d7a50) !important;box-shadow:0 10px 24px rgba(13,122,80,.28);border:1px solid rgba(255,255,255,.4)}
 html.look-v2 #s-collecte .sbar-label{color:rgba(255,255,255,.88);font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 html.look-v2 #s-collecte .sbar-val{font-size:22px;letter-spacing:-.02em}
+html.look-v2 #s-collecte .sbar.sbar4 .sbar-val{font-size:18px}
+html.look-v2 #s-collecte .sbar.sbar4 .sbar-label{font-size:10px;letter-spacing:.02em}
 html.look-v2 #s-collecte .subtabs{margin:0 16px 10px;background:var(--lk-field);border:1px solid var(--lk-edge);border-radius:99px;padding:4px;gap:4px}
 html.look-v2 #s-collecte .subtab{border:0;margin:0;border-radius:99px;padding:10px 8px;color:var(--text2,#6b7b72)}
 html.look-v2 #s-collecte .subtab.active{background:linear-gradient(145deg,#2fb27c,#1a8a5c);color:#fff;box-shadow:0 6px 14px rgba(26,138,92,.3)}

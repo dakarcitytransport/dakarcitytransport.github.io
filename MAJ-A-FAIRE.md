@@ -7299,3 +7299,9 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - `objectifs.js` : onglet Messages, rappel pour Eric quand la date de chargement est dépassée et le container pas « Parti » (« les clients en plus sont un bonus »), `objectifs._int` (calculs partagés). Objectifs inchangés (5 semaines).
 - Pas de notification sur le téléphone (demande le Worker Cloudflare, pas déployé) : le pop-up vient à l'ouverture de l'appli.
 - Testé (faux Firebase, Playwright) : création du bilan s4, pop-up (clic « Merci, compris » → `luLe`), onglet Messages, message ouvert, passage « Parti » → bilan final en pop-up, vue Eric (Voir comme + Qui a lu), recalcul.
+
+## 29/11/2026 — v3.99.402 (dct-app.html, tools/gen_look_css.py, look-v2.css) — Barre de la collecte : « Prévu » et « Ramassé »
+- Cobey (capture Collecte, 5 935 € en haut contre 5 485 € « Facturé ») : « en cours de semaine c'est bien d'avoir ce chiffre, car on peut prévisualiser ce qu'on va toucher, mais lors de la collecte ça porte à confusion : on a l'impression que c'est ce qu'on a ramassé » → « ok on fait comme ça » → « avec des couleurs pour bien comprendre ».
+- Avant : « Total » = prix de TOUS les clients inscrits ; « Facturé » (suivi financier du Dispatch) = seulement les clients validés par un chauffeur.
+- Maintenant (`majBarreCollecte`, appelée par l'onglet Clients et l'onglet Dispatch) : « Total » devient **Prévu** (tous les inscrits). Dès que la collecte n'est plus « à venir » (jour J et après), un 4e chiffre **Ramassé** apparaît (clients validés) : 🕒 Prévu en bleu clair, ✅ Ramassé en vert vif.
+- Testé (faux Firebase, capture V2) : collecte à venir (Prévu seul) ; en cours (Prévu 500 € / Ramassé 200 €) ; une validation de plus dans le Dispatch → Ramassé 300 €.
