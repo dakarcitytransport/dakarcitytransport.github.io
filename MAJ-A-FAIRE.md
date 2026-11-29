@@ -7358,3 +7358,10 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - `bilans.js` : `FIN_DEPUIS = '2026-11-29'` : aucun bilan final (ni message) pour un container dont la date de départ est avant le 29/11/2026. L'enregistrement déjà créé pour octobre (`dct_bilans/-P22Q0oCwJSo7ixbUGWh/final`) reste dans la base mais plus aucun message n'en est fabriqué.
 - Testé (faux Firebase) : container d'octobre « parti » → rien ; container du 29/11 « parti » → bilan final + message.
 - En attente de réponse de Cobey : semaine du bilan = lundi → dimanche (dimanche de collecte inclus), disponible dès minuit après le dimanche (aujourd'hui : dimanche → samedi).
+
+## 30/11/2026 — v3.99.410 (bilans.js, dct-app.html) — Semaine du bilan : du lundi au dimanche (dimanche de collecte inclus)
+- Cobey : « ok » (semaine du lundi au dimanche, le dimanche de collecte inclus, bilan disponible dès minuit après ce dimanche).
+- `calculSem` : semaine k = du lendemain du dimanche k-1 au dimanche k inclus (semaine 1 = tout ce qui précède le premier dimanche) ; fiches comptées par date de ramasse, collectes exceptionnelles toujours exclues de la semaine. Bilan disponible quand le dimanche k est passé (`kmax = floor((jours − 1) / 7) + 1`) : le bilan de la semaine finissant le dimanche 29/11 existe dès le lundi 30/11 à 00h.
+- Les enregistrements créés avec l'ancienne règle (sans `v:2`, ex. `s4` du 22 au 28/11) sont **refaits automatiquement** avec la nouvelle règle, et les messages déjà fabriqués avec eux sont supprimés (chacun recevra le nouveau ; Issyaka reverra son message corrigé). Plus besoin d'appuyer sur « Recalculer ».
+- Titres : « Du lundi 16 nov. au dimanche 22 nov. » (semaine 1 : « Jusqu'au dimanche… »).
+- Testé (faux Firebase) : ancien `s4` + son message → `s4` refait (16→22/11, v:2) et `s5` créé (23→29/11), messages recréés avec les bons libellés ; formule de `kmax` vérifiée (28 j → 4, 29 j → 5, 35 j → 5, 36 j → 6).

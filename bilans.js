@@ -126,19 +126,22 @@
   /* ---------- calcul du bilan (gelé dans Firebase) ---------- */
   function nomCourt(d){ var i = I(); return String(d.nom || 'Container').replace(/^Chargement\s+/i, '') + (d.dateDepart ? ' · ' + i.dateCourte(d.dateDepart) : ''); }
   function calculSem(d, info, k){
-    var i = I(), liste = i.collabsClassement(), dj = i.jours(info.debut), finIso = i.isoDe(dj + 7 * k - 1), debIso = i.isoDe(dj + 7 * (k - 1));
+    var i = I(), liste = i.collabsClassement(), dj = i.jours(info.debut);
+    // Cobey (30/11/2026) : la semaine va du LUNDI au DIMANCHE de collecte inclus (le dimanche est le dernier jour) ; le bilan est dispo dès minuit après ce dimanche.
+    // Dimanches de ramasse : dj, dj+7, … ; semaine k = du lendemain du dimanche k-1 au dimanche k (la semaine 1 compte tout ce qui précède le premier dimanche).
+    var finIso = i.isoDe(dj + 7 * (k - 1)), debIso = k > 1 ? i.isoDe(dj + 7 * (k - 2) + 1) : '';
     var tot = {}, tEq = 0, ct = 0;
     liste.forEach(function(co){ tot[co.id] = { id: co.id, nom: co.name, n: 0, nSem: 0, eu: 0, obj: i.objPerso(co) }; });
     i.fichesRamassees(d._id).forEach(function(x){
       var di = i.dateRamasse(x); if(di && di > finIso) return;
-      var exc = i.estExceptionnelle(x), dansSem = !exc && di && di >= debIso;
+      var exc = i.estExceptionnelle(x), dansSem = !exc && di && (!debIso || di >= debIso);
       ct++; if(dansSem) tEq++;
       var co = i.auteurDe(x.c, liste); if(!co) return;
       tot[co.id].n++; tot[co.id].eu += parseFloat(x.c.prix) || 0; if(dansSem) tot[co.id].nSem++;
     });
     var rang = liste.map(function(co){ return tot[co.id]; }).sort(function(a, b){ return (b.eu - a.eu) || (b.n - a.n) || a.nom.localeCompare(b.nom); });
     rang.forEach(function(r, p){ r.place = p + 1; r.eu = Math.round(r.eu * 100) / 100; r.objS = Math.max(1, Math.ceil(r.obj / info.N)); });
-    return { type: 'sem', k: k, N: info.N, cid: d._id, nom: nomCourt(d), du: debIso, au: finIso, creeLe: Date.now(), eq: { t: tEq, od: Math.max(1, Math.ceil(i.config().container / info.N)), ct: ct }, rang: rang };
+    return { v: 2, type: 'sem', k: k, N: info.N, cid: d._id, nom: nomCourt(d), du: debIso, au: finIso, creeLe: Date.now(), eq: { t: tEq, od: Math.max(1, Math.ceil(i.config().container / info.N)), ct: ct }, rang: rang };
   }
   function calculFinal(d){
     var i = I(), st = i.statsContainer(d), euMoy = st.rang.length ? st.euT / st.rang.length : 0;
@@ -151,7 +154,7 @@
   function precedent(rec, recs){
     // place de chaque personne la semaine d'avant (flèches ▲ ▼)
     if(rec.type !== 'sem' || rec.k < 2) return;
-    var pr = recs['s' + (rec.k - 1)]; if(!pr || !pr.rang) return;
+    var pr = recs['s' + (rec.k - 1)]; if(!pr || !pr.rang || pr.v !== 2) return;
     var pm = {}; pr.rang.forEach(function(r){ pm[r.id] = r.place; });
     rec.rang.forEach(function(r){ if(pm[r.id]) r.prev = pm[r.id]; });
   }
@@ -161,7 +164,7 @@
     if(rec.type === 'sem'){
       res = lignesSem(rec, me, rec.k, exclure);
       titre = '📊 Ta semaine ' + rec.k + ' sur ' + rec.N; if(rec.k > rec.N) titre = '📊 Ta semaine ' + rec.k + ' (en plus)';
-      var i = I(); sous = 'Du ' + i.jourLong(rec.du).toLowerCase() + ' au ' + i.jourLong(rec.au).toLowerCase();
+      var i = I(); sous = (rec.du ? 'Du ' + i.jourLong(rec.du).toLowerCase() + ' au ' : 'Jusqu’au ') + i.jourLong(rec.au).toLowerCase();
     } else {
       res = lignesFin(rec, me, exclure);
       titre = '🚢 Bilan final · ' + rec.nom; sous = 'Le container est parti. Voici ce que tu as apporté.';
@@ -178,8 +181,8 @@
   }
   function refBilans(cid){ return db.ref('dct_bilans/' + cid); }
   function lireRecs(cid){ return refBilans(cid).once('value').then(function(s){ var v = s.val() || {}; recsCache[cid] = v; return v; }); }
-  function creerRec(cid, cle, rec){
-    return refBilans(cid).child(cle).transaction(function(cur){ return cur ? undefined : rec; }).then(function(res){ var v = res.snapshot.val(); if(!recsCache[cid]) recsCache[cid] = {}; recsCache[cid][cle] = v; return v; });
+  function creerRec(cid, cle, rec, remplace){
+    return refBilans(cid).child(cle).transaction(function(cur){ return (cur && !(remplace && cur.v !== 2)) ? undefined : rec; }).then(function(res){ var v = res.snapshot.val(); if(!recsCache[cid]) recsCache[cid] = {}; recsCache[cid][cle] = v; return v; });
   }
   var sigDonnees = '';
   function signature(){
@@ -194,7 +197,7 @@
     // 1. une semaine de plus terminée pour le container en préparation ?
     i.containers().forEach(function(d){
       var info = i.infoContainer(d); if(!info || info.incertain) return;
-      var kmax = Math.floor((i.jours(auj) - i.jours(info.debut)) / 7);
+      var jd = i.jours(auj) - i.jours(info.debut), kmax = jd > 0 ? Math.floor((jd - 1) / 7) + 1 : 0;   // semaines dont le dimanche est déjà passé
       if(kmax >= 1 && kmax <= 12) aFaire.push({ d: d, info: info, cle: 's' + kmax, k: kmax, final: false });
     });
     // 2. un container parti récemment : bilan final
@@ -207,11 +210,27 @@
     var chaine = Promise.resolve();
     aFaire.forEach(function(job){
       chaine = chaine.then(function(){ return lireRecs(job.d._id); }).then(function(recs){
-        if(recs[job.cle]) return;
-        var rec = job.final ? calculFinal(job.d) : calculSem(job.d, job.info, job.k);
-        if(job.final && rec.eq.nT === 0) return;       // rien ramassé : pas de bilan
-        precedent(rec, recs);
-        return creerRec(job.d._id, job.cle, rec);
+        var suite = Promise.resolve();
+        // bilans d'avant le changement de règle (dimanche → samedi) : refaits avec la nouvelle règle, et leurs messages supprimés (chacun recevra le nouveau)
+        if(!job.final) Object.keys(recs).forEach(function(cle){
+          var m = /^s(\d+)$/.exec(cle); if(!m || recs[cle].v === 2) return;
+          var rec0 = calculSem(job.d, job.info, parseInt(m[1], 10)); precedent(rec0, recs);
+          suite = suite.then(function(){ return creerRec(job.d._id, cle, rec0, true); }).then(function(res){
+            if(!res || res.v !== 2) return;
+            return db.ref('dct_messages').once('value').then(function(sn){
+              var tous = sn.val() || {}, ups = {}, cle2 = job.d._id + '_' + cle;
+              Object.keys(tous).forEach(function(u){ if((tous[u] || {})[cle2]) ups[u + '/' + cle2] = null; });
+              if(Object.keys(ups).length) return db.ref('dct_messages').update(ups);
+            });
+          });
+        });
+        return suite.then(function(){ return lireRecs(job.d._id); }).then(function(recs2){
+          if(recs2[job.cle]) return;
+          var rec = job.final ? calculFinal(job.d) : calculSem(job.d, job.info, job.k);
+          if(job.final && rec.eq.nT === 0) return;       // rien ramassé : pas de bilan
+          precedent(rec, recs2);
+          return creerRec(job.d._id, job.cle, rec);
+        });
       });
     });
     return chaine.then(function(){
