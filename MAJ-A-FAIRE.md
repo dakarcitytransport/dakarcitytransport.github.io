@@ -7305,3 +7305,8 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Avant : « Total » = prix de TOUS les clients inscrits ; « Facturé » (suivi financier du Dispatch) = seulement les clients validés par un chauffeur.
 - Maintenant (`majBarreCollecte`, appelée par l'onglet Clients et l'onglet Dispatch) : « Total » devient **Prévu** (tous les inscrits). Dès que la collecte n'est plus « à venir » (jour J et après), un 4e chiffre **Ramassé** apparaît (clients validés) : 🕒 Prévu en bleu clair, ✅ Ramassé en vert vif.
 - Testé (faux Firebase, capture V2) : collecte à venir (Prévu seul) ; en cours (Prévu 500 € / Ramassé 200 €) ; une validation de plus dans le Dispatch → Ramassé 300 €.
+
+## 29/11/2026 — v3.99.403 (dct-app.html) — Liste des collectes : « Prévu » et « Ramassé »
+- Cobey : « mais dans l'interface des collectes, t'as pas fait de changement ? » → « okok ».
+- `makeCollecteCard` : carte « À venir » inchangée (clients · total) ; carte « En cours » ou terminée : « 🕒 Prévu 5 935 € » (bleu) et « ✅ Ramassé 5 485 € » (vert, clients validés par un chauffeur dans les camions de cette collecte).
+- Testé (faux Firebase, capture V2) : en cours 5 clients, Prévu 500 € / Ramassé 200 € ; à venir : 0 clients · 0 €.

@@ -72,7 +72,7 @@ if(/[?&]facture=/.test(location.search)){
 (function(){ try{ var t=localStorage.getItem('dct_look_test'), c=localStorage.getItem('dct_look_cache'), v=(t==='v1'||t==='v2')?t:c;
   var h=document.documentElement; if(v==='v2') h.classList.add('look-v2'); h.setAttribute('data-mode', localStorage.getItem('dct_look_mode')||'auto'); }catch(e){} })();
 </script>
-<link rel="stylesheet" href="look-v2.css?v=3.99.402">
+<link rel="stylesheet" href="look-v2.css?v=3.99.403">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -2296,7 +2296,7 @@ function _fusionnerListeCollectes(distant, local, supprimees){
 
 // ===== FIN FIREBASE =====
 
-var APP_VERSION = 'v3.99.402';
+var APP_VERSION = 'v3.99.403';
 var APP_UPDATE = '19/08/2026 à 13:40';
 var COLLABS = [
   {id:'IS',name:'Issyaka',   bg:'#FFE8CC',color:'#A04800'},
@@ -10069,7 +10069,18 @@ function makeCollecteCard(c){
   var stats=document.createElement('div');stats.className='collecte-card-stats';
   stats.onclick=function(){ouvrirCollecte(c.id);};
   var dispBadge='';
-  stats.innerHTML='<div class="collecte-stat"><span>'+nb+'</span> client'+(nb!==1?'s':'')+'</div><div class="collecte-stat"><span>'+total+' €</span></div>'+dispBadge;
+  // Cobey (29/11/2026) : à venir = « prévu » seulement ; jour de la collecte et après = « Prévu » (bleu) et « Ramassé » (vert : clients validés par un chauffeur).
+  var totalTxt='<div class="collecte-stat"><span>'+total+' €</span></div>';
+  if(c.statut!=='a_venir'){
+    var ramC=0;
+    try{
+      var tkc=((dispatchParCollecte[c.id]||{}).trucks)||{}, cc=clientsParCollecte[c.id]||{};
+      Object.keys(tkc).forEach(function(k){ var v=tkc[k]&&tkc[k].validated; if(!v) return; (Array.isArray(v)?v:Object.keys(v).map(function(i){return v[i];})).forEach(function(id){ ramC+=(cc[id]&&cc[id].prix)||0; }); });
+    }catch(e){}
+    ramC=Math.round(ramC*100)/100;
+    totalTxt='<div class="collecte-stat">🕒 Prévu <span style="color:#3b82f6;">'+total+' €</span></div><div class="collecte-stat">✅ Ramassé <span style="color:#12a05c;">'+ramC+' €</span></div>';
+  }
+  stats.innerHTML='<div class="collecte-stat"><span>'+nb+'</span> client'+(nb!==1?'s':'')+'</div>'+totalTxt+dispBadge;
   card.appendChild(stats);
   // v3.99.82 : qui est disponible ce jour-là (Planning). Pas sur une collecte terminée.
   if(c.statut!=='terminee' && typeof window._depLigneDisposJour==='function' && typeof window._depIsoDeCollecte==='function'){
