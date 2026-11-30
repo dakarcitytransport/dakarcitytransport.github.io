@@ -12,6 +12,7 @@
    ═══════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
+  var VREC = 3;   // version des enregistrements ; un bilan d'une autre version est refait (et ses messages supprimés)
   var FIN_DEPUIS = '2026-11-29';   // le premier bilan final est celui du container du 29/11 (envoyé quand il passe en « Parti »)
   var I = function(){ return (window.objectifs && window.objectifs._int) || null; };
   function esc(t){ return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -141,20 +142,45 @@
     });
     var rang = liste.map(function(co){ return tot[co.id]; }).sort(function(a, b){ return (b.eu - a.eu) || (b.n - a.n) || a.nom.localeCompare(b.nom); });
     rang.forEach(function(r, p){ r.place = p + 1; r.eu = Math.round(r.eu * 100) / 100; r.objS = Math.max(1, Math.ceil(r.obj / info.N)); });
-    return { v: 2, type: 'sem', k: k, N: info.N, cid: d._id, nom: nomCourt(d), du: debIso, au: finIso, creeLe: Date.now(), eq: { t: tEq, od: Math.max(1, Math.ceil(i.config().container / info.N)), ct: ct }, rang: rang };
+    return { v: VREC, type: 'sem', k: k, N: info.N, cid: d._id, nom: nomCourt(d), du: debIso, au: finIso, creeLe: Date.now(), eq: { t: tEq, od: Math.max(1, Math.ceil(i.config().container / info.N)), ct: ct }, rang: rang };
   }
   function calculFinal(d){
-    var i = I(), st = i.statsContainer(d), euMoy = st.rang.length ? st.euT / st.rang.length : 0;
+    var i = I(), st = i.statsContainer(d), euMoy = st.rang.length ? st.euT / st.rang.length : 0, N = st.N, info = st.info;
+    // clients de chaque collaborateur semaine par semaine (même règle que le bilan de la semaine : lundi → dimanche de collecte inclus ; au-delà de la dernière semaine = bonus compté dans la dernière)
+    var cnt = {}; st.rang.forEach(function(r){ var c = []; for(var w = 0; w < N; w++) c.push(0); cnt[r.co.id] = c; });
+    if(info && !info.incertain){
+      var dj = i.jours(info.debut), liste = i.collabsClassement();
+      i.fichesRamassees(d._id).forEach(function(x){
+        if(i.estExceptionnelle(x)) return; var di = i.dateRamasse(x); if(!di) return;
+        var co = i.auteurDe(x.c, liste); if(!co || !cnt[co.id]) return;
+        var j = i.jours(di) - dj, w = j <= 0 ? 0 : Math.ceil(j / 7); w = Math.max(0, Math.min(N - 1, w)); cnt[co.id][w]++;
+      });
+    }
     var rang = st.rang.map(function(r, p){
-      var best = 0, bn = 0; r.cnt.forEach(function(c, w){ if(c > bn){ bn = c; best = w + 1; } });
-      return { id: r.co.id, nom: r.co.name, n: r.n, eu: Math.round(r.eu * 100) / 100, obj: i.objPerso(r.co), place: p + 1, cnt: r.cnt.slice(), meilleure: best || null, meilleureN: bn };
+      var c = cnt[r.co.id], best = 0, bn = 0; c.forEach(function(v, w){ if(v > bn){ bn = v; best = w + 1; } });
+      return { id: r.co.id, nom: r.co.name, n: r.n, eu: Math.round(r.eu * 100) / 100, obj: i.objPerso(r.co), place: p + 1, cnt: c, meilleure: best || null, meilleureN: bn };
     });
-    return { type: 'final', cid: d._id, nom: nomCourt(d), N: st.N, du: st.info ? st.info.debut : '', au: d.dateDepart || '', creeLe: Date.now(), eq: { nT: st.nT, euT: Math.round(st.euT * 100) / 100, euMoy: Math.round(euMoy * 100) / 100 }, rang: rang };
+    return { v: VREC, type: 'final', cid: d._id, nom: nomCourt(d), N: N, du: info ? info.debut : '', au: d.dateDepart || '', creeLe: Date.now(), eq: { nT: st.nT, euT: Math.round(st.euT * 100) / 100, euMoy: Math.round(euMoy * 100) / 100 }, rang: rang };
+  }
+  // Flèches ▲ ▼ du bilan final : comparaison avec le container d'avant (même pays), si son bilan final est gardé dans la base.
+  function chargerPrevFinal(rec, d){
+    try{
+      var dd = window.departsData || {}, best = '', bestId = '';
+      Object.keys(dd).forEach(function(k){ var o = dd[k]; if(!o || typeof o !== 'object' || k === d._id || o.special === 'depot' || !o.dateDepart || (o.pays || 'SN') !== (d.pays || 'SN')) return;
+        if(String(o.dateDepart) < String(d.dateDepart) && String(o.dateDepart) > best){ best = String(o.dateDepart); bestId = k; } });
+      if(!bestId) return Promise.resolve(rec);
+      return refBilans(bestId).child('final').once('value').then(function(sn){
+        var f = sn.val(); if(!f || !f.rang) return rec;
+        var pm = {}; f.rang.forEach(function(r){ pm[r.id] = r.place; });
+        rec.rang.forEach(function(r){ if(pm[r.id]) r.prev = pm[r.id]; });
+        rec.prevNom = f.nom || ''; return rec;
+      }).catch(function(){ return rec; });
+    }catch(e){ return Promise.resolve(rec); }
   }
   function precedent(rec, recs){
     // place de chaque personne la semaine d'avant (flèches ▲ ▼)
     if(rec.type !== 'sem' || rec.k < 2) return;
-    var pr = recs['s' + (rec.k - 1)]; if(!pr || !pr.rang || pr.v !== 2) return;
+    var pr = recs['s' + (rec.k - 1)]; if(!pr || !pr.rang || pr.v !== VREC) return;
     var pm = {}; pr.rang.forEach(function(r){ pm[r.id] = r.place; });
     rec.rang.forEach(function(r){ if(pm[r.id]) r.prev = pm[r.id]; });
   }
@@ -182,7 +208,7 @@
   function refBilans(cid){ return db.ref('dct_bilans/' + cid); }
   function lireRecs(cid){ return refBilans(cid).once('value').then(function(s){ var v = s.val() || {}; recsCache[cid] = v; return v; }); }
   function creerRec(cid, cle, rec, remplace){
-    return refBilans(cid).child(cle).transaction(function(cur){ return (cur && !(remplace && cur.v !== 2)) ? undefined : rec; }).then(function(res){ var v = res.snapshot.val(); if(!recsCache[cid]) recsCache[cid] = {}; recsCache[cid][cle] = v; return v; });
+    return refBilans(cid).child(cle).transaction(function(cur){ return (cur && !(remplace && cur.v !== VREC)) ? undefined : rec; }).then(function(res){ var v = res.snapshot.val(); if(!recsCache[cid]) recsCache[cid] = {}; recsCache[cid][cle] = v; return v; });
   }
   var sigDonnees = '';
   function signature(){
@@ -213,10 +239,10 @@
         var suite = Promise.resolve();
         // bilans d'avant le changement de règle (dimanche → samedi) : refaits avec la nouvelle règle, et leurs messages supprimés (chacun recevra le nouveau)
         if(!job.final) Object.keys(recs).forEach(function(cle){
-          var m = /^s(\d+)$/.exec(cle); if(!m || recs[cle].v === 2) return;
+          var m = /^s(\d+)$/.exec(cle); if(!m || recs[cle].v === VREC) return;
           var rec0 = calculSem(job.d, job.info, parseInt(m[1], 10)); precedent(rec0, recs);
           suite = suite.then(function(){ return creerRec(job.d._id, cle, rec0, true); }).then(function(res){
-            if(!res || res.v !== 2) return;
+            if(!res || res.v !== VREC) return;
             return db.ref('dct_messages').once('value').then(function(sn){
               var tous = sn.val() || {}, ups = {}, cle2 = job.d._id + '_' + cle;
               Object.keys(tous).forEach(function(u){ if((tous[u] || {})[cle2]) ups[u + '/' + cle2] = null; });
@@ -229,23 +255,27 @@
           var rec = job.final ? calculFinal(job.d) : calculSem(job.d, job.info, job.k);
           if(job.final && rec.eq.nT === 0) return;       // rien ramassé : pas de bilan
           precedent(rec, recs2);
-          return creerRec(job.d._id, job.cle, rec);
+          return (job.final ? chargerPrevFinal(rec, job.d) : Promise.resolve(rec)).then(function(r2){ return creerRec(job.d._id, job.cle, r2); });
         });
       });
     });
     return chaine.then(function(){
       if(!estCollab) return;
-      // 3. mes messages manquants (une fois par bilan existant)
+      var cids = {}; aFaire.forEach(function(j){ cids[j.d._id] = 1; });
+      return fabriquerMessages(Object.keys(cids), moi);
+    });
+  }
+  // Fabrique MES messages à partir des bilans déjà gelés dans la base (sans rien calculer) : c'est rapide, donc le pop-up peut s'afficher presque tout de suite.
+  function fabriquerMessages(cids, moi){
       return db.ref('dct_messages/' + moi).once('value').then(function(s){
         var mes = s.val() || {}, ex = []; Object.keys(mes).forEach(function(k){ (mes[k].tpl || []).forEach(function(t){ ex.push(t); }); });
-        var cids = {}; aFaire.forEach(function(j){ cids[j.d._id] = 1; });
         var pr = Promise.resolve();
-        Object.keys(cids).forEach(function(cid){
+        cids.forEach(function(cid){
           pr = pr.then(function(){ return lireRecs(cid); }).then(function(recs){
-            var ordre = Object.keys(recs).sort(function(a, b){ return (recs[a].creeLe || 0) - (recs[b].creeLe || 0); });
+            var ordre = Object.keys(recs).filter(function(c0){ return recs[c0] && recs[c0].v === VREC; }).sort(function(a, b){ return (recs[a].creeLe || 0) - (recs[b].creeLe || 0); });
             var suite = Promise.resolve();
             // Cobey (30/11/2026) : « uniquement celui de la semaine passée, pas la peine de mettre ceux d'avant » : un seul bilan de semaine par container (le dernier).
-            var kDernier = 0; ordre.forEach(function(c0){ var m0 = /^s(\d+)$/.exec(c0); if(m0 && recs[c0].v === 2) kDernier = Math.max(kDernier, parseInt(m0[1], 10)); });
+            var kDernier = 0; ordre.forEach(function(c0){ var m0 = /^s(\d+)$/.exec(c0); if(m0 && recs[c0].v === VREC) kDernier = Math.max(kDernier, parseInt(m0[1], 10)); });
             ordre.forEach(function(cle){
               var mk = /^s(\d+)$/.exec(cle); if(mk && parseInt(mk[1], 10) < kDernier) return;
               var id = cid + '_' + cle; if(mes[id]) return;
@@ -259,7 +289,28 @@
         });
         return pr;
       });
+  }
+  // Containers concernés (en préparation, ou partis depuis le 29/11 et pas trop anciens), sans avoir besoin que les données soient stables.
+  function cidsConcernes(){
+    var i = I(), out = [], auj = i.auj();
+    i.containers().forEach(function(d){ out.push(d._id); });
+    i.containersPartis().forEach(function(o){
+      if(o.statut !== 'parti' && o.statut !== 'arrive' && o.statut !== 'cloture') return;
+      if(String(o.dateDepart || '') < FIN_DEPUIS) return;
+      var age = i.jours(auj) - i.jours(o.dateDepart); if(isNaN(age) || age > 40 || age < -3) return;
+      out.push(o._id);
     });
+    return out;
+  }
+  var rapideFait = false;
+  function etapeRapide(){
+    if(rapideFait) return;
+    var i = I(), moi = window.currentUser.id;
+    if(!i.collabsClassement().some(function(c){ return c.id === moi; })){ rapideFait = true; genOk = true; return; }
+    var cids = cidsConcernes();
+    if(!cids.length){ if(Date.now() - t0 > 30000){ rapideFait = true; genOk = true; } return; }   // données pas encore là : on réessaie au prochain passage
+    rapideFait = true;
+    fabriquerMessages(cids, moi).then(function(){ genOk = true; }).catch(function(e){ console.error('bilans : messages', e); genOk = true; });
   }
   function demarrerGeneration(){
     if(genFait) return; genFait = true; derGen = Date.now();
@@ -268,9 +319,10 @@
   function surveiller(){
     // On attend que les données de l'appli soient chargées ET stables avant de figer un bilan.
     if(!pret()) return;
+    etapeRapide();
     var sg = genFait ? '' : signature();
     if(!genFait){
-      if(Date.now() - t0 > 12000 && sg === sigDonnees && /:[1-9]\d*;/.test(sg)) demarrerGeneration();
+      if(Date.now() - t0 > 5000 && sg === sigDonnees && /:[1-9]\d*;/.test(sg)) demarrerGeneration();
       else if(Date.now() - t0 > 60000) demarrerGeneration();
     } else if(Date.now() - derGen > 30 * 60000){ derGen = Date.now(); genererTout().catch(function(e){ console.error('bilans : génération', e); }); }
     sigDonnees = sg;
@@ -289,6 +341,10 @@
 
   /* ---------- affichage d'un message ---------- */
   function fleche(me){ if(!me.prev) return ''; return me.place < me.prev ? ' <span class="bl-up">▲ ' + (me.prev - me.place) + '</span>' : (me.place > me.prev ? ' <span class="bl-dn">▼ ' + (me.place - me.prev) + '</span>' : ''); }
+  function flecheLigne(r){
+    if(!r.prev) return '<span class="bl-eq">–</span>';
+    return r.place < r.prev ? '<span class="bl-up">▲ ' + (r.prev - r.place) + '</span>' : (r.place > r.prev ? '<span class="bl-dn">▼ ' + (r.place - r.prev) + '</span>' : '<span class="bl-eq">=</span>');
+  }
   function messageHtml(m, tu, nomVue){
     var me = m.me, h = '';
     var qui = tu ? 'TES' : 'SES';
@@ -299,15 +355,24 @@
         + '<div class="bl-ec">' + (me.nSem >= me.objS ? '<b class="bl-up">' + (me.nSem > me.objS ? '+' + (me.nSem - me.objS) + ' client' + (me.nSem - me.objS > 1 ? 's' : '') + ' au-dessus de l’objectif' : 'Objectif de la semaine atteint') + '.</b> ' : '') + 'L’équipe a ramassé ' + m.eq.t + ' client' + (m.eq.t > 1 ? 's' : '') + ' cette semaine (objectif ' + m.eq.od + ').</div>';
       h += '<div class="bl-ph">' + esc(m.lignes[0] || '') + '</div>';
       for(var a = 1; a < m.lignes.length; a++) h += '<div class="bl-sm">' + esc(m.lignes[a]) + '</div>';
+      // classement de l'équipe : clients de la semaine, total du container, flèche par rapport à la semaine d'avant
+      h += '<div class="bl-lb">Le classement de l’équipe</div><table class="bl-tb"><tr><th>#</th><th>Évol.</th><th>Nom</th><th>Cette semaine</th><th>Total</th></tr>';
+      (m.rang || []).forEach(function(r){ h += '<tr' + (r.id === me.id ? ' class="moi"' : '') + '><td>' + r.place + '</td><td>' + flecheLigne(r) + '</td><td>' + esc(r.nom) + (r.id === me.id ? (tu ? ' (toi)' : ' 👁️') : '') + '</td><td>' + (r.nSem || 0) + '</td><td>' + r.n + '</td></tr>'; });
+      h += '</table><div class="bl-note">▲ monté · ▼ descendu · = même place que la semaine d’avant. Même ordre qu’à l’accueil : l’argent apporté dans le container.</div>';
     } else {
       var pc = me.obj > 0 ? Math.round(me.n / me.obj * 100) : 0, rang = m.rang, haut = rang[me.place - 2], bas = rang[me.place];
       h += '<div class="bl-kp"><div><small>' + qui + ' CLIENTS</small><b>' + me.n + '</b></div><div><small>OBJECTIF</small><b>' + me.obj + '</b></div><div><small>RÉSULTAT</small><b class="' + (pc >= 100 ? 'bl-up' : '') + '">' + pc + ' %</b></div></div>'
         + '<div class="bl-lb">' + (tu ? 'Ton apport en argent' : 'Son apport en argent') + '</div><div><b style="font-size:20px">' + eurosFr(me.eu) + '</b> <span class="bl-up">· ' + (me.place === 1 ? 'plus gros apport de l’équipe' : rg(me.place) + ' plus gros apport de l’équipe') + '</span></div>';
       h += '<div class="bl-ph">' + esc(m.lignes[0] || '') + '</div>';
       for(var b = 1; b < m.lignes.length - 1; b++) h += '<div class="bl-sm">' + esc(m.lignes[b]) + '</div>';
-      h += '<div class="bl-lb">Le classement de l’équipe</div><table class="bl-tb"><tr><th>#</th><th>Nom</th><th>Clients</th><th>Apport</th></tr>';
-      rang.forEach(function(r){ h += '<tr' + (r.id === me.id ? ' class="moi"' : '') + '><td>' + r.place + '</td><td>' + esc(r.nom) + (r.id === me.id ? (tu ? ' (toi)' : ' 👁️') : '') + '</td><td>' + r.n + '</td><td>' + eurosFr(r.eu) + '</td></tr>'; });
-      h += '</table>';
+      var NW = (rang[0] && rang[0].cnt) ? rang[0].cnt.length : 0, ths = '';
+      for(var w2 = 1; w2 <= NW; w2++) ths += '<th>S' + w2 + '</th>';
+      h += '<div class="bl-lb">Le classement de l’équipe</div><div class="bl-sc"><table class="bl-tb bl-tf"><tr><th>#</th><th>Évol.</th><th>Nom</th>' + ths + '<th class="t">Clients</th><th>Apport</th></tr>';
+      rang.forEach(function(r){
+        var tds = ''; (r.cnt || []).forEach(function(c){ tds += '<td>' + c + '</td>'; });
+        h += '<tr' + (r.id === me.id ? ' class="moi"' : '') + '><td>' + r.place + '</td><td>' + flecheLigne(r) + '</td><td>' + esc(r.nom) + (r.id === me.id ? (tu ? ' (toi)' : ' 👁️') : '') + '</td>' + tds + '<td class="t">' + r.n + '</td><td>' + eurosFr(r.eu) + '</td></tr>';
+      });
+      h += '</table></div><div class="bl-note">S1 à S' + NW + ' : les clients de chacun semaine par semaine.' + (rang.some(function(r){ return r.prev; }) ? ' ▲ monté · ▼ descendu · = même place que sur le container d’avant.' : '') + '</div>';
       var ec = [];
       if(haut) ec.push('<b>' + eurosFr(haut.eu - me.eu) + ' derrière ' + esc(haut.nom) + '</b>');
       if(bas) ec.push('<b>' + eurosFr(me.eu - bas.eu) + ' devant ' + esc(bas.nom) + '</b>');
@@ -325,12 +390,18 @@
   function essaiPopup(){
     if(popOuvert || !window.currentUser) return;
     if(!genOk && Date.now() - t0 < 40000) return;
-    var a = document.querySelector('.screen.active'); if(!a || a.id !== 's-espaces' || document.hidden) return;
-    var ids = Object.keys(mesMsgs).filter(function(k){ return !mesMsgs[k].popLe; }); if(!ids.length) return;
+    var a = document.querySelector('.screen.active'); if(!a || document.hidden) return;
+    // Cobey (30/11/2026) : le pop-up ne doit pas rester caché parce que la personne n'est pas sur l'accueil → il s'affiche sur presque tous les écrans, sauf pendant une saisie
+    // (connexion, ajout / modification / validation de client, scan, caméra, zone de texte active, autre fenêtre ouverte).
+    if(/login|add|edit|modif|valider|scan|camera|photo/i.test(a.id)) return;
+    var ae = document.activeElement; if(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+    if(document.querySelector('.modal-overlay.open, .modal-overlay.show, .rp-ov, .ph-ov, .bl-ov')) return;
+    // Cobey (30/11/2026) : le pop-up revient tant que le message n'est pas lu (« Merci, compris » ou ouvert dans la liste) ; les messages plus anciens ne repassent pas en pop-up.
+    var ids = Object.keys(mesMsgs).filter(function(k){ return !mesMsgs[k].luLe && !mesMsgs[k].ignoreLe; }); if(!ids.length) return;
     ids.sort(function(x, y){ return (mesMsgs[y].creeLe || 0) - (mesMsgs[x].creeLe || 0); });
     // le plus récent s'affiche ; les autres attendent dans « Mes messages »
     var id = ids[0], m = mesMsgs[id], moi = window.currentUser.id, up = {};
-    ids.forEach(function(k){ up[k + '/popLe'] = Date.now(); });
+    up[id + '/popLe'] = Date.now(); ids.forEach(function(k){ if(k !== id) up[k + '/ignoreLe'] = true; });
     popOuvert = true;
     try{ db.ref('dct_messages/' + moi).update(up); }catch(e){}
     var ov = document.createElement('div'); ov.className = 'bl-ov'; ov.setAttribute('role', 'dialog');
@@ -344,7 +415,17 @@
 
   /* ---------- onglet « Mes messages » de la page Objectifs ---------- */
   var ouverts = {};
-  function majBadge(){ try{ var n = nonLus(); var b = document.getElementById('bl-nb'); if(b){ b.textContent = n ? String(n) : ''; b.style.display = n ? '' : 'none'; } }catch(e){} }
+  function majBadge(){
+    try{
+      var n = nonLus(); var b = document.getElementById('bl-nb'); if(b){ b.textContent = n ? String(n) : ''; b.style.display = n ? '' : 'none'; }
+      // point rouge sur le bouton « Objectifs » de la barre du bas tant qu'un message n'est pas lu
+      [].forEach.call(document.querySelectorAll('#lk-dock button[data-t="objectifs"]'), function(bt){
+        var d = bt.querySelector('.bl-dot');
+        if(n && !d){ d = document.createElement('i'); d.className = 'bl-dot'; bt.style.position = 'relative'; bt.appendChild(d); }
+        else if(!n && d){ d.remove(); }
+      });
+    }catch(e){}
+  }
   function nonLus(){ return Object.keys(mesMsgs).filter(function(k){ return !mesMsgs[k].luLe; }).length; }
   function dateMsg(ts){ try{ return new Date(ts).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }); }catch(e){ return ''; } }
   function listeHtml(msgs, id, lecture){
@@ -371,7 +452,7 @@
     i.collabsClassement().forEach(function(c){
       var m = (tousMsgs[c.id] || {})[quiCle]; nb++;
       if(m && m.luLe) nbLu++;
-      h += '<tr><td>' + esc(c.name) + '</td><td>' + (m ? esc(dateCourteTs(m.creeLe)) : '—') + '</td><td>' + (m ? (m.luLe ? '<b class="bl-up">✓ ' + esc(dateCourteTs(m.luLe)) + '</b>' : '<b class="bl-or">pas encore lu</b>') : '<b class="bl-or">pas encore ouvert l’appli</b>') + '</td></tr>';
+      h += '<tr><td>' + esc(c.name) + '</td><td>' + (m ? esc(dateCourteTs(m.creeLe)) : '—') + '</td><td>' + (m ? (m.luLe ? '<b class="bl-up">✓ ' + esc(dateCourteTs(m.luLe)) + '</b>' : (m.popLe ? '<b class="bl-or">pop-up affiché, pas fermé</b>' : '<b class="bl-or">reçu, pop-up pas encore affiché</b>')) : '<b class="bl-or">pas encore ouvert l’appli</b>') + '</td></tr>';
     });
     h += '</table><div class="bl-ec">' + nbLu + ' sur ' + nb + ' ont lu ce bilan. Le message arrive à la première ouverture de l’appli ; « lu » = « Merci, compris » ou ouvert dans la liste.</div>'
       + '<button type="button" class="bl-ghost" data-recalc="' + esc(quiCle) + '">🔄 Recalculer ce bilan</button></div></div>';
@@ -406,10 +487,10 @@
       d = Object.assign({}, d, { _id: cid });
       var rec;
       try{
-        if(k === 'final') rec = calculFinal(d);
+        if(k === 'final') rec = calculFinal(d);   // les flèches sont ajoutées plus bas
         else { var info = i.infoContainer(d), kk = parseInt(k.replace('s', ''), 10); rec = calculSem(d, info, kk); }
       }catch(err){ try{ showToastNew('❌ Calcul impossible.'); }catch(x){} return; }
-      refBilans(cid).once('value').then(function(s){ var recs = s.val() || {}; precedent(rec, recs); return refBilans(cid).child(k).set(rec); }).then(function(){
+      refBilans(cid).once('value').then(function(s){ var recs = s.val() || {}; precedent(rec, recs); return (k === 'final' ? chargerPrevFinal(rec, d) : Promise.resolve(rec)).then(function(r2){ return refBilans(cid).child(k).set(r2); }); }).then(function(){
         var ups = {}; Object.keys(tousMsgs || {}).forEach(function(u){ if((tousMsgs[u] || {})[cle]) ups[u + '/' + cle] = null; });
         return db.ref('dct_messages').update(ups);
       }).then(function(){ genFait = false; genOk = false; t0 = Date.now() - 13000; try{ showToastNew('✅ Bilan recalculé : chacun le recevra à sa prochaine ouverture'); }catch(x){} })
@@ -441,10 +522,14 @@
     + '.bl-sel{width:100%;box-sizing:border-box;padding:11px;border-radius:12px;border:1.5px solid var(--border,#ddd);font:700 14px var(--font,inherit);background:var(--white,#fff);color:inherit}'
     + '.bl-msg{background:var(--white,#fff);border:1px solid var(--border,rgba(0,0,0,.12));border-radius:14px;padding:11px 13px;margin:0 0 8px;cursor:pointer}.bl-mh b{display:block}.bl-mh small{color:var(--text2,#55675E)}.bl-mb{margin-top:8px;cursor:default}'
     + '.bl-pt{display:inline-block;width:9px;height:9px;border-radius:50%;background:#0E9F5B;margin-right:6px}'
+    + '.bl-eq{color:var(--text2,#55675E)}.bl-note{font-size:12px;color:var(--text2,#55675E);margin-top:8px}.bl-sc{overflow-x:auto}.bl-tf{font-size:12px}.bl-tf td,.bl-tf th{white-space:nowrap;padding:6px 3px}.bl-tb td.t,.bl-tb th.t{border-left:2px solid var(--border,rgba(0,0,0,.12));font-weight:800}'
+    + '.bl-tb td:nth-child(2),.bl-tb th:nth-child(2),.bl-tb td:nth-child(3),.bl-tb th:nth-child(3){text-align:left}.bl-dot{position:absolute;top:6px;right:calc(50% - 20px);width:11px;height:11px;border-radius:50%;background:#e0430f;border:2px solid #fff}'
     + '#bl-nb{display:inline-block;min-width:17px;padding:0 5px;margin-left:5px;border-radius:9px;background:#e0430f;color:#fff;font-size:11px;line-height:17px}';
   document.head.appendChild(st);
 
-  setInterval(surveiller, 4000);
-  window.bilans = { pageHtml: pageHtml, nonLus: nonLus, majBadge: majBadge,
+  setInterval(surveiller, 3000);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) setTimeout(function(){ try{ essaiPopup(); majBadge(); }catch(e){} }, 1200); });
+  setInterval(function(){ try{ majBadge(); }catch(e){} }, 5000);
+  window.bilans = { pageHtml: pageHtml, nonLus: nonLus, majBadge: majBadge, _reset: function(){ popOuvert = false; rapideFait = false; genOk = false; genFait = false; ecouteMoi = false; t0 = Date.now(); },
     _test: { SEM: SEM, FIN: FIN, lignesSem: lignesSem, lignesFin: lignesFin, calculSem: calculSem, calculFinal: calculFinal, messageDe: messageDe, messageHtml: messageHtml, genererTout: genererTout, mes: function(){ return mesMsgs; } } };
 })();
