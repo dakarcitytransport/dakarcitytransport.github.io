@@ -201,10 +201,18 @@
     if(dj > f) dj = f - 21;
     var N = Math.max(3, Math.min(6, Math.floor((f - dj) / 7) + 1));
     var a = jours(auj());
-    var sem = Math.max(1, Math.min(N, Math.floor((a - dj) / 7) + 1));
+    // Cobey (30/11/2026) : la semaine va du LUNDI au DIMANCHE de collecte inclus (comme les bilans) ; le container prolongé (date de chargement dépassée mais pas « Parti »)
+    // a des semaines « bonus » (jusqu'à 2) : les objectifs restent sur N semaines, les clients en plus sont un plus.
+    var semReelle = a <= dj ? 1 : Math.ceil((a - dj) / 7) + 1;
+    var sem = Math.max(1, Math.min(N, semReelle));
+    var bonus = (d.statut === 'preparation' && semReelle > N) ? Math.min(2, semReelle - N) : 0, semT = bonus ? N + bonus : sem;
     var p = Math.max(0, Math.min(1, (a - dj + 1) / (f - dj + 1)));
-    return { incertain: !prec && !debut, sansPrec: !prec, debut: isoDe(dj), fin: fin, N: N, sem: sem, p: p, bucket: sem >= N ? 'D' : String(Math.min(sem, 4)), dimanche: isoDe(dj + 7 * (sem - 1)) };
+    return { incertain: !prec && !debut, sansPrec: !prec, debut: isoDe(dj), fin: fin, N: N, sem: sem, bonus: bonus, NT: N + bonus, semT: semT, p: p, bucket: sem >= N ? 'D' : String(Math.min(sem, 4)), dimanche: isoDe(dj + 7 * (semT - 1)) };
   }
+  // Index (0 = semaine 1) de la semaine d'une date de ramasse : semaine k = du lendemain du dimanche k-1 au dimanche k inclus ; la semaine 1 compte tout ce qui précède le premier dimanche.
+  function idxSem(di, dj, nMax){ var j = jours(di) - dj, w = j <= 0 ? 0 : Math.ceil(j / 7); return Math.max(0, Math.min(nMax - 1, w)); }
+  function debutSemaine(info, k){ return k > 1 ? isoDe(jours(info.debut) + 7 * (k - 2) + 1) : ''; }
+  function libSem(info){ return info.bonus ? 'Semaine ' + info.semT + ' · bonus' : 'Semaine ' + info.sem + ' sur ' + info.N; }
   // Situation par rapport au rythme : en avance / dans les temps / en retard (jamais de reproche en semaine 1 : « début »).
   function situation(n, obj, info){
     if(n >= obj) return 'atteint';
@@ -385,7 +393,7 @@
     var vars = { obj: obj, n: n, pl: pl(reste, 'client'), reste: reste, date: dateCourte(d.dateDepart), sem: info ? info.sem : '', N: info ? info.N : '',
       manque: Math.max(1, Math.round((att || 0) - n)), avance: Math.max(1, Math.round(n - (att || 0))) };
     var fam = candidats(liste, vars), txt = phraseStable('c' + d._id, n + ':' + fk, fam);
-    return { cle: 'c' + d._id, fk: fk, fam: fam, icone: '🚛', petit: info ? 'Semaine ' + info.sem + '/' + info.N : '', nom: nom, n: n, obj: obj, pct: pct, repere: att === null ? null : (att / obj * 100), classe: classe, txt: txt };
+    return { cle: 'c' + d._id, fk: fk, fam: fam, icone: '🚛', petit: info ? (info.bonus ? 'Semaine ' + info.semT + ' · bonus' : 'Semaine ' + info.sem + '/' + info.N) : '', nom: nom, n: n, obj: obj, pct: pct, repere: att === null ? null : (att / obj * 100), classe: classe, txt: txt };
   }
   function messageDimanche(){
     var obj = objDimanche(), aujIso = auj(), ref = null, refIso = '';
@@ -563,11 +571,11 @@
     var conts = containers(), nbAvecClients = 0, memos = {};
     conts.forEach(function(d){
       var tot = {}; liste.forEach(function(co){ tot[co.id] = { co: co, n: 0, nSem: 0, eu: 0 }; });
-      var info = infoContainer(d), xs = fichesRamassees(d._id), debutSem = info ? isoDe(jours(info.debut) + 7 * (info.sem - 1)) : '';
+      var info = infoContainer(d), xs = fichesRamassees(d._id), debutSem = info ? debutSemaine(info, info.semT) : '';
       xs.forEach(function(x){
         var co = auteurDe(x.c, liste); if(!co) return;
         tot[co.id].n++; tot[co.id].eu += parseFloat(x.c.prix) || 0;
-        if(debutSem && !estExceptionnelle(x)){ var di = dateRamasse(x); if(di && di >= debutSem) tot[co.id].nSem++; }
+        if(!estExceptionnelle(x)){ var di = dateRamasse(x); if(di && info && (!debutSem || di >= debutSem)) tot[co.id].nSem++; }
       });
       if(!xs.length) return;
       nbAvecClients++;
@@ -575,7 +583,7 @@
       var chef = rang[0].eu;
       var nomC = String(d.nom || 'Container').replace(/^Chargement\s+/i, '') + (d.dateDepart ? ' · ' + dateCourte(d.dateDepart) : '');
       memos[d._id] = { nom: d.nom || 'Container', dateDepart: d.dateDepart || '', debut: info ? info.debut : '', nbSem: info ? info.N : 0, rang: [] };
-      if(nbAvecClients === 1 && info) out.info = { sem: info.sem, N: info.N, dimanche: info.dimanche };
+      if(nbAvecClients === 1 && info) out.info = { sem: info.semT, N: info.N, bonus: info.bonus, dimanche: info.dimanche };
       rang.forEach(function(r, i){
         var obj = objPerso(r.co), debut = obj <= 10, ratio = chef > 0 ? r.eu / chef : 0, cc, liste2;
         var inf = info || { p: 0.5, sem: 2, N: 4, bucket: '2' };
@@ -661,7 +669,7 @@
     // Le classement est refait chaque semaine, après la ramasse du dimanche (Cobey : « classement semaine 1, classement semaine 2… »).
     if(inf){
       if(!lab){ lab = document.createElement('div'); lab.id = 'cl-semaine'; }
-      lab.innerHTML = '<b>🏆 CLASSEMENT · SEMAINE ' + inf.sem + '/' + inf.N + '</b><span>mis à jour dimanche ' + esc(dateJour(inf.dimanche)) + '</span>';
+      lab.innerHTML = '<b>🏆 CLASSEMENT · ' + (inf.bonus ? 'SEMAINE ' + inf.sem + ' · BONUS' : 'SEMAINE ' + inf.sem + '/' + inf.N) + '</b><span>mis à jour dimanche ' + esc(dateJour(inf.dimanche)) + '</span>';
     } else if(lab){ lab.remove(); lab = null; }
     if(lab && !lab.parentNode) contenu.insertBefore(lab, contenu.firstChild);
     if(!el){ el = document.createElement('div'); el.id = 'cl-accueil'; el.setAttribute('role', 'status'); }
@@ -855,7 +863,7 @@
     var nT = 0, euT = 0, detT = detVide();
     xs.forEach(function(x){
       var pr = parseFloat(x.c.prix) || 0; nT++; euT += pr; detAjouter(detT, x);
-      var di = dateRamasse(x), w = (info && di && !estExceptionnelle(x)) ? Math.max(0, Math.min(N - 1, Math.floor((jours(di) - dj) / 7))) : -1;
+      var di = dateRamasse(x), w = (info && di && !estExceptionnelle(x)) ? idxSem(di, dj, N) : -1;
       if(w >= 0){ cnt[w]++; if(x.src === 'depot') wkD[w]++; if(x.src === 'france') wkF[w]++; }
       var co = auteurDe(x.c, liste); if(!co) return;
       tot[co.id].n++; tot[co.id].eu += pr; if(w >= 0){ tot[co.id].cnt[w]++; if(x.src === 'depot') tot[co.id].wkD[w]++; if(x.src === 'france') tot[co.id].wkF[w]++; } detAjouter(tot[co.id].det, x);
@@ -878,12 +886,12 @@
   // Le chargement, en grand : date, compte à rebours et frise des semaines.
   function chargementHtml(d){
     var info = infoContainer(d); if(!info) return '';
-    var reste = jours(info.fin) - jours(auj()), j = reste > 1 ? '<b>' + reste + '</b><small>jours</small>' : (reste === 1 ? '<b>demain</b>' : (reste === 0 ? '<b>aujourd’hui</b>' : '<b>chargé</b>')), fr = '';
-    for(var k = 1; k <= info.N; k++){
-      fr += '<div class="ld-s ' + (k < info.sem ? 'ok' : (k === info.sem ? 'cur' : '')) + '">' + (k < info.sem ? '✓' : k) + '</div>' + (k < info.N ? '<div class="ld-b"></div>' : '');
+    var reste = jours(info.fin) - jours(auj()), j = reste > 1 ? '<b>' + reste + '</b><small>jours</small>' : (reste === 1 ? '<b>demain</b>' : (reste === 0 ? '<b>aujourd’hui</b>' : (d.statut === 'preparation' ? '<b>prolongé</b>' : '<b>chargé</b>'))), fr = '';
+    for(var k = 1; k <= info.NT; k++){
+      fr += '<div class="ld-s ' + (k < info.semT ? 'ok' : (k === info.semT ? 'cur' : '')) + '">' + (k < info.semT ? '✓' : k) + '</div>' + (k < info.NT ? '<div class="ld-b"></div>' : '');
     }
     return '<div class="opg"><div class="ob-m ld on"><div class="ld-j">' + j + '</div><div class="ld-l">🚛 CHARGEMENT</div><div class="ld-d">' + esc(jourLong(info.fin)) + '</div>'
-      + '<div class="ld-c">Container ' + esc(String(d.nom || '').replace(/^Chargement\s+/i, '')) + ' · semaine ' + info.sem + ' sur ' + info.N + '</div><div class="ld-fr">' + fr + '<span class="ld-f">🏁</span></div></div></div>';
+      + '<div class="ld-c">Container ' + esc(String(d.nom || '').replace(/^Chargement\s+/i, '')) + ' · ' + libSem(info).toLowerCase() + '</div><div class="ld-fr">' + fr + '<span class="ld-f">🏁</span></div></div></div>';
   }
   var BILAN_R1 = {
     zero: ['{S} n’{a} pas ramené de client sur ce container.', 'Aucun client de {S} sur les {ct} de ce container.', 'Pas de client ramené cette fois : le prochain container est une nouvelle chance.'],
@@ -1039,26 +1047,31 @@
         var finSem = Math.min(1, (7 * info.sem) / ((jours(info.fin) - jours(info.debut)) + 1)), cible = Math.round(obj * finSem);
         note = '<div class="pg-note">' + (m.n >= cible ? '✅ Objectif de la semaine ' + info.sem + ' (' + cible + ') atteint' : '⏱️ Pour être dans les temps à la fin de la semaine ' + info.sem + ' : ' + cible + ' clients (il en manque ' + (cible - m.n) + ')') + '</div>';
       }
-      h += '<div class="pg-t"><b>🚛 ' + esc(nomC) + '</b><span>' + (info ? 'Semaine ' + info.sem + ' sur ' + info.N : '') + '</span></div>'
+      h += '<div class="pg-t"><b>🚛 ' + esc(nomC) + '</b><span>' + (info ? libSem(info) : '') + '</span></div>'
         + '<div class="opg"><div class="ob-m ' + m.classe + ' on"><div class="ob-l1"><span class="ob-tag">OBJECTIF</span><span class="ob-nom">container</span></div>'
         + '<div class="pg-big">' + m.n + ' <i>/ ' + obj + ' clients ramassés</i></div>'
         + '<div class="ob-bar"><i style="width:' + m.pct.toFixed(1) + '%"></i>' + (m.repere !== null && m.classe !== 'd' ? '<u style="left:calc(' + m.repere.toFixed(1) + '% - 1px)"></u>' : '') + '</div>'
         + '<div class="ob-l2">' + esc(m.txt) + '</div>' + note + '</div></div>';
       // 2. par dimanche : barres verticales (toute la ramasse, et ce que la personne a ramené) + résumé écrit
       if(info){
-        var dj = jours(info.debut), cnt = [], cntP = [], liste0 = collabsClassement(), wkDE = [], wkFE = [], wkDM = [], wkFM = []; for(var k = 0; k < info.N; k++){ cnt.push(0); cntP.push(0); wkDE.push(0); wkFE.push(0); wkDM.push(0); wkFM.push(0); }
+        var dj = jours(info.debut), cnt = [], cntP = [], liste0 = collabsClassement(), wkDE = [], wkFE = [], wkDM = [], wkFM = []; for(var k = 0; k < info.NT; k++){ cnt.push(0); cntP.push(0); wkDE.push(0); wkFE.push(0); wkDM.push(0); wkFM.push(0); }
         var detE = detVide(), detM = detVide();
         fichesRamassees(d._id).forEach(function(x){
           detAjouter(detE, x); if(moi){ var co0 = auteurDe(x.c, liste0); if(co0 && co0.id === moi) detAjouter(detM, x); }
           var di = dateRamasse(x); if(!di || estExceptionnelle(x)) return;
-          var w = Math.max(0, Math.min(info.N - 1, Math.floor((jours(di) - dj) / 7))); cnt[w]++; if(x.src === 'depot') wkDE[w]++; if(x.src === 'france') wkFE[w]++;
+          var w = idxSem(di, dj, info.NT); cnt[w]++; if(x.src === 'depot') wkDE[w]++; if(x.src === 'france') wkFE[w]++;
           if(moi){ var co = auteurDe(x.c, liste0); if(co && co.id === moi){ cntP[w]++; if(x.src === 'depot') wkDM[w]++; if(x.src === 'france') wkFM[w]++; } }
         });
-        var od = objDimanche(), gb = barresHtml(cnt, cntP, info.N, info.sem, !!moi, dj, notesSemaines(moi ? wkDM : wkDE, moi ? wkFM : wkFE)), bars = gb.bars, labs = gb.labs;
-        var tu = !admin && moi === reel, wk = info.sem - 1, nT = cnt[wk], nP = cntP[wk], pcw = nT > 0 ? Math.round(nP / nT * 100) : 0, sT = 0, sP = 0;
+        var od = objDimanche(), gb = barresHtml(cnt, cntP, info.NT, info.semT, !!moi, dj, (function(nn){ for(var q = info.N; q < info.NT; q++) nn[q] = 'bonus' + (nn[q] ? ' · ' + nn[q] : ''); return nn; })(notesSemaines(moi ? wkDM : wkDE, moi ? wkFM : wkFE))), bars = gb.bars, labs = gb.labs;
+        var tu = !admin && moi === reel, wk = info.semT - 1, nT = cnt[wk], nP = cntP[wk], pcw = nT > 0 ? Math.round(nP / nT * 100) : 0, sT = 0, sP = 0;
         cnt.forEach(function(v){ sT += v; }); cntP.forEach(function(v){ sP += v; });
         var resume = '';
-        if(moi && perso){
+        if(info.bonus){
+          // semaine bonus : pas d'objectif, les clients en plus sont un plus pour le container
+          var pl2 = function(n){ return n + ' client' + (n > 1 ? 's' : ''); };
+          resume = '<div class="pg-sum"><div><i>🎁</i><span>' + esc('Semaine ' + info.semT + ' (bonus) : ' + pl2(nT) + ' ramassé' + (nT > 1 ? 's' : '') + (moi && perso ? ', dont ' + pl2(nP) + (tu ? ' pour toi' : ' pour ' + cibleNom) : '') + '. Ils s’ajoutent au total, sans changer les objectifs.') + '</span></div>'
+            + '<div><i>📦</i><span>' + esc('Cumul depuis la semaine 1 : ' + pl2(sT) + ' sur les ' + (moi && perso ? perso.obj : cfg.container) + ' du container.') + '</span></div></div>';
+        } else if(moi && perso){
           var objS = Math.max(1, Math.ceil(perso.obj / info.N)), ratioS = nP / objS, att2 = perso.obj * info.p;
           var c1 = nT === 0 ? 'aucune' : (nP === 0 ? 'zero' : (pcw < 25 ? 'petit' : (pcw < 50 ? 'moyen' : 'gros')));
           var c2 = ratioS >= 1 ? 'atteint' : (ratioS >= 0.7 ? 'proche' : (ratioS >= 0.4 ? 'moyen' : (nP > 0 ? 'faible' : 'zero')));
@@ -1078,14 +1091,14 @@
         h += '<div class="pg-t"><b>📅 PAR DIMANCHE</b><span>' + (moi ? (tu ? 'ta ramasse' : 'vue de ' + esc(cibleNom)) : 'objectif ' + od + ' / dimanche') + '</span></div>'
           + '<div class="opg"><div class="ob-m b on" style="background:linear-gradient(135deg,rgba(74,85,200,.14),rgba(74,85,200,.04))">'
           + '<div class="pg-leg"><span><i class="lt"></i>Toute la ramasse</span>' + (moi ? '<span><i class="lp"></i>' + (tu ? 'Toi' : esc(cibleNom)) + '</span>' : '') + '</div>'
-          + '<div class="pg-gr2" style="grid-template-columns:repeat(' + info.N + ',1fr)">' + bars + '</div>'
-          + '<div class="pg-lab" style="grid-template-columns:repeat(' + info.N + ',1fr)">' + labs + '</div>' + resume + '</div></div>'
+          + '<div class="pg-gr2" style="grid-template-columns:repeat(' + info.NT + ',1fr)">' + bars + '</div>'
+          + '<div class="pg-lab" style="grid-template-columns:repeat(' + info.NT + ',1fr)">' + labs + '</div>' + resume + '</div></div>'
           + detailHtml(moi ? detM : detE, moi ? (tu ? 'toi' : cibleNom) : 'toute l’équipe');
       }
       // 3. le classement, tout le monde en même temps
       var lignes = classement.filter(function(x){ return x.container === String(d.nom || 'Container').replace(/^Chargement\s+/i, '') + (d.dateDepart ? ' · ' + dateCourte(d.dateDepart) : ''); });
       if(lignes.length){
-        h += '<div class="pg-t"><b>🏆 CLASSEMENT' + (info ? ' · SEMAINE ' + info.sem + '/' + info.N : '') + '</b><span>' + (info ? 'mis à jour dimanche ' + esc(dateJour(info.dimanche)) : '') + '</span></div>';
+        h += '<div class="pg-t"><b>🏆 CLASSEMENT' + (info ? (info.bonus ? ' · SEMAINE ' + info.semT + ' · BONUS' : ' · SEMAINE ' + info.sem + '/' + info.N) : '') + '</b><span>' + (info ? 'mis à jour dimanche ' + esc(dateJour(info.dimanche)) : '') + '</span></div>';
         lignes.forEach(function(x){
           var av = (window.photosProfil && window.photosProfil.avatar) ? window.photosProfil.avatar(x.id, 28) : '';
           var md = x.medaille ? '<span class="cl-md">' + ['🥇', '🥈', '🥉'][x.i] + '</span>' : '<span class="cl-md num">' + (x.i + 1) + '</span>';
@@ -1115,7 +1128,7 @@
       if(!force && h === pageSig) return;
       pageSig = h; z.innerHTML = h;
       var cs = containers()[0], inf = cs && infoContainer(cs), sous = document.getElementById('obj-sous');
-      if(sous) sous.textContent = (pageBilan ? 'Bilan du container' : (pageOnglet === 'msg' ? 'Mes messages' : pageOnglet === 'histo' ? 'Historique des containers' : (inf ? 'Semaine ' + inf.sem + ' sur ' + inf.N : 'Container et classement'))) + (estAdminVue() && lireVue() ? ' · vue de ' + (collabsClassement().filter(function(c){ return c.id === lireVue(); })[0] || {}).name : '');
+      if(sous) sous.textContent = (pageBilan ? 'Bilan du container' : (pageOnglet === 'msg' ? 'Mes messages' : pageOnglet === 'histo' ? 'Historique des containers' : (inf ? libSem(inf) : 'Container et classement'))) + (estAdminVue() && lireVue() ? ' · vue de ' + (collabsClassement().filter(function(c){ return c.id === lireVue(); })[0] || {}).name : '');
     }catch(e){ console.error('objectifs : page', e); }
   }
   function ouvrirPage(){

@@ -7386,3 +7386,10 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - `calculSem` : `euSem` (argent de la semaine, prix des clients ramassés dans la semaine lundi → dimanche) pour chaque collaborateur, et `eq.eu` (argent de toute l'équipe cette semaine). `VREC = 4` : les bilans de semaine déjà créés sont refaits (et leurs messages recréés : ceux qui avaient déjà lu la semaine 5 la revoient une fois avec l'argent).
 - Message de la semaine : ligne « 💰 Tu as apporté X € cette semaine (équipe : Y €) » + tableau du classement avec Clients et € de la semaine, Clients et € du total container.
 - Testé (faux Firebase) : message de la semaine avec les 4 colonnes, bilan final inchangé.
+
+## 30/11/2026 — v3.99.414 (objectifs.js, dct-app.html) — Semaine bonus (container prolongé) + semaines lundi → dimanche dans Objectifs
+- Cobey (capture Objectifs : « semaine 5 sur 5, chargé » alors que le container est prolongé) : « vu qu'on prolonge une semaine en plus, on devrait pas avoir un autre visuel ? » → « ok ».
+- `infoContainer` : nouveaux champs `bonus` (0 à 2 semaines), `NT` (= N + bonus), `semT` (semaine affichée). Une semaine bonus existe quand la date de chargement est dépassée et que le container est encore « en préparation » (pas « Parti »). Les objectifs restent sur N semaines (100 clients, 20 par dimanche).
+- Page Objectifs : barre **S6 « bonus »** (dates, dépôts / France), frise à 6 étapes, bandeau « **prolongé** » (au lieu de « chargé »), titre « Semaine 6 · bonus », résumé « 🎁 Semaine 6 (bonus) : N clients ramassés… ils s'ajoutent au total, sans changer les objectifs » ; libellés du classement et de l'accueil idem.
+- **Semaines lundi → dimanche** dans toute la page (comme les bilans) : `idxSem` / `debutSemaine` (barres, « +N cette semaine » du classement, statsContainer). Le chiffre des barres change donc un peu (la semaine finit le dimanche de collecte).
+- Testé (faux Firebase, capture) : container du 29/11 en préparation le 30/11 → S1…S5 + S6 bonus (4 clients), frise 6 étapes, bandeau prolongé, message bonus.
