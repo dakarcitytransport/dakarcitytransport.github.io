@@ -1003,7 +1003,13 @@
     }
     try{ var pc = (typeof clientsParCollecte !== 'undefined' && clientsParCollecte) || {}; Object.keys(pc).forEach(function(col){ var m = pc[col] || {}; Object.keys(m).forEach(function(id){ voir(m[id], m[id] && m[id].creeLe); }); }); }catch(e){}
     try{ var cl = (window.franceData || {}).clients || {}; Object.keys(cl).forEach(function(id){ voir(cl[id], cl[id] && cl[id].creeTs); }); }catch(e){}
-    return { n: n, auj: nAuj };
+    // Dépôts directs inscrits depuis lundi : PAS dans le compteur des inscrits (ils sont tout de suite « ramassés », déjà comptés dans les clients ramassés) ; juste une ligne en dessous.
+    var dep = 0;
+    try{ (typeof window._depToutesLesFiches === 'function' ? window._depToutesLesFiches() : []).forEach(function(x){
+      if(x.src !== 'depot' || !x.c) return; var co = auteurDe(x.c, liste); if(!co || co.id !== idPers) return;
+      var i = x.c.creeLe ? isoTs(x.c.creeLe) : ''; if(i && i >= lundi && i <= aujIso) dep++;
+    }); }catch(e){}
+    return { n: n, auj: nAuj, dep: dep };
   }
   function htmlEnCours(){
     var h = '', cs = containers(), classement = slidesClassement(), reel = (window.currentUser || {}).id;
@@ -1030,11 +1036,12 @@
       // Sa progression de la semaine en cours : clients inscrits depuis lundi (pas encore ramassés).
       var ins = inscritsSemaine(perso.id), objS = inf1 ? Math.max(1, Math.ceil(perso.obj / inf1.N)) : Math.max(1, Math.ceil(perso.obj / 4));
       var pcS = Math.max(0, Math.min(100, ins.n / objS * 100));
-      h += '<div class="pg-t"><b>📒 CETTE SEMAINE</b><span>clients inscrits depuis lundi</span></div>'
+      h += '<div class="pg-t"><b>📒 CETTE SEMAINE</b><span>inscrits depuis lundi, pas encore ramassés</span></div>'
         + '<div class="opg"><div class="ob-m b on"><div class="pg-big">' + ins.n + ' <i>/ ' + objS + ' inscrits</i></div>'
         + '<div class="ob-bar"><i style="width:' + pcS.toFixed(1) + '%"></i></div>'
         + '<div class="pg-note">' + (ins.auj > 0 ? '+' + ins.auj + ' aujourd’hui. ' : '') + (ins.n >= objS ? '✅ Ton rythme de la semaine est atteint, bravo !' : 'Encore ' + (objS - ins.n) + ' pour ton rythme de la semaine.')
-        + ' Ces clients comptent comme « ramassés » après la collecte de dimanche.</div></div></div>';
+        + ' Les clients des collectes comptent comme « ramassés » après la collecte de dimanche.'
+        + (ins.dep > 0 ? '<br>➕ ' + ins.dep + ' dépôt' + (ins.dep > 1 ? 's' : '') + ' direct' + (ins.dep > 1 ? 's' : '') + ' cette semaine, déjà compté' + (ins.dep > 1 ? 's' : '') + ' dans tes clients ramassés.' : '') + '</div></div></div>';
     } else if(admin && !moi){
       h += '<div class="pg-pied" style="margin:0 4px 4px">Tu suis l’équipe depuis un profil administrateur : tu n’apparais pas dans le classement. Choisis une personne dans « Voir comme » pour voir sa page.</div>';
     }
