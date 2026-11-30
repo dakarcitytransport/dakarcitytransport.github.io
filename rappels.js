@@ -33,7 +33,15 @@
   function nomAff(r){ var n = ((r.prenom || '') + ' ' + (r.nom || '')).trim(); return n || 'Client sans nom'; }
   function toast(m){ try{ showToastNew(m); }catch(e){ try{ alert(m); }catch(x){} } }
   function ref(id){ return window.db.ref(K + (id ? '/' + id : '')); }
-  function pret(){ return !!(window.db && window.firebaseReady && user().id); }
+  // La personne est-elle VRAIMENT connectée ? (firebaseReady est vrai dès le démarrage de l'appli : sans ce test, l'écoute se posait avant le code PIN, était refusée et ne repartait jamais.)
+  function connecte(){
+    try{
+      var a = document.querySelector('.screen.active'); if(!a || a.id === 's-login') return false;
+      if(window.firebase && typeof firebase.auth === 'function'){ var au = firebase.auth(); if(au && 'currentUser' in au) return !!au.currentUser; }
+    }catch(e){}
+    return true;
+  }
+  function pret(){ return !!(window.db && window.firebaseReady && user().id && connecte()); }
   function liste(){ return Object.keys(data).map(function(k){ var r = data[k]; if(r && typeof r === 'object'){ r.id = k; return r; } return null; }).filter(Boolean); }
   function enAppelPar(r){ return r.statut === 'en_appel' && r.appel; }
   function monAppel(){ var m = moi(); return liste().filter(function(r){ return enAppelPar(r) && r.appel.parId === m.id; })[0] || null; }
@@ -53,7 +61,7 @@
   /* ---------- écoute Firebase ---------- */
   function demarrer(){
     if(ecoute || !pret()) return; ecoute = true;
-    try{ ref().on('value', function(s){ data = s.val() || {}; majSous(); try{ rendre(); }catch(e){} surveiller(); }, function(e){ console.error('rappels : lecture', e); }); }catch(e){ console.error('rappels', e); }
+    try{ ref().on('value', function(s){ data = s.val() || {}; majSous(); try{ rendre(); }catch(e){} surveiller(); }, function(e){ console.error('rappels : lecture', e); ecoute = false; }); }catch(e){ console.error('rappels', e); }
   }
   if(typeof window._demarrerEcoutesApresPin === 'function'){
     var orig = window._demarrerEcoutesApresPin;

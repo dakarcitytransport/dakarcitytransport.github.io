@@ -201,8 +201,17 @@
 
   /* ---------- Firebase : fabrication au premier passage ---------- */
   var recsCache = {}, mesMsgs = {}, tousMsgs = null, ecouteMoi = false, ecouteTous = false, genFait = false, genOk = false, t0 = Date.now(), derGen = 0;
+  // La personne est-elle VRAIMENT connectée ? (firebaseReady est vrai dès le démarrage de l'appli, et currentUser vaut Issyaka par défaut : sans ce test, l'écoute se posait
+  // avant le code PIN, était refusée par la base, et ne repartait jamais → aucun pop-up.)
+  function connecte(){
+    try{
+      var a = document.querySelector('.screen.active'); if(!a || a.id === 's-login') return false;
+      if(window.firebase && typeof firebase.auth === 'function'){ var au = firebase.auth(); if(au && 'currentUser' in au) return !!au.currentUser; }
+    }catch(e){}
+    return true;
+  }
   function pret(){
-    var i = I(); if(!i || !window.db || !window.firebaseReady || !window.currentUser || !window.currentUser.id) return false;
+    var i = I(); if(!i || !window.db || !window.firebaseReady || !window.currentUser || !window.currentUser.id || !connecte()) return false;
     if(!window.departsData || typeof window._depToutesLesFiches !== 'function' || !Array.isArray(window.collectes)) return false;
     return true;
   }
@@ -330,13 +339,18 @@
     ecouterMoi(); ecouterTous();
     essaiPopup();
   }
+  var ecouteId = '';
   function ecouterMoi(){
-    if(ecouteMoi) return; var moi = window.currentUser.id; if(!moi) return; ecouteMoi = true;
-    db.ref('dct_messages/' + moi).on('value', function(s){ mesMsgs = s.val() || {}; rafraichir(); essaiPopup(); }, function(e){ console.error('bilans : lecture', e); });
+    var moi = window.currentUser && window.currentUser.id; if(!moi) return;
+    if(ecouteMoi && ecouteId === moi) return;
+    // La personne connectée a changé (ou la première écoute visait un profil par défaut) : on repart proprement avec la bonne personne.
+    if(ecouteMoi && ecouteId){ try{ db.ref('dct_messages/' + ecouteId).off(); }catch(e){} mesMsgs = {}; rapideFait = false; genOk = false; genFait = false; popOuvert = false; t0 = Date.now(); var vieux = document.querySelector('.bl-ov'); if(vieux) vieux.remove(); }
+    ecouteMoi = true; ecouteId = moi;
+    db.ref('dct_messages/' + moi).on('value', function(s){ if(ecouteId !== moi) return; mesMsgs = s.val() || {}; rafraichir(); essaiPopup(); }, function(e){ console.error('bilans : lecture', e); if(ecouteId === moi){ ecouteMoi = false; ecouteId = ''; } });
   }
   function ecouterTous(){
     if(ecouteTous) return; var i = I(); if(!i.admin()) return; ecouteTous = true;
-    db.ref('dct_messages').on('value', function(s){ tousMsgs = s.val() || {}; rafraichir(); }, function(e){ console.error('bilans : lecture', e); });
+    db.ref('dct_messages').on('value', function(s){ tousMsgs = s.val() || {}; rafraichir(); }, function(e){ console.error('bilans : lecture', e); ecouteTous = false; });
   }
   function rafraichir(){ try{ var i = I(); if(i && document.getElementById('obj-page')) i.rendrePage(true); majBadge(); }catch(e){} }
 
@@ -389,15 +403,29 @@
 
   /* ---------- pop-up ---------- */
   var popOuvert = false;
+  // Quand le pop-up est bloqué, on note pourquoi dans la base (visible dans « Qui a lu son bilan ? ») pour pouvoir le corriger.
+  var dernierBlocage = 0, dernierBlocageTxt = '', derFrappe = 0;
+  document.addEventListener('input', function(){ derFrappe = Date.now(); }, true);
+  function noterBlocage(raison){
+    try{
+      var ids = Object.keys(mesMsgs).filter(function(k){ return !mesMsgs[k].luLe && !mesMsgs[k].ignoreLe; }); if(!ids.length || !window.db || !window.firebaseReady) return;
+      var maintenant = Date.now(); if(raison === dernierBlocageTxt && maintenant - dernierBlocage < 90000) return;
+      if(maintenant - dernierBlocage < 20000) return;
+      dernierBlocage = maintenant; dernierBlocageTxt = raison;
+      var a = document.querySelector('.screen.active');
+      var up = {}; up[ids[0] + '/blocage'] = { r: raison, e: a ? a.id : '', ts: maintenant, v: window.APP_VERSION || '' };
+      db.ref('dct_messages/' + window.currentUser.id).update(up);
+    }catch(e){}
+  }
   function essaiPopup(){
     if(popOuvert || !window.currentUser) return;
     if(!genOk && Date.now() - t0 < 40000) return;
     var a = document.querySelector('.screen.active'); if(!a || document.hidden) return;
-    // Cobey (30/11/2026) : le pop-up ne doit pas rester caché parce que la personne n'est pas sur l'accueil → il s'affiche sur presque tous les écrans, sauf pendant une saisie
-    // (connexion, ajout / modification / validation de client, scan, caméra, zone de texte active, autre fenêtre ouverte).
-    if(/login|add|edit|modif|valider|scan|camera|photo/i.test(a.id)) return;
-    var ae = document.activeElement; if(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
-    if(document.querySelector('.modal-overlay.open, .modal-overlay.show, .rp-ov, .ph-ov, .bl-ov')) return;
+    // Cobey (30/11/2026) : le pop-up ne doit pas rester caché parce que la personne n'est pas sur l'accueil → il s'affiche sur presque tous les écrans et PAR-DESSUS les autres
+    // fenêtres (z-index plus haut) ; il attend seulement pendant une saisie : écran de connexion / ajout / modification / validation / scan / caméra, ou frappe dans les 6 dernières secondes.
+    if(/login|add|edit|modif|valider|scan|camera/i.test(a.id)){ noterBlocage('écran ' + a.id); return; }
+    if(Date.now() - derFrappe < 6000){ noterBlocage('saisie en cours'); return; }
+    if(document.querySelector('.rp-ov, .bl-ov')){ noterBlocage('fenêtre d’appel ouverte'); return; }
     // Cobey (30/11/2026) : le pop-up revient tant que le message n'est pas lu (« Merci, compris » ou ouvert dans la liste) ; les messages plus anciens ne repassent pas en pop-up.
     var ids = Object.keys(mesMsgs).filter(function(k){ return !mesMsgs[k].luLe && !mesMsgs[k].ignoreLe; }); if(!ids.length) return;
     ids.sort(function(x, y){ return (mesMsgs[y].creeLe || 0) - (mesMsgs[x].creeLe || 0); });
@@ -454,13 +482,14 @@
     i.collabsClassement().forEach(function(c){
       var m = (tousMsgs[c.id] || {})[quiCle]; nb++;
       if(m && m.luLe) nbLu++;
-      h += '<tr><td>' + esc(c.name) + '</td><td>' + (m ? esc(dateCourteTs(m.creeLe)) : '—') + '</td><td>' + (m ? (m.luLe ? '<b class="bl-up">✓ ' + esc(dateCourteTs(m.luLe)) + '</b>' : (m.popLe ? '<b class="bl-or">pop-up affiché, pas fermé</b>' : '<b class="bl-or">reçu, pop-up pas encore affiché</b>')) : '<b class="bl-or">pas encore ouvert l’appli</b>') + '</td></tr>';
+      h += '<tr><td>' + esc(c.name) + '</td><td>' + (m ? esc(dateCourteTs(m.creeLe)) : '—') + '</td><td>' + (m ? (m.luLe ? '<b class="bl-up">✓ ' + esc(dateCourteTs(m.luLe)) + '</b>' : (m.popLe ? '<b class="bl-or">pop-up affiché, pas fermé</b>' : '<b class="bl-or">reçu, pop-up pas encore affiché</b>' + (m.blocage ? '<div class="bl-blq">bloqué : ' + esc(m.blocage.r) + (m.blocage.e ? ' (' + esc(m.blocage.e) + ')' : '') + ' · ' + esc(tsHeure(m.blocage.ts)) + (m.blocage.v ? ' · ' + esc(m.blocage.v) : '') + '</div>' : '<div class="bl-blq">aucun blocage noté : l’appli n’a peut-être pas été rouverte depuis la mise à jour</div>'))) : '<b class="bl-or">pas encore ouvert l’appli</b>') + '</td></tr>';
     });
     h += '</table><div class="bl-ec">' + nbLu + ' sur ' + nb + ' ont lu ce bilan. Le message arrive à la première ouverture de l’appli ; « lu » = « Merci, compris » ou ouvert dans la liste.</div>'
       + '<button type="button" class="bl-ghost" data-recalc="' + esc(quiCle) + '">🔄 Recalculer ce bilan</button></div></div>';
     return h;
   }
   var quiCle = '';
+  function tsHeure(ts){ try{ return new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }); }catch(e){ return ''; } }
   function dateCourteTs(ts){ try{ return new Date(ts).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Paris' }); }catch(e){ return ''; } }
   function pageHtml(){
     var i = I(), q = i.qui(), h = '';
@@ -509,7 +538,7 @@
 
   /* ---------- style ---------- */
   var st = document.createElement('style');
-  st.textContent = '.bl-ov{position:fixed;inset:0;z-index:100000;background:rgba(10,20,15,.55);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}'
+  st.textContent = '.bl-ov{position:fixed;inset:0;z-index:2147483000;background:rgba(10,20,15,.55);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}'
     + '.bl-pop{background:var(--white,#fff);color:var(--text,#14211b);border-radius:20px;padding:18px;width:100%;max-width:390px;max-height:92vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.35)}'
     + '.bl-pop h2{font-size:18px;margin:0 0 2px;font-weight:800}.bl-date{color:var(--text2,#55675E);font-size:12.5px;margin-bottom:10px}'
     + '.bl-kp{display:flex;gap:8px;margin:10px 0}.bl-kp div{flex:1;min-width:0;background:rgba(14,159,91,.1);border-radius:12px;padding:8px 10px}.bl-kp small{display:block;font-size:10px;font-weight:800;letter-spacing:.05em;color:var(--text2,#55675E)}.bl-kp b{font-size:21px;font-variant-numeric:tabular-nums}'
@@ -532,6 +561,10 @@
   setInterval(surveiller, 3000);
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) setTimeout(function(){ try{ essaiPopup(); majBadge(); }catch(e){} }, 1200); });
   setInterval(function(){ try{ majBadge(); }catch(e){} }, 5000);
-  window.bilans = { pageHtml: pageHtml, nonLus: nonLus, majBadge: majBadge, _reset: function(){ popOuvert = false; rapideFait = false; genOk = false; genFait = false; ecouteMoi = false; t0 = Date.now(); },
+  window.bilans = { _diag: function(){
+      var a = document.querySelector('.screen.active'), ae = document.activeElement;
+      return { popOuvert: popOuvert, genOk: genOk, age: Date.now() - t0, ecran: a && a.id, cache: document.hidden, focus: ae && ae.tagName + '#' + (ae.id || ''), regex: !!(a && /login|add|edit|modif|valider|scan|camera|photo/i.test(a.id)),
+        overlays: [].map.call(document.querySelectorAll('.modal-overlay.open, .modal-overlay.show, .rp-ov, .ph-ov, .bl-ov'), function(e){ return e.className + '#' + e.id; }), nonLus: Object.keys(mesMsgs).filter(function(k){ return !mesMsgs[k].luLe && !mesMsgs[k].ignoreLe; }), moi: window.currentUser && window.currentUser.id, mes: Object.keys(mesMsgs), ecouteMoi: ecouteMoi, rapideFait: rapideFait, genFait: genFait }; },
+    pageHtml: pageHtml, nonLus: nonLus, majBadge: majBadge, _reset: function(){ popOuvert = false; rapideFait = false; genOk = false; genFait = false; ecouteMoi = false; ecouteId = ''; t0 = Date.now(); },
     _test: { SEM: SEM, FIN: FIN, lignesSem: lignesSem, lignesFin: lignesFin, calculSem: calculSem, calculFinal: calculFinal, messageDe: messageDe, messageHtml: messageHtml, genererTout: genererTout, mes: function(){ return mesMsgs; } } };
 })();
