@@ -7380,3 +7380,9 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - **Bilan final** : tableau avec place, flèche par rapport au **container d'avant** (lu dans `dct_bilans/<container d'avant>/final`), clients de chaque collaborateur **semaine par semaine (S1…SN, mêmes semaines lundi → dimanche)**, total clients, apport en argent.
 - **Issyaka refait** : `VREC = 3` : les bilans de semaine d'une autre version (créés avant) sont refaits au prochain passage et leurs messages supprimés ; il reverra son bilan de la semaine 5 (23→29/11) avec le classement dès sa prochaine connexion.
 - Testé (faux Firebase, Playwright) : classement de la semaine (flèches, ligne « toi »), bilan final (S1–S5, flèches vs container d'avant, écarts), pop-up en ~4 s sur un écran quelconque, retour du pop-up tant que non lu puis arrêt après lecture, point rouge, anciens bilans refaits.
+
+## 30/11/2026 — v3.99.413 (bilans.js, dct-app.html) — Bilan de la semaine : l'argent en plus des clients
+- Cobey : « ajoute les prix en plus des clients pour le bilan des semaines ».
+- `calculSem` : `euSem` (argent de la semaine, prix des clients ramassés dans la semaine lundi → dimanche) pour chaque collaborateur, et `eq.eu` (argent de toute l'équipe cette semaine). `VREC = 4` : les bilans de semaine déjà créés sont refaits (et leurs messages recréés : ceux qui avaient déjà lu la semaine 5 la revoient une fois avec l'argent).
+- Message de la semaine : ligne « 💰 Tu as apporté X € cette semaine (équipe : Y €) » + tableau du classement avec Clients et € de la semaine, Clients et € du total container.
+- Testé (faux Firebase) : message de la semaine avec les 4 colonnes, bilan final inchangé.

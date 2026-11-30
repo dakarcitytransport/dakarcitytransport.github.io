@@ -12,7 +12,7 @@
    ═══════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
-  var VREC = 3;   // version des enregistrements ; un bilan d'une autre version est refait (et ses messages supprimés)
+  var VREC = 4;   // version des enregistrements ; un bilan d'une autre version est refait (et ses messages supprimés)
   var FIN_DEPUIS = '2026-11-29';   // le premier bilan final est celui du container du 29/11 (envoyé quand il passe en « Parti »)
   var I = function(){ return (window.objectifs && window.objectifs._int) || null; };
   function esc(t){ return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -132,17 +132,18 @@
     // Dimanches de ramasse : dj, dj+7, … ; semaine k = du lendemain du dimanche k-1 au dimanche k (la semaine 1 compte tout ce qui précède le premier dimanche).
     var finIso = i.isoDe(dj + 7 * (k - 1)), debIso = k > 1 ? i.isoDe(dj + 7 * (k - 2) + 1) : '';
     var tot = {}, tEq = 0, ct = 0;
-    liste.forEach(function(co){ tot[co.id] = { id: co.id, nom: co.name, n: 0, nSem: 0, eu: 0, obj: i.objPerso(co) }; });
+    liste.forEach(function(co){ tot[co.id] = { id: co.id, nom: co.name, n: 0, nSem: 0, eu: 0, euSem: 0, obj: i.objPerso(co) }; });
+    var tEu = 0;
     i.fichesRamassees(d._id).forEach(function(x){
       var di = i.dateRamasse(x); if(di && di > finIso) return;
-      var exc = i.estExceptionnelle(x), dansSem = !exc && di && (!debIso || di >= debIso);
-      ct++; if(dansSem) tEq++;
+      var exc = i.estExceptionnelle(x), dansSem = !exc && di && (!debIso || di >= debIso), prixX = parseFloat(x.c.prix) || 0;
+      ct++; if(dansSem){ tEq++; tEu += prixX; }
       var co = i.auteurDe(x.c, liste); if(!co) return;
-      tot[co.id].n++; tot[co.id].eu += parseFloat(x.c.prix) || 0; if(dansSem) tot[co.id].nSem++;
+      tot[co.id].n++; tot[co.id].eu += prixX; if(dansSem){ tot[co.id].nSem++; tot[co.id].euSem += prixX; }
     });
     var rang = liste.map(function(co){ return tot[co.id]; }).sort(function(a, b){ return (b.eu - a.eu) || (b.n - a.n) || a.nom.localeCompare(b.nom); });
-    rang.forEach(function(r, p){ r.place = p + 1; r.eu = Math.round(r.eu * 100) / 100; r.objS = Math.max(1, Math.ceil(r.obj / info.N)); });
-    return { v: VREC, type: 'sem', k: k, N: info.N, cid: d._id, nom: nomCourt(d), du: debIso, au: finIso, creeLe: Date.now(), eq: { t: tEq, od: Math.max(1, Math.ceil(i.config().container / info.N)), ct: ct }, rang: rang };
+    rang.forEach(function(r, p){ r.place = p + 1; r.eu = Math.round(r.eu * 100) / 100; r.euSem = Math.round(r.euSem * 100) / 100; r.objS = Math.max(1, Math.ceil(r.obj / info.N)); });
+    return { v: VREC, type: 'sem', k: k, N: info.N, cid: d._id, nom: nomCourt(d), du: debIso, au: finIso, creeLe: Date.now(), eq: { t: tEq, eu: Math.round(tEu * 100) / 100, od: Math.max(1, Math.ceil(i.config().container / info.N)), ct: ct }, rang: rang };
   }
   function calculFinal(d){
     var i = I(), st = i.statsContainer(d), euMoy = st.rang.length ? st.euT / st.rang.length : 0, N = st.N, info = st.info;
@@ -352,13 +353,14 @@
       var pct = me.objS > 0 ? Math.min(100, Math.round(me.nSem / me.objS * 100)) : 0;
       h += '<div class="bl-kp"><div><small>' + qui + ' CLIENTS</small><b>' + me.nSem + '</b></div><div><small>' + (tu ? 'TON' : 'SON') + ' OBJECTIF</small><b>' + me.objS + '</b></div><div><small>PLACE</small><b>' + rg(me.place) + fleche(me) + '</b></div></div>'
         + '<div class="bl-bar"><i style="width:' + pct + '%"></i></div>'
-        + '<div class="bl-ec">' + (me.nSem >= me.objS ? '<b class="bl-up">' + (me.nSem > me.objS ? '+' + (me.nSem - me.objS) + ' client' + (me.nSem - me.objS > 1 ? 's' : '') + ' au-dessus de l’objectif' : 'Objectif de la semaine atteint') + '.</b> ' : '') + 'L’équipe a ramassé ' + m.eq.t + ' client' + (m.eq.t > 1 ? 's' : '') + ' cette semaine (objectif ' + m.eq.od + ').</div>';
+        + '<div class="bl-ec">' + (me.euSem != null ? '💰 <b>' + (tu ? 'Tu as apporté ' : 'A apporté ') + eurosFr(me.euSem) + '</b> cette semaine' + (m.eq.eu != null ? ' (équipe : ' + eurosFr(m.eq.eu) + ')' : '') + '.<br>' : '') + (me.nSem >= me.objS ? '<b class="bl-up">' + (me.nSem > me.objS ? '+' + (me.nSem - me.objS) + ' client' + (me.nSem - me.objS > 1 ? 's' : '') + ' au-dessus de l’objectif' : 'Objectif de la semaine atteint') + '.</b> ' : '') + 'L’équipe a ramassé ' + m.eq.t + ' client' + (m.eq.t > 1 ? 's' : '') + ' cette semaine (objectif ' + m.eq.od + ').</div>';
       h += '<div class="bl-ph">' + esc(m.lignes[0] || '') + '</div>';
       for(var a = 1; a < m.lignes.length; a++) h += '<div class="bl-sm">' + esc(m.lignes[a]) + '</div>';
       // classement de l'équipe : clients de la semaine, total du container, flèche par rapport à la semaine d'avant
-      h += '<div class="bl-lb">Le classement de l’équipe</div><table class="bl-tb"><tr><th>#</th><th>Évol.</th><th>Nom</th><th>Cette semaine</th><th>Total</th></tr>';
-      (m.rang || []).forEach(function(r){ h += '<tr' + (r.id === me.id ? ' class="moi"' : '') + '><td>' + r.place + '</td><td>' + flecheLigne(r) + '</td><td>' + esc(r.nom) + (r.id === me.id ? (tu ? ' (toi)' : ' 👁️') : '') + '</td><td>' + (r.nSem || 0) + '</td><td>' + r.n + '</td></tr>'; });
-      h += '</table><div class="bl-note">▲ monté · ▼ descendu · = même place que la semaine d’avant. Même ordre qu’à l’accueil : l’argent apporté dans le container.</div>';
+      var avecEu = (m.rang || []).some(function(r){ return r.euSem != null; });
+      h += '<div class="bl-lb">Le classement de l’équipe</div><div class="bl-sc"><table class="bl-tb bl-tf"><tr><th>#</th><th>Évol.</th><th>Nom</th><th>Clients<br>semaine</th>' + (avecEu ? '<th>€<br>semaine</th>' : '') + '<th class="t">Clients<br>total</th>' + (avecEu ? '<th>€<br>total</th>' : '') + '</tr>';
+      (m.rang || []).forEach(function(r){ h += '<tr' + (r.id === me.id ? ' class="moi"' : '') + '><td>' + r.place + '</td><td>' + flecheLigne(r) + '</td><td>' + esc(r.nom) + (r.id === me.id ? (tu ? ' (toi)' : ' 👁️') : '') + '</td><td>' + (r.nSem || 0) + '</td>' + (avecEu ? '<td>' + eurosFr(r.euSem || 0) + '</td>' : '') + '<td class="t">' + r.n + '</td>' + (avecEu ? '<td>' + eurosFr(r.eu || 0) + '</td>' : '') + '</tr>'; });
+      h += '</table></div><div class="bl-note">▲ monté · ▼ descendu · = même place que la semaine d’avant. Même ordre qu’à l’accueil : l’argent apporté dans le container.</div>';
     } else {
       var pc = me.obj > 0 ? Math.round(me.n / me.obj * 100) : 0, rang = m.rang, haut = rang[me.place - 2], bas = rang[me.place];
       h += '<div class="bl-kp"><div><small>' + qui + ' CLIENTS</small><b>' + me.n + '</b></div><div><small>OBJECTIF</small><b>' + me.obj + '</b></div><div><small>RÉSULTAT</small><b class="' + (pc >= 100 ? 'bl-up' : '') + '">' + pc + ' %</b></div></div>'
