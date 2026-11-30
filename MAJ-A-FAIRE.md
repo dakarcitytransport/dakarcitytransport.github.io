@@ -7407,3 +7407,8 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Constat : le bloc « Cette semaine » ne compte que les clients **inscrits** (collecte du dimanche + France) depuis lundi ; les dépôts directs sont tout de suite « ramassés » et déjà comptés dans « N / 30 clients ramassés » et « +N cette semaine ».
 - `inscritsSemaine` renvoie aussi `dep` (dépôts directs inscrits depuis lundi par la personne) : **pas** ajouté au compteur des inscrits (pas de double compte), mais une ligne « ➕ N dépôt(s) direct(s) cette semaine, déjà compté(s) dans tes clients ramassés » sous la barre (seulement s'il y en a). Titre : « inscrits depuis lundi, pas encore ramassés » ; phrase : « Les clients des collectes comptent comme ramassés après la collecte de dimanche ».
 - Testé (faux Firebase) : 5 dépôts directs de la semaine → compteur « 0 / 1 inscrits » inchangé + ligne « ➕ 5 dépôts directs… ».
+
+## 30/11/2026 — v3.99.417 (objectifs.js, dct-app.html) — Une case « Dépôts directs » à part
+- Cobey : « Non, c'est moche. Mieux vaut laisser la case inscrit, et faire une autre même case pour les dépôts directs : on sait combien de dépôts directs ont été faits. Deux trucs différents. »
+- La ligne ➕ sous « Cette semaine » (v3.99.416) est retirée. Nouvelle case **📥 DÉPÔTS DIRECTS · depuis lundi** sous « Cette semaine » : « N dépôt(s) direct(s) » (toujours affichée, 0 compris) et « Un dépôt direct compte tout de suite comme client ramassé : ces N sont déjà dans tes clients ramassés ». La case « Cette semaine » (inscrits) reste telle quelle (titre « inscrits depuis lundi, pas encore ramassés »).
+- Testé (faux Firebase, capture) : case inscrits « 0 / 1 inscrits » + case « 5 dépôts directs ».

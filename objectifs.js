@@ -1041,7 +1041,11 @@
         + '<div class="ob-bar"><i style="width:' + pcS.toFixed(1) + '%"></i></div>'
         + '<div class="pg-note">' + (ins.auj > 0 ? '+' + ins.auj + ' aujourd’hui. ' : '') + (ins.n >= objS ? '✅ Ton rythme de la semaine est atteint, bravo !' : 'Encore ' + (objS - ins.n) + ' pour ton rythme de la semaine.')
         + ' Les clients des collectes comptent comme « ramassés » après la collecte de dimanche.'
-        + (ins.dep > 0 ? '<br>➕ ' + ins.dep + ' dépôt' + (ins.dep > 1 ? 's' : '') + ' direct' + (ins.dep > 1 ? 's' : '') + ' cette semaine, déjà compté' + (ins.dep > 1 ? 's' : '') + ' dans tes clients ramassés.' : '') + '</div></div></div>';
+        + '</div></div></div>';
+      // Cobey (30/11/2026) : « une autre même case, mais pour les dépôts directs : deux trucs différents » (les dépôts directs sont tout de suite ramassés, déjà comptés dans les clients ramassés).
+      h += '<div class="pg-t"><b>📥 DÉPÔTS DIRECTS</b><span>depuis lundi</span></div>'
+        + '<div class="opg"><div class="ob-m b on"><div class="pg-big">' + ins.dep + ' <i>dépôt' + (ins.dep > 1 ? 's' : '') + ' direct' + (ins.dep > 1 ? 's' : '') + '</i></div>'
+        + '<div class="pg-note">Un dépôt direct compte tout de suite comme client ramassé : ' + (ins.dep > 0 ? 'ces ' + ins.dep + ' sont déjà dans tes clients ramassés.' : 'aucun cette semaine.') + '</div></div></div>';
     } else if(admin && !moi){
       h += '<div class="pg-pied" style="margin:0 4px 4px">Tu suis l’équipe depuis un profil administrateur : tu n’apparais pas dans le classement. Choisis une personne dans « Voir comme » pour voir sa page.</div>';
     }
