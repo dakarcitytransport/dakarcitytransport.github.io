@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.133';
+var DEP_VERSION = 'v2.22.134';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -1463,6 +1463,7 @@ function _depPlanEtiquettes(c){
     var n = parseInt(c && c.nbColis, 10) || parseInt(c && c.nb, 10) || 1;
     for(var z = 1; z <= n; z++) plan.push({ rang:z, total:n, contenu:'' });
   }
+  plan.forEach(function(e, k){ e.idx = k + 1; });   // position d'origine : une étiquette réimprimée seule garde son numéro
   return plan;
 }
 window._depPlanEtiquettes = _depPlanEtiquettes;
@@ -10273,6 +10274,7 @@ function _depScanBoucle(){
           _depScanEnCours = false;
           var cible = _depClientFacture(dl);
           if(!cible){ toast('⚠️ Client introuvable pour ce QR.'); goTo('s-espaces'); return; }
+          window._depFicheViaScan = true;   // la fiche ouverte propose « Scanner le suivant »
           // v2.20.32 : ce scanner interne (côté CT — le QR de Mamadou
           // Niass, sur sa propre page mamadou.html, n'est pas concerné)
           // ouvrait la facture — retour de Cobey du 09/10/2026 : « pour
@@ -11371,6 +11373,15 @@ window.depRetourEtiquette = function(){
     try{ renderCamion(k); }catch(e){}
     return;
   }
+  if(window._depEtqVientFiche){
+    // Cobey (01/12/2026) : étiquette ouverte directement depuis la fiche (après un scan) : « Retour » ramène à la fiche.
+    window._depEtqVientFiche = false;
+    var ac = window._depFicheAcces;
+    if(ac){
+      if(ac.france){ try{ ouvrirFicheFrance(ac.clientId); return; }catch(e){} }
+      else { try{ depRenderFicheLecture(ac.colId, ac.clientId, !!ac.depot, false); goTo('s-dep-fiche-lecture'); return; }catch(e){} }
+    }
+  }
   goTo(window._depEtqVientImpression ? 's-dep-impression' : 's-facture');
 };
 
@@ -11490,11 +11501,11 @@ function depRenderEtiquettes(c, ctx, n, plan){
     // _depAssignerRangDepart) — évite de répéter deux fois la même info,
     // et affiche à la place quelque chose d'utile en plus. Repli sur i si
     // jamais aucun numéro de place n'a encore été posé (ancienne fiche).
-    var numEtq = refClient + '-' + (ddmmyy || 'XXXXXX') + '-' + (c.rangDepart || i);
+    var _e = plan ? plan[i-1] : null;
+    var numEtq = refClient + '-' + (ddmmyy || 'XXXXXX') + '-' + (c.rangDepart || (_e && _e.idx) || i);
     // v1.40.0 : quand un plan d'étiquettes existe (voir _depPlanEtiquettes),
     // c'est lui qui donne le compteur — un lot filmé en plusieurs paquets
     // porte le même rang de colis sur chacun de ses paquets.
-    var _e = plan ? plan[i-1] : null;
     var _compte = _e ? (_e.rang + '/' + _e.total) : (i + '/' + n);
     // "LOT 1/1" ne veut rien dire : un lot d'un seul paquet s'écrit
     // simplement "LOT".
@@ -13093,6 +13104,7 @@ function depRenderFicheLecture(colId, clientId, depot, france){
           + '<button type="button" class="btn btn-gray" style="flex:1;margin-top:0;background:#FFF3E0;border-color:#F0C36D;color:#B45309;" '
           +   'onclick="depOuvrirAcompte()">&#127991;&#65039; Acompte</button>'
           + '</div>'))
+    +   depBarreFicheHtml({ colId: colId, clientId: clientId, depot: !!depot, france: !!france }, !_depEstFutFiche(c))
     + '</div>'
     + '<div class="dep-fiche-card">'
     +   (c.livraisonDakar
@@ -24939,6 +24951,66 @@ window.depOuvrirFicheFut = function(clientId, src, colId){
   var bk = $('client-back'); if(bk) bk.onclick = function(){ depOuvrirEspaceFuts(); };
   depRenderFicheLecture(depot ? '' : colId, clientId, depot);
   goTo('s-dep-fiche-lecture');
+};
+/* ACCÈS DIRECT DEPUIS UNE FICHE (Cobey, 01/12/2026) : « on filme les colis, on scanne le QR code pour retrouver le client, mais il faut repasser par la tournée pour réimprimer
+   une étiquette mal imprimée : il faut qu'on puisse accéder directement à la facturation / aux étiquettes ». Barre posée sur la fiche (collecte, dépôt, France) :
+   🧾 Facture et paiements · 🏷️ Étiquette (toutes, ou une seule — indépendante de la facture : une étiquette ne montre pas de prix) · 📷 Scanner le suivant (après un scan). */
+window.depBarreFicheHtml = function(ctx, avecFacture){
+  var prev = window._depFicheAcces;
+  var viaScan = !!window._depFicheViaScan || !!(prev && prev.clientId === ctx.clientId && prev.viaScan);
+  window._depFicheViaScan = false;
+  window._depFicheAcces = { colId: ctx.colId || '', clientId: ctx.clientId, depot: !!ctx.depot, france: !!ctx.france, viaScan: viaScan };
+  var btn = function(txt, fn, st){ return '<button type="button" class="btn btn-gray" style="flex:1;margin-top:0;' + st + '" onclick="' + fn + '">' + txt + '</button>'; };
+  var h = '<div style="display:flex;gap:8px;margin-top:10px;">'
+    + (avecFacture ? btn('&#129534; Facture et paiements', 'depFactureDepuisFiche()', 'background:#EAF7EE;border-color:#BFE6C8;color:#0d7a3a;') : '')
+    + btn('&#127991;&#65039; &Eacute;tiquette', 'depEtiquetteDepuisFiche()', 'background:#E3EEF7;border-color:#B7D2EA;color:#1565A8;') + '</div>';
+  if(viaScan) h += '<button type="button" class="btn btn-gray" style="margin-top:8px;background:#FFF3E0;border-color:#F0C36D;color:#B45309;" onclick="depScannerSuivant()">&#128247; Scanner le suivant</button>';
+  return h;
+};
+window.depFactureDepuisFiche = function(){
+  var ac = window._depFicheAcces; if(!ac){ toast('⚠️ Fiche introuvable.'); return; }
+  if(ac.france) depOuvrirFactureFrance(ac.clientId); else depOuvrirFacture(ac.colId || '', ac.clientId, !!ac.depot);
+};
+window.depScannerSuivant = function(){
+  if(typeof window.depOuvrirScanQR === 'function') window.depOuvrirScanQR(); else toast('⚠️ Scanner indisponible.');
+};
+window.depEtiquetteDepuisFiche = function(){
+  var ac = window._depFicheAcces; if(!ac){ toast('⚠️ Fiche introuvable.'); return; }
+  var ctx = ac.france ? { france: true, clientId: ac.clientId } : { collecteId: ac.colId, clientId: ac.clientId, depot: !!ac.depot };
+  var c = _depClientFacture(ctx); if(!c){ toast('⚠️ Client introuvable.'); return; }
+  if(!c.departId || c.departId === DEP_ID_DEPOT || !(window.departsData || {})[c.departId]){
+    toast('⚠️ Rattachez d\'abord ce client à un départ (container) avant de générer son étiquette.'); return;
+  }
+  var plan = _depPlanEtiquettes(c);
+  window._depEtqFicheCtx = ctx; window._depEtqFichePlan = plan;
+  var ancien = $('modal-etq-fiche'); if(ancien) ancien.remove();
+  var div = document.createElement('div'); div.id = 'modal-etq-fiche'; div.className = 'modal-overlay';
+  div.innerHTML = '<div class="modal-sheet"><div class="modal-confirm"><div class="modal-emoji">&#127991;&#65039;</div>'
+    + '<div class="modal-confirm-title">&Eacute;tiquettes de ' + esc(c.name || '') + '</div>'
+    + '<div style="font-size:12.5px;color:#666;margin:0 4px 10px;line-height:1.45;">Coche celles à r&eacute;imprimer (une mal imprim&eacute;e), ou imprime-les toutes.</div>'
+    + '<div style="text-align:left;max-height:34vh;overflow:auto;margin:0 0 12px;">'
+    + plan.map(function(e, k){ return '<label style="display:flex;align-items:center;gap:10px;padding:9px 6px;border-bottom:1px solid #eee;font-size:14px;font-weight:700;"><input type="checkbox" class="etq-fiche-ck" data-i="' + k + '" style="width:20px;height:20px;"> '
+        + (e.rang + '/' + e.total) + (e.lotIdx ? ' &middot; lot ' + e.lotIdx + '/' + e.lotTotal : '') + (e.contenu ? ' <span style="font-weight:500;color:#666;">&middot; ' + esc(e.contenu) + '</span>' : '') + '</label>'; }).join('')
+    + '</div>'
+    + '<div class="modal-confirm-btns" style="flex-direction:column;gap:8px;">'
+    +   '<button class="btn-modal-confirm" style="background:#1565A8;border-color:#0f4c80;width:100%;" onclick="depImprimerEtiquettesFiche(false)">&#127991;&#65039; Imprimer la s&eacute;lection</button>'
+    +   '<button class="btn-modal-confirm" style="background:#009A44;border-color:#006b2d;width:100%;" onclick="depImprimerEtiquettesFiche(true)">Toutes les &eacute;tiquettes (' + plan.length + ')</button>'
+    +   '<button class="btn-modal-cancel" style="width:100%;" onclick="closeModal(\'modal-etq-fiche\')">Annuler</button>'
+    + '</div></div></div>';
+  document.body.appendChild(div); openModal('modal-etq-fiche');
+};
+window.depImprimerEtiquettesFiche = function(tout){
+  var ctx = window._depEtqFicheCtx, plan = window._depEtqFichePlan || [];
+  var c = _depClientFacture(ctx); if(!c){ toast('⚠️ Client introuvable.'); return; }
+  var choix = plan.slice();
+  if(!tout){
+    choix = []; [].forEach.call(document.querySelectorAll('#modal-etq-fiche .etq-fiche-ck'), function(k){ if(k.checked) choix.push(plan[parseInt(k.getAttribute('data-i'), 10)]); });
+    if(!choix.length){ toast('⚠️ Coche au moins une étiquette.'); return; }
+  }
+  closeModal('modal-etq-fiche');
+  window._depEtiquetteCtx = ctx; window._depEtqVientFiche = true; window._depEtqVientImpression = false; window._depEtqVientCamion = null;
+  depRenderEtiquettes(c, ctx, choix.length, choix);
+  goTo('s-etiquette');
 };
 window.depOuvrirFactureFut = function(){
   var ctx = _depFicheLectureCtx;
