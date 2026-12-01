@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.132';
+var DEP_VERSION = 'v2.22.133';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -1294,13 +1294,62 @@ function _depMajDepuisLignes(c){
   var lignes = _depLignesColis(c);
   c.colisDetail = lignes;
   c.prix    = lignes.reduce(function(s2,l){ return s2 + (l.total||0); }, 0);
-  c.nbColis = lignes.reduce(function(s2,l){ return s2 + (l.qte||0); }, 0) || 1;
-  // Resume lisible, repris partout ou une seule ligne de texte suffit.
-  c.colis = lignes.map(function(l){
-    return (l.qte > 1 ? (l.qte + ' ') : '') + l.nom;
-  }).join(', ');
+  // Cobey (01/12/2026) : « il faut qu'on voie le nombre de colis transportés (3), pas 6 : les fûts restent sur la facture, pas ici ». La ligne d'ACHAT d'un fût
+  // (prix seulement) reste dans colisDetail (facture) mais ne compte ni dans le nombre de colis ni dans le résumé « Colis ».
+  var tr = _depColisTransportes(c, lignes);
+  c.nbColis = tr.nb;
+  c.colis = tr.colis;
   return c;
 }
+// Colis réellement transportés d'une fiche : toutes les lignes sauf « Achat d'un fût ». Si une fiche n'a QUE des lignes d'achat, on garde tout (rien à retirer).
+function _depColisTransportes(c, lignes){
+  lignes = lignes || _depLignesColis(c);
+  var sans = _depSansAchatFut(lignes);
+  var util = sans.length ? sans : lignes;
+  return {
+    colis: util.map(function(l){ return (l.qte > 1 ? (l.qte + ' ') : '') + l.nom; }).join(', '),
+    nb: util.reduce(function(s2, l){ return s2 + (l.qte || 0); }, 0) || 1
+  };
+}
+window._depColisTransportes = _depColisTransportes;
+
+/* Fiches de clients fûts déjà créées (avant le 01/12/2026) : « colis » et « nbColis » comptaient aussi la ligne d'achat du fût (6 au lieu de 3). Recalculés une fois
+   (colisDetail, prix et paiements ne bougent pas : la facture garde sa ligne « Achat d'un fût 270 L »). Direction seulement, une fois connecté, données chargées. */
+function _depNormaliserColisFuts(){
+  try{
+    if(!window.db || !window.firebaseReady) return 0;
+    var maj = {}, n = 0;
+    var corriger = function(c, chemin){
+      if(!c || typeof c !== 'object') return;
+      var lignes = _depLignesColis(c);
+      if(!lignes.some(function(l){ return DEP_RE_LIGNE_ACHAT_FUT.test((l && l.nom) || ''); })) return;
+      var tr = _depColisTransportes(c, lignes);
+      if(c.colis === tr.colis && c.nbColis === tr.nb) return;
+      c.colis = tr.colis; c.nbColis = tr.nb;
+      maj[chemin + '/colis'] = tr.colis; maj[chemin + '/nbColis'] = tr.nb; n++;
+    };
+    [window.clientsParCollecte || {}, window.clientsLiv || {}].forEach(function(src){
+      Object.keys(src).forEach(function(col){ var m = src[col] || {}; Object.keys(m).forEach(function(id){ corriger(m[id], 'dct/clients/' + col + '/' + id); }); });
+    });
+    var dd = window.depotClients || {}; Object.keys(dd).forEach(function(id){ corriger(dd[id], 'dct_depot/' + id); });
+    if(n){ window._lastWriteTime = Date.now(); db.ref().update(maj).catch(function(e){ console.error('departs: normalisation colis fûts', e); }); }
+    return n;
+  }catch(e){ console.error('departs: normalisation colis fûts', e); return 0; }
+}
+window._depNormaliserColisFuts = _depNormaliserColisFuts;
+(function(){
+  var fait = 0;
+  setInterval(function(){
+    try{
+      var u = window.currentUser, a = document.querySelector('.screen.active');
+      if(!u || !a || a.id === 's-login' || typeof window._estDirection !== 'function' || !window._estDirection()) return;
+      if(!Array.isArray(window.collectes) || !window.collectes.length) return;
+      if(Date.now() - fait < 5 * 60000) return;
+      if(fait === 0){ fait = Date.now(); setTimeout(function(){ _depNormaliserColisFuts(); }, 8000); return; }   // 1re fois : on laisse charger
+      fait = Date.now(); _depNormaliserColisFuts();
+    }catch(e){}
+  }, 10000);
+})();
 
 // Exposes : les gestionnaires de l'editeur de lignes sont appeles depuis
 // des attributs onclick, qui ne voient que la portee globale.
@@ -25757,7 +25806,7 @@ function _depEnregistrerVenteFutExecuter(){
     civilite: civ, prenom: prenom, nom: nom, name: _composeNom(civ, prenom, nom),
     tel: tel, tel2: tel2, adresse: adresseF, infos: infosF, ville: villeF, cp: cpF, dept: cpF.substring(0, 2),
     futDepose: dateDepot, futLots: futLots,
-    colis: lignesF.map(function(l){ return (l.qte > 1 ? (l.qte + ' ') : '') + l.nom; }).join(', '), nbColis: lignesF.reduce(function(sm, l){ return sm + (l.qte || 0); }, 0) || nb,
+    colis: _depColisTransportes(null, lignesF).colis, nbColis: _depColisTransportes(null, lignesF).nb || nb,
     prix: depArrondi2(lignesF.reduce(function(sm, l){ return sm + (l.total || 0); }, 0)), prixADefinir: false,
     departId: '', futLiv: colLiv, paysDestination: 'SN',   // les fûts ne concernent que les containers du Sénégal (pas le Mali)
     destinataireNom: dnom, destinataireTel: dtel, destinataireTel2: dtel2,
