@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.135';
+var DEP_VERSION = 'v2.22.136';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -12227,7 +12227,7 @@ function depRenderFacture(c){
     if(c.statut !== 'parti'){
       var optsFr = (typeof departsDisponibles === 'function') ? departsDisponibles(depPaysClient(c)) : [];
       h += '<div style="border:2px solid #1a237e;background:#eef0fa;border-radius:var(--radius);padding:14px;margin-bottom:16px;">'
-        + '<div style="font-size:11px;color:#1a237e;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;">&#9992;&#65039; D&eacute;part pour Dakar</div>';
+        + '<div style="font-size:11px;color:#1a237e;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;">&#128230; Container</div>';
       if(!optsFr.length){
         h += '<div style="font-size:12.5px;color:#992020;">Aucun d&eacute;part ouvert pour cette destination. Contactez Issyaka.</div>';
       } else {
@@ -12239,7 +12239,7 @@ function depRenderFacture(c){
       h += '</div>';
     } else {
       h += '<div style="background:#eef0fa;border-radius:10px;padding:10px 12px;margin-bottom:16px;font-size:12.5px;color:#1a237e;">'
-        + '&#9992;&#65039; Parti pour Dakar dans <b>'+esc(nomDepart(c.departId)||'—')+'</b>'
+        + '&#128230; Dans le container <b>'+esc(nomDepart(c.departId)||'—')+'</b>'
         + (c.partiPar ? (' &middot; '+esc(c.partiPar)+' &middot; '+esc(dateHeureFr(c.partiTs))) : '')
         + '</div>';
     }
@@ -12729,7 +12729,7 @@ window.depValiderFactureFinaleFrance = function(){
     maj.partiTs = now;
     maj.partiPar = u.name || '';
 
-    depActivite('&#9992;&#65039;', 'a d&eacute;clar&eacute; <strong>'+esc(c.name||((c.prenom||'')+' '+(c.nom||'')))+'</strong> parti pour Dakar &mdash; <strong>'+esc(nomDepart(departId))+'</strong>');
+    depActivite('&#128230;', 'a rang&eacute; <strong>'+esc(c.name||((c.prenom||'')+' '+(c.nom||'')))+'</strong> dans le container &mdash; <strong>'+esc(nomDepart(departId))+'</strong>');
   }
 
   hist.push({ q: u.name||'', a: 'a valid&eacute; la facture', ts: now });

@@ -7435,3 +7435,9 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Vérifié dans la base (lecture seule) : 5 clients France archivés, un seul concerné (Mamadou Loum : 100 € côté live, rien côté archive).
 - Testé (faux Firebase) : fiche archivée avec 100 € → facture affiche « 100 € payé / 200 € reste », `colisDetail` et `hist` récupérés ; un 2e versement de 50 € donne bien [100, 50] en base.
 - Mamadou Loum : le virement de 100 € est déjà dans la base ; il reste 200 € à encaisser.
+
+## 02/12/2026 — v3.99.421 (departs.js v2.22.136, dct-app.html) — France : « Dans le container » au lieu de « Parti pour Dakar »
+- Cobey : « le mot Parti, c'est par rapport au job d'avant : le client France n'est pas parti, il va dans le container ; tu confonds parti et rangé dans le container » → « ok fais ».
+- Un client France dont la facture est validée est rangé dans un container (valeur interne `statut:'parti'`, `partiTs`, `partiPar` : INCHANGÉES, aucune migration). Seuls les textes changent : facture / fiche « ✈️ Parti pour Dakar dans X · Issyaka · date » → « 📦 Dans le container X · … » ; titre « Départ pour Dakar » → « Container » ; ligne d'Activité « a déclaré X parti pour Dakar » → « a rangé X dans le container Y » ; titre sous le nom d'un client France sans nom de container : « 📦 Dans le container ».
+- « Parti » reste réservé au statut d'un **container**. Non touché : l'ancienne fonction `marquerPartis` (déclarer des colis partis depuis Mitry, plus reliée à aucun bouton).
+- Testé (faux Firebase) : facture d'un client France rangé → « Dans le container Chargement DKR » ; paiements affichés comme avant.
