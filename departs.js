@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.134';
+var DEP_VERSION = 'v2.22.135';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -9549,7 +9549,7 @@ window.depOuvrirFactureFrance = function(clientId, viaFidelite, retourCamion, vi
   if(!c){ toast('⚠️ Facture introuvable.'); return; }
   // v3.99.35 — client "Parti" archivé : voir le même correctif sur
   // window.ouvrirFicheFrance ci-dessus.
-  if(c._archive && !(c.colisDetail || c.hist)){
+  if(_frArchiveAChercher(c, clientId)){
     _frAssurerDetailClientArchive(clientId, function(){ window.depOuvrirFactureFrance(clientId, viaFidelite, retourCamion); });
     return;
   }
@@ -10458,7 +10458,7 @@ function depAfficherFacturePublique(ctx, cbApresQR){
   // France "Parti" archivé n'a plus colisDetail/hist dans la copie live
   // (voir _frArchiverClientParti) — on va chercher le détail complet
   // avant d'afficher cette facture (lien profond, "Imprimer/PDF"...).
-  if(ctx && ctx.france && c._archive && !c.colisDetail){
+  if(ctx && ctx.france && _frArchiveAChercher(c, ctx.clientId)){
     _frAssurerDetailClientArchive(ctx.clientId, function(){ depAfficherFacturePublique(ctx, cbApresQR); });
     return;
   }
@@ -17447,19 +17447,30 @@ function _frArchiverClientParti(id, c){
   c._archive = true;
 }
 
-// Va chercher le détail complet (colisDetail, hist) d'un client archivé,
-// une seule fois, avant d'afficher sa fiche ou sa facture — invisible en
-// usage normal (callback immédiat) tant que le client n'est pas archivé
-// ou que son détail est déjà là.
+// Va chercher le détail complet (colisDetail, hist) d'un client archivé, avant d'afficher sa fiche ou sa facture — invisible en usage normal (callback immédiat) tant que le
+// client n'est pas archivé ou que son détail est déjà là.
+// 02/12/2026 — Cobey (Mamadou Loum, CL-0378 : « on essaie de lui faire un versement, il a payé 100 €, ça ne valide pas ») : cette fonction REMPLAÇAIT toute la fiche en mémoire par la
+// copie d'archive, figée au départ du container : les paiements, prix et statuts enregistrés depuis (sur la fiche live) disparaissaient de l'écran (« 0 € payé »), et chaque nouveau
+// versement réécrivait la liste des paiements avec le seul nouveau. Maintenant : la fiche LIVE garde la priorité ; de l'archive on ne prend que ce qui manque (colisDetail, hist).
+var _frArchiveEssaye = {};
+function _frArchiveAChercher(c, id){
+  return !!(c && c._archive && !(c.colisDetail || c.hist) && !(_frArchiveEssaye[id] && Date.now() - _frArchiveEssaye[id] < 4000));
+}
 function _frAssurerDetailClientArchive(id, callback){
   var c = ((window.franceData || {}).clients || {})[id];
-  if(!c || !c._archive || c.colisDetail || c.hist){ callback(); return; }
+  if(!_frArchiveAChercher(c, id)){ callback(); return; }
   if(!window.db || !window.firebaseReady){ callback(); return; }
+  _frArchiveEssaye[id] = Date.now();
   db.ref('france_archive/clients/' + id).once('value').then(function(snap){
     var full = snap.val();
+    var live = ((window.franceData || {}).clients || {})[id] || c;
     if(full){
-      full._id = id;
-      window.franceData.clients[id] = full;
+      var merged = Object.assign({}, full, live);                 // la fiche live gagne (versements, prix, statut… à jour)
+      if(full.colisDetail && !live.colisDetail) merged.colisDetail = full.colisDetail;
+      var ah = Array.isArray(full.hist) ? full.hist : [], lh = Array.isArray(live.hist) ? live.hist : [];
+      if(ah.length || lh.length) merged.hist = ah.concat(lh.filter(function(e){ return !ah.some(function(x){ return x && e && x.ts === e.ts && x.a === e.a; }); }));
+      merged._id = id; merged._archive = true;
+      window.franceData.clients[id] = merged;
     }
     callback();
   }).catch(function(e){ console.error('departs: récupération détail archivé France', e); callback(); });
@@ -19298,7 +19309,7 @@ function greffer(){
       // n'est plus téléchargé par défaut, seulement à la demande ici,
       // avant d'afficher sa fiche.
       var _c = ((window.franceData || {}).clients || {})[id];
-      if(_c && _c._archive && !(_c.colisDetail || _c.hist) && typeof _frAssurerDetailClientArchive === 'function'){
+      if(typeof _frArchiveAChercher === 'function' && _frArchiveAChercher(_c, id) && typeof _frAssurerDetailClientArchive === 'function'){
         _frAssurerDetailClientArchive(id, function(){ window.ouvrirFicheFrance(id); });
         return;
       }
