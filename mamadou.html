@@ -528,7 +528,7 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.21.3';
+var MAMADOU_VERSION = 'v1.21.4';
 function $(id){ return document.getElementById(id); }
 function esc(s){
   return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -586,7 +586,8 @@ var DEP_PAYS_DEFAUT = 'SN';
 // livraison (accès anticipé) ; quand la direction active « Visible par Mamadou » (ou à l'arrivée à Dakar), il voit TOUS les clients (= containerComplet, l'ancienne règle).
 function containerAutorise(departId, d){
   d = d || departsData[departId] || {};
-  if(departId === DEP_ID_DEPOT) return true;
+  // Cobey (03/12/2026) : « il ne doit pas voir ce qu'il y a à Mitry, que ce qu'il y a dans le container » : le dépôt d'attente en France est caché.
+  if(departId === DEP_ID_DEPOT) return false;
   if((d.pays || DEP_PAYS_DEFAUT) === 'ML') return false;
   return true;
 }

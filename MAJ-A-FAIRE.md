@@ -7464,3 +7464,8 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Cobey : « le dernier, Dépôt Dakar, j'ai pas compris c'était quoi ».
 - Erreur de ma part (v3.99.424) : le dernier groupe est le **« Dépôt (en attente) »** = container virtuel `DEPOT` des clients détachés d'un container et en attente à **Mitry, en France** (pas Dakar). Titre du séparateur corrigé : « ⏸️ En attente en France (dépôt de Mitry) ». Son nom n'est plus écrit avec des codes HTML (`D&eacute;p&ocirc;t` pouvait s'afficher tel quel) : « Dépôt (en attente) ».
 - Question posée à Cobey : Mamadou doit-il voir ce dépôt d'attente ?
+
+## 03/12/2026 — v3.99.426 (mamadou.html v1.21.4, dct-app.html) — Mamadou ne voit plus le dépôt d'attente de Mitry
+- Cobey : « non, il ne doit pas voir ce qu'il y a à Mitry, que ce qu'il y a dans le container ».
+- `containerAutorise(DEPOT)` renvoie maintenant faux : le « Dépôt (en attente) » (clients détachés d'un container, en France) disparaît de sa liste, de la recherche et du scan (« hors de votre périmètre »). Le Dépôt Dakar (colis arrivés à Dakar) n'est pas concerné.
+- Testé : liste avec un client dans le dépôt d'attente → le dépôt n'apparaît plus ; arrivés / en route / en préparation inchangés.
