@@ -7454,3 +7454,8 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Cobey (capture liste des containers de Mamadou) : « c'est quoi la logique du classement ? » → ordre = arrivés à Dakar d'abord, puis du départ le plus récent au plus ancien ; le container du 29/11 (encore en préparation en France) affichait « 🚢 En route · pas encore arrivé » → « ok ».
 - `_cdEtat` : nouvel état `prep` (statut « preparation ») ; carte orange clair « 📦 En préparation · chargement prévu le 29 novembre · N clients avec livraison » (« avec livraison » tant que le container n'est pas ouvert en entier) ; ligne de suivi « 📦 En préparation en France » dans le détail. Ordre de la liste : arrivés → en route → en préparation (puis date de départ la plus récente d'abord, dépôt Dakar tout en bas).
 - Testé (Playwright, faux Firebase minimal) : 2 arrivés, 1 en route, 1 en préparation dans cet ordre, couleurs et textes corrects.
+
+## 03/12/2026 — v3.99.424 (mamadou.html v1.21.2, dct-app.html) — Mamadou : barres séparatrices par statut dans la liste des containers
+- Cobey : « je veux bien des barres séparatrices pour chaque statut : là tout est les uns après les autres ».
+- `ouvrirContainers` : un titre avec un trait avant chaque groupe — « ✅ ARRIVÉS À DAKAR » (vert), « 🚢 EN ROUTE » (bleu), « 📦 EN PRÉPARATION » (orange), « 🏠 DÉPÔT DAKAR » (gris) — classe `.cont-sep`.
+- Testé (capture) : 2 arrivés, 1 en route, 1 en préparation, dépôt, chacun sous son titre.
