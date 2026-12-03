@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.137';
+var DEP_VERSION = 'v2.22.138';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -29792,7 +29792,8 @@ window.depCopierLienMamadou = function(){
 window.depOuvrirInterfaceMamadou = function(){
   var acces = window.mamadouAcces || {};
   if(!acces.token){ toast('⚠️ Aucun accès généré.'); return; }
-  window.open(_depLienMamadouDirection(acces.token), '_blank');
+  // 03/12/2026 : adresse toujours nouvelle, sinon l'iPhone (et GitHub Pages, 10 min de cache) peut montrer l'ancienne version de la page de Mamadou.
+  window.open(_depLienMamadouDirection(acces.token) + '&v=' + encodeURIComponent(window.APP_VERSION || '') + '-' + Date.now(), '_blank');
 };
 
 window.depReinitialiserMotDePasseMamadou = function(){

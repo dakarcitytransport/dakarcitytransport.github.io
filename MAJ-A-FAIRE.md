@@ -7469,3 +7469,9 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Cobey : « non, il ne doit pas voir ce qu'il y a à Mitry, que ce qu'il y a dans le container ».
 - `containerAutorise(DEPOT)` renvoie maintenant faux : le « Dépôt (en attente) » (clients détachés d'un container, en France) disparaît de sa liste, de la recherche et du scan (« hors de votre périmètre »). Le Dépôt Dakar (colis arrivés à Dakar) n'est pas concerné.
 - Testé : liste avec un client dans le dépôt d'attente → le dépôt n'apparaît plus ; arrivés / en route / en préparation inchangés.
+
+## 03/12/2026 — v3.99.427 (departs.js v2.22.138, mamadou.html v1.21.5, dct-app.html) — « Voir son interface » ouvre toujours la dernière version de la page de Mamadou
+- Cobey : « c'est quelle version ? je suis en 426 (puis 427) et je ne vois pas les séparations ». Vérifié : GitHub Pages avait bien publié (déploiement de caee6bb réussi à 14h04) ; mais le bouton « 👁️ Voir son interface » (Réglages > Mamadou) ouvrait toujours la même adresse `mamadou.html?direction=…` → l'iPhone (et le cache de 10 min de GitHub Pages) pouvait montrer l'ancienne page.
+- `depOuvrirInterfaceMamadou` : l'adresse porte maintenant `&v=<version>-<heure>` → toujours la dernière version.
+- `mamadou.html` : « Version v1.21.5 » affichée sous le titre de l'accueil, pour vérifier d'un coup d'œil (son propre numéro, différent de celui de l'appli DCT).
+- Testé (Playwright) : la page affiche « Version v1.21.5 ».

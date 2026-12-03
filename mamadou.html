@@ -269,6 +269,7 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
       <img class="mn-logo-img" id="mn-logo-accueil" alt="DCT">
       <h1>Mes livraisons</h1>
       <div class="sub">Mamadou Niass &mdash; Dakar City Transport</div>
+      <div id="mn-version" style="font-size:11px;color:#9aa5a0;margin-top:2px;"></div>
       <div class="cases">
         <div class="case" onclick="ouvrirScan()">
           <div class="case-ico">&#128247;</div>
@@ -528,7 +529,9 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.21.4';
+var MAMADOU_VERSION = 'v1.21.5';
+// Version affichée sous le titre de l'accueil (Cobey, 03/12/2026 : « c'est quelle version là ? »).
+document.addEventListener('DOMContentLoaded', function(){ var e = document.getElementById('mn-version'); if(e) e.textContent = 'Version ' + MAMADOU_VERSION; });
 function $(id){ return document.getElementById(id); }
 function esc(s){
   return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
