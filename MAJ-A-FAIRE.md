@@ -7459,3 +7459,8 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Cobey : « je veux bien des barres séparatrices pour chaque statut : là tout est les uns après les autres ».
 - `ouvrirContainers` : un titre avec un trait avant chaque groupe — « ✅ ARRIVÉS À DAKAR » (vert), « 🚢 EN ROUTE » (bleu), « 📦 EN PRÉPARATION » (orange), « 🏠 DÉPÔT DAKAR » (gris) — classe `.cont-sep`.
 - Testé (capture) : 2 arrivés, 1 en route, 1 en préparation, dépôt, chacun sous son titre.
+
+## 03/12/2026 — v3.99.425 (mamadou.html v1.21.3, dct-app.html) — Mamadou : le « dépôt » en bas de liste est le dépôt d'attente en France
+- Cobey : « le dernier, Dépôt Dakar, j'ai pas compris c'était quoi ».
+- Erreur de ma part (v3.99.424) : le dernier groupe est le **« Dépôt (en attente) »** = container virtuel `DEPOT` des clients détachés d'un container et en attente à **Mitry, en France** (pas Dakar). Titre du séparateur corrigé : « ⏸️ En attente en France (dépôt de Mitry) ». Son nom n'est plus écrit avec des codes HTML (`D&eacute;p&ocirc;t` pouvait s'afficher tel quel) : « Dépôt (en attente) ».
+- Question posée à Cobey : Mamadou doit-il voir ce dépôt d'attente ?
