@@ -78,6 +78,10 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
 /* v1.2.0 — Cobey : « trop d'informations » — un pastille par région
    (parfois plus de 15) devient deux menus déroulants (livraison, région). */
 .cd-selects{display:flex;gap:8px;margin-bottom:12px;}
+.reg-bloc{margin-bottom:12px;border-radius:14px;overflow:hidden;border:1.5px solid var(--border);background:#fff;}
+.reg-bloc .cli-item{margin:0;border:0;border-top:1px solid var(--border);border-radius:0;}
+.reg-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;background:#E8F0FD;color:#1d4ea8;font-weight:800;font-size:14px;cursor:pointer;}
+.reg-h small{font-weight:700;font-size:12px;white-space:nowrap;}
 .cd-selects select{width:auto;flex:1;margin-bottom:0;padding:11px 10px;font-size:13px;}
 .recherche{margin-bottom:12px;}
 /* v1.17.0 — bouton « Mes encaissements » + liste des paiements */
@@ -364,7 +368,6 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
           <option value="avec">&#128666; Avec livraison</option>
           <option value="sans">Sans livraison</option>
         </select>
-        <select id="cd-filtre-region" onchange="cdFiltreRegion(this.value)"></select>
       </div>
       <div id="cd-liste"></div>
     </div>
@@ -460,6 +463,7 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
         <button type="button" class="btn btn-light" id="f-liv-photo-btn" style="margin-bottom:0;" onclick="document.getElementById('f-liv-photo-input').click()">&#128247; Prendre une photo</button>
       </div>
 
+      <div id="f-lecture-seule" hidden style="text-align:center;font-size:12.5px;font-weight:700;color:#8A5200;background:#FFF3E0;border-radius:10px;padding:10px;margin-top:14px;">&#128274; Consultation : la remise du colis s'ouvre &agrave; l'arriv&eacute;e du container &agrave; Dakar.</div>
       <button class="btn btn-green" id="f-btn-valider" style="margin-top:16px;" onclick="mnDemanderConfirmationLivraison()">&#9989; Valider la livraison</button>
       <div id="f-valide-note" hidden style="text-align:center;font-size:12.5px;font-weight:700;color:#006b2d;margin-top:10px;">&#9989; Livraison valid&eacute;e
         <span onclick="mnDemanderAnnulationLivraison()" style="display:block;margin-top:6px;font-size:11.5px;font-weight:600;color:#999;text-decoration:underline;cursor:pointer;">Annuler</span>
@@ -516,7 +520,7 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.20.0';
+var MAMADOU_VERSION = 'v1.21.0';
 function $(id){ return document.getElementById(id); }
 function esc(s){
   return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -570,7 +574,15 @@ var DEP_PAYS_DEFAUT = 'SN';
 // tous les écrans qui listent ou valident un container) suffit à couvrir
 // la liste des containers, le Dépôt Dakar, le scan et la saisie de
 // secours.
+// Cobey (03/12/2026) : Mamadou a besoin d'anticiper les clients AVEC LIVRAISON pour s'organiser : il voit le container dès sa création, mais seulement avec les clients avec
+// livraison (accès anticipé) ; quand la direction active « Visible par Mamadou » (ou à l'arrivée à Dakar), il voit TOUS les clients (= containerComplet, l'ancienne règle).
 function containerAutorise(departId, d){
+  d = d || departsData[departId] || {};
+  if(departId === DEP_ID_DEPOT) return true;
+  if((d.pays || DEP_PAYS_DEFAUT) === 'ML') return false;
+  return true;
+}
+function containerComplet(departId, d){
   d = d || departsData[departId] || {};
   if(departId === DEP_ID_DEPOT) return true;
   if((d.pays || DEP_PAYS_DEFAUT) === 'ML') return false;
@@ -938,8 +950,10 @@ function clientsDuContainer(departId){
   // v1.14.10 — Cobey : « pourquoi Mamadou a 60 clients au dépôt et nous
   // 58 ? » Côté DCT, une fiche regroupée dans une autre (fusionneeDans)
   // ne compte plus nulle part ; ici elle apparaissait encore en double.
+  var complet = containerComplet(departId);
   return tousLesClients().filter(function(x){
-    return x.c.departId === departId && !(x.c.fusionneeDans && x.c.fusionneeDans.clientId);
+    if(!(x.c.departId === departId && !(x.c.fusionneeDans && x.c.fusionneeDans.clientId))) return false;
+    return complet || !!x.c.livraisonDakar;   // accès anticipé : seulement les clients avec livraison
   });
 }
 function refClientDe(c){
@@ -1020,7 +1034,7 @@ function _scanBoucle(){
           var ref = { src: dl.france ? 'france' : (dl.depot ? 'depot' : 'col'), collecteId: dl.collecteId, clientId: dl.clientId };
           var c2 = clientActuel(ref);
           if(!c2){ fermerScan(); alert('Client introuvable pour cette étiquette.'); return; }
-          if(!containerAutorise(c2.departId)){ fermerScan(); alert('Ce colis appartient à un container hors de votre périmètre.'); return; }
+          if(!containerAutorise(c2.departId) || !(containerComplet(c2.departId) || c2.livraisonDakar)){ fermerScan(); alert('Ce colis appartient à un container hors de votre périmètre.'); return; }
           fermerScan();
           // v1.7.0 — Cobey, le 09/10/2026 : « si il passe par le QR code,
           // une fois délivré il revient dans l'espace QR code pour
@@ -1295,10 +1309,12 @@ function _mnRenderDepotDakar(){
 /* ─────────── Détail d'un container : liste des clients ─────────── */
 var _cdDepartId = null;
 var _cdFiltres = { paye:'tous', livraison:'tous', region:'' };
+var _cdOuv = {}, _cdClesRegion = [];   // groupes de régions ouverts / ordre affiché
 function ouvrirContainerDetail(departId){
   if(!containerAutorise(departId)){ alert('Container hors de votre périmètre.'); return; }
   _cdDepartId = departId;
-  _cdFiltres = { paye:'tous', livraison:'tous', region:'' };
+  _cdFiltres = { paye:'tous', livraison: containerComplet(departId) ? 'tous' : 'avec', region:'' };
+  _cdOuv = {};
   goTo('ecran-container-detail');
   $('cd-nom').textContent = (departsData[departId]||{}).nom || departId;
   $('cd-recherche').value = '';
@@ -1614,18 +1630,7 @@ function _cdRenderFiltres(){
   _mnRemplirSelectsFiltres();
 }
 function _mnRemplirSelectsFiltres(){
-  var clients = clientsDuContainer(_cdDepartId);
-  var regions = {};
-  clients.forEach(function(x){
-    var r = x.c.livraisonVille || x.c.livraisonVilleAutre || '';
-    if(r) regions[r] = true;
-  });
   $('cd-filtre-livraison').value = _cdFiltres.livraison;
-  var selRegion = $('cd-filtre-region');
-  var regionsTriees = Object.keys(regions).sort();
-  selRegion.innerHTML = '<option value="">Toutes les régions</option>'
-    + regionsTriees.map(function(r){ return '<option value="'+esc(r)+'">'+esc(r)+'</option>'; }).join('');
-  selRegion.value = _cdFiltres.region || '';
 }
 function cdFiltre(type, val){
   _cdFiltres[type] = val;
@@ -1650,10 +1655,6 @@ function cdAppliquerFiltres(){
     if(_cdFiltres.paye === 'paye' && pay.reste > 0) return false;
     if(_cdFiltres.livraison === 'avec' && !c.livraisonDakar) return false;
     if(_cdFiltres.livraison === 'sans' && c.livraisonDakar) return false;
-    if(_cdFiltres.region){
-      var r = c.livraisonVille || c.livraisonVilleAutre || '';
-      if(r !== _cdFiltres.region) return false;
-    }
     if(recherche){
       var hay = (String(c.name||'')+' '+String(c.destinataireNom||'')).toLowerCase();
       if(hay.indexOf(recherche) < 0) return false;
@@ -1667,7 +1668,17 @@ function cdAppliquerFiltres(){
     if(ra !== rb) return rb - ra;
     return String(a.c.name||'').localeCompare(String(b.c.name||''));
   });
-  $('cd-compteur').textContent = clients.length + ' client' + (clients.length > 1 ? 's' : '');
+  // Bandeau du haut + total par région (Cobey : « il doit avoir le nombre total par région, sans compter lui-même »).
+  var tousLesVisibles = clientsDuContainer(_cdDepartId), complet = containerComplet(_cdDepartId);
+  var regionDe = function(c){ return c.livraisonDakar ? (c.livraisonVille || c.livraisonVilleAutre || 'Région non précisée') : '__retrait'; };
+  var nbColisDe = function(c){ return parseInt(c.nbColis, 10) || parseInt(c.nb, 10) || 1; };
+  var totReg = {}, nbLiv = 0, regionsLiv = {};
+  tousLesVisibles.forEach(function(x){ var k = regionDe(x.c); if(!totReg[k]) totReg[k] = { n: 0, colis: 0 }; totReg[k].n++; totReg[k].colis += nbColisDe(x.c); if(x.c.livraisonDakar){ nbLiv++; regionsLiv[k] = true; } });
+  var nbRegions = Object.keys(regionsLiv).length, plur = function(n, mot){ return n + ' ' + mot + (n > 1 ? 's' : ''); };
+  var filtreActif = clients.length !== tousLesVisibles.length;
+  $('cd-compteur').textContent = (complet ? plur(tousLesVisibles.length, 'client') + ' dont ' + nbLiv + ' avec livraison' : plur(nbLiv, 'client') + ' avec livraison')
+    + (nbRegions ? ' · ' + plur(nbRegions, 'région') : '') + (filtreActif ? ' · ' + clients.length + ' affiché' + (clients.length > 1 ? 's' : '') : '');
+  var cartes = [];
   var h = clients.length ? '' : '<div class="vide">Aucun client ne correspond.</div>';
   clients.forEach(function(x){
     var c = x.c;
@@ -1715,7 +1726,7 @@ function cdAppliquerFiltres(){
     var cadreRemis = dejaArrivee
       ? (c.remisAuClient ? 'background:#D4F0E0;' : 'background:#FFF4E0;')
       : '';
-    h += '<div class="cli-item" style="' + cadreRemis + '" onclick="ouvrirFiche({src:\''+x.src+'\',collecteId:\''+esc(x.collecteId)+'\',clientId:\''+esc(x.clientId)+'\'},false,\'ecran-container-detail\')">'
+    cartes.push({ reg: regionDe(c), html: '<div class="cli-item" style="' + cadreRemis + '" onclick="ouvrirFiche({src:\''+x.src+'\',collecteId:\''+esc(x.collecteId)+'\',clientId:\''+esc(x.clientId)+'\'},false,\'ecran-container-detail\')">'
       +   '<div class="cli-top"><div class="cli-nom">'+rang+esc(c.name||'')+'</div></div>'
       +   '<div class="cli-sub">'+esc(c.colis || '—')+'</div>'
       // v1.0.0 — Cobey : « sa case container, lui ne doit voir uniquement
@@ -1742,9 +1753,33 @@ function cdAppliquerFiltres(){
               + '<button type="button" class="cli-btn-copier" onclick="event.stopPropagation();mnCopierMessageDestinataire(\''+x.src+'\',\''+esc(x.collecteId)+'\',\''+esc(x.clientId)+'\')">&#128203; Copier</button>'
               + '</div>')
             : '')
-      + '</div>';
+      + '</div>' });
+  });
+  // regroupement par région : les plus chargées d'abord, « retrait sur place » à la fin ; un appui sur l'en-tête ouvre / ferme
+  var groupes = {}, infoFiltre = {};
+  cartes.forEach(function(k){ (groupes[k.reg] = groupes[k.reg] || []).push(k.html); });
+  clients.forEach(function(x){ var k = regionDe(x.c); if(!infoFiltre[k]) infoFiltre[k] = { n: 0, colis: 0 }; infoFiltre[k].n++; infoFiltre[k].colis += nbColisDe(x.c); });
+  _cdClesRegion = Object.keys(groupes).sort(function(a, b){
+    if(a === '__retrait') return 1; if(b === '__retrait') return -1;
+    return (groupes[b].length - groupes[a].length) || a.localeCompare(b);
+  });
+  var rechercheActive = !!recherche;
+  _cdClesRegion.forEach(function(k, i){
+    var ouvert = (_cdOuv[k] !== undefined) ? _cdOuv[k] : (i === 0 || rechercheActive);
+    var t = totReg[k] || { n: groupes[k].length, colis: 0 }, f = infoFiltre[k] || t;
+    var titre = k === '__retrait' ? '🏠 Retrait sur place · sans livraison' : '📍 ' + esc(k);
+    h += '<div class="reg-bloc"><div class="reg-h" onclick="cdBasculerRegion(' + i + ')"><span>' + titre + '</span><small>'
+      + (f.n === t.n ? plur(t.n, 'client') : f.n + ' sur ' + plur(t.n, 'client')) + ' · ' + f.colis + ' colis ' + (ouvert ? '▾' : '▸') + '</small></div>'
+      + (ouvert ? groupes[k].join('') : '') + '</div>';
   });
   $('cd-liste').innerHTML = h;
+}
+function cdBasculerRegion(i){
+  var k = _cdClesRegion[i]; if(k === undefined) return;
+  var recherche = ($('cd-recherche').value || '').trim();
+  var actuel = (_cdOuv[k] !== undefined) ? _cdOuv[k] : (i === 0 || !!recherche);
+  _cdOuv[k] = !actuel;
+  cdAppliquerFiltres();
 }
 
 /* ─────────── Fiche client ─────────── */
@@ -1897,9 +1932,24 @@ function fermerFiche(){
 // valider exige au moins 1 photo de remise prise par Mamadou lui-même
 // (preuve de livraison), séparée de l'extraction du statut de paiement
 // ci-dessus pour pouvoir se rejouer seule après une prise de photo.
+// Cobey (03/12/2026) : « il ne peut rien remettre avant l'arrivée du container, ça n'a pas de logique » : tant que le container n'est pas arrivé à Dakar, la fiche est en lecture
+// seule (ni photos de remise, ni encaissement, ni validation de la livraison).
+function _mnLectureSeule(c){
+  if(!c || !c.departId || c.departId === DEP_ID_DEPOT) return false;
+  var d = departsData[c.departId]; if(!d) return false;
+  return _cdEtat(d) !== 'arrive' && _cdEtat(d) !== 'cloture';
+}
+function _mnAppliquerLectureSeule(c){
+  var ls = _mnLectureSeule(c);
+  var blocPhotos = document.querySelector('.liv-photos-bloc'); if(blocPhotos) blocPhotos.hidden = ls;
+  ['f-encaisser-colis', 'f-encaisser-liv'].forEach(function(id){ var e = $(id); if(e) e.hidden = ls; });
+  var note = $('f-lecture-seule'); if(note) note.hidden = !ls;
+}
 function _mnMajBoutonValider(){
   var c = clientActuel(_ficheCtx);
   if(!c) return;
+  if(_mnLectureSeule(c)){ $('f-btn-valider').hidden = true; $('f-valide-note').hidden = true; _mnAppliquerLectureSeule(c); return; }
+  _mnAppliquerLectureSeule(c);
   var pay = depCalculerPaiement(c);
   var payL = depCalculerPaiementLivraison(c);
   var pasAssezPaye = pay.reste > 0 || (c.livraisonDakar && payL.reste > 0);

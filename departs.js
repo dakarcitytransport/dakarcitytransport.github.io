@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.136';
+var DEP_VERSION = 'v2.22.137';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -8504,7 +8504,7 @@ function depMajToggle(){
   var tv = $('dep-f-toggle-vismn');
   if(tv) tv.className = 'dep-toggle' + (_depFormVisMamadou ? ' on' : '');
   var sv = $('dep-f-vis-mn-sub');
-  if(sv) sv.innerHTML = _depFormVisMamadou ? 'Mamadou voit ce container et ses clients' : 'Mamadou ne le voit pas (ni ses clients). Automatique d&egrave;s l\'arriv&eacute;e &agrave; Dakar.';
+  if(sv) sv.innerHTML = _depFormVisMamadou ? 'Mamadou voit ce container et TOUS ses clients' : 'Mamadou ne voit que les clients avec livraison (pour s\'organiser). Tous les clients d&egrave;s l\'arriv&eacute;e &agrave; Dakar.';
 }
 
 window.depEnregistrer = function(){
@@ -8560,7 +8560,7 @@ window.depEnregistrer = function(){
     if((dActuel.dateDepart||'') !== (obj.dateDepart||'')) diffsDep.push('date de d&eacute;part : ' + _fd(dActuel.dateDepart) + ' &rarr; <strong>' + _fd(obj.dateDepart) + '</strong>');
     if((dActuel.dateArriveePrevue||'') !== (obj.dateArriveePrevue||'')) diffsDep.push('arriv&eacute;e pr&eacute;vue (port) : ' + _fd(dActuel.dateArriveePrevue) + ' &rarr; <strong>' + _fd(obj.dateArriveePrevue) + '</strong>');
     if((dActuel.dateArriveeDepotPrevue||'') !== (obj.dateArriveeDepotPrevue||'')) diffsDep.push('arriv&eacute;e pr&eacute;vue (d&eacute;p&ocirc;t) : ' + _fd(dActuel.dateArriveeDepotPrevue) + ' &rarr; <strong>' + _fd(obj.dateArriveeDepotPrevue) + '</strong>');
-    if(_depVisibleMamadou(dActuel) !== !!obj.visibleMamadou) diffsDep.push(obj.visibleMamadou ? '<strong>visible par Mamadou</strong>' : '<strong>cach&eacute; &agrave; Mamadou</strong>');
+    if(_depVisibleMamadou(dActuel) !== !!obj.visibleMamadou) diffsDep.push(obj.visibleMamadou ? '<strong>Mamadou voit tous les clients</strong>' : '<strong>Mamadou : clients avec livraison seulement</strong>');
     if(!!dActuel.ouvertInscription !== !!obj.ouvertInscription) diffsDep.push(obj.ouvertInscription ? '<strong>inscriptions ouvertes</strong>' : '<strong>inscriptions ferm&eacute;es</strong>');
     if((dActuel.statut || 'preparation') !== obj.statut) diffsDep.push('statut : ' + _ls(dActuel.statut) + ' &rarr; <strong>' + _ls(obj.statut) + '</strong>');
     db.ref('departs/'+_depEditId).update(obj).then(function(){
