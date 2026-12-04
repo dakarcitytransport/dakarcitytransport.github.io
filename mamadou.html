@@ -159,6 +159,10 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
 .reg-pill{display:inline-flex;align-items:center;gap:6px;background:#eef2fb;color:#1f3a96;border-radius:20px;padding:3px 9px;font-weight:700;font-size:11.5px;white-space:nowrap;}
 .reg-pill.fini{background:#d4f0e0;color:#0a6b30;}
 .reg-pill.encours{background:#fff1de;color:#9a5300;}
+.mc-par{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none;text-align:right;}
+.mc-par small{display:block;font-size:9.5px;color:#66736c;line-height:1.1;}
+.mc-par b{display:block;font-size:12px;color:#222;line-height:1.2;}
+.mc-par-av{width:28px;height:28px;border-radius:50%;background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;box-shadow:0 0 0 2px #fff;order:2;flex:none;}
 .mc-tete.remis{background:#d4f0e0;}.mc-tete.attente{background:#fdeedd;}
 .mc{background:#fff;border-radius:16px;overflow:hidden;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.07);cursor:pointer;}
 .mc-tete{display:flex;gap:10px;align-items:center;padding:8px 12px;background:#f6e3e3;}
@@ -572,7 +576,7 @@ body.mn-cristal{background:linear-gradient(180deg,rgba(4,40,22,.55) 0%,rgba(4,30
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.23.0';
+var MAMADOU_VERSION = 'v1.24.0';
 // Version affichée sous le titre de l'accueil (Cobey, 03/12/2026 : « c'est quelle version là ? »).
 document.addEventListener('DOMContentLoaded', function(){ var e = document.getElementById('mn-version'); if(e) e.textContent = 'Version ' + MAMADOU_VERSION; });
 function $(id){ return document.getElementById(id); }
@@ -986,13 +990,44 @@ function goTo(id){
   document.body.classList.toggle('mn-cristal', id === 'ecran-accueil');
   if(id === 'ecran-accueil') _mnChargerPhoto();
 }
-var _mnPhotoLue = false;
+var _mnPhotoLue = false, _mnPhotos = {};
+// v1.24.0 — Cobey : « à côté de chaque client [...] le nom de celui qui l'a ajouté [...] avec la photo ».
+// Collecte : c.by (prénom) ; Dépôt / France : c.creePar (id) + c.creeParNom.
+var MN_EQUIPE = [
+  {id:'IS',name:'Issyaka',bg:'#FFE8CC',color:'#A04800'},{id:'AB',name:'Abdoulaye',bg:'#E0E4FF',color:'#252599'},
+  {id:'SA',name:'Samba',bg:'#CFFAFE',color:'#0e7490'},{id:'IB',name:'Ibrahima',bg:'#EDE9FE',color:'#7c3aed'},
+  {id:'BO',name:'Boubacar',bg:'#FEF3C7',color:'#92400e'},{id:'AM',name:'Aminata',bg:'#FCE7F3',color:'#9D174D'},
+  {id:'AD',name:'Eric',bg:'#FDE4E5',color:'#A31118'},{id:'AI',name:'Issyaka',bg:'#F7D5D7',color:'#7A0F14'}];
+var MN_PHOTOS_DEFAUT = { IB:1, BO:1, SA:1, AM:1, IS:1, MN:1 };
+function _mnAuteur(c){
+  var id = c.creePar && /^[A-Z]{2}$/.test(c.creePar) ? c.creePar : '';
+  var nom = c.by || c.creeParNom || (!id && c.creePar) || '';
+  var m = null;
+  MN_EQUIPE.forEach(function(e){ if(!m && ((id && e.id === id) || (!id && nom && e.name === nom))) m = e; });
+  if(!m && !nom) return null;
+  m = m || { id: '', name: nom, bg: '#E5E7EB', color: '#374151' };
+  if(!nom) nom = m.name;
+  // Issyaka a deux profils (IS / AI) : on prend celui qui a une photo.
+  var pid = m.id;
+  if(nom === 'Issyaka' && !_mnPhotos[pid]) pid = _mnPhotos.IS ? 'IS' : (_mnPhotos.AI ? 'AI' : 'IS');
+  var src = (typeof _mnPhotos[pid] === 'string' && _mnPhotos[pid]) || (MN_PHOTOS_DEFAUT[pid] ? 'photos-defaut/' + pid + '.jpg?v=1' : '');
+  return { nom: nom, bg: m.bg, color: m.color, src: src };
+}
+function _mnAuteurHtml(c){
+  var a = _mnAuteur(c); if(!a) return '';
+  var ini = esc(String(a.nom).charAt(0).toUpperCase());
+  var av = a.src ? '<span class="mc-par-av" style="background-image:url(&quot;' + esc(a.src) + '&quot;)"></span>'
+                 : '<span class="mc-par-av" style="background:' + a.bg + ';color:' + a.color + ';">' + ini + '</span>';
+  return '<div class="mc-par">' + av + '<div><small>Ajouté par</small><b>' + esc(a.nom) + '</b></div></div>';
+}
 function _mnChargerPhoto(){
   if(_mnPhotoLue) return; _mnPhotoLue = true;
   try{
-    db.ref('dct_profils_photos/MN').once('value').then(function(snap){
-      var v = snap.val(), src = typeof v === 'string' ? v : (v && (v.data || v.src || v.photo));
-      if(src && /^data:image\//.test(src) && $('mn-photo')) $('mn-photo').style.backgroundImage = 'url("' + src + '")';
+    db.ref('dct_profils_photos').once('value').then(function(snap){
+      var v = snap.val(); _mnPhotos = (v && typeof v === 'object') ? v : {};
+      var src = _mnPhotos.MN;
+      if(typeof src === 'string' && /^data:image\//.test(src) && $('mn-photo')) $('mn-photo').style.backgroundImage = 'url("' + src + '")';
+      try{ if(!$('ecran-container-detail').hidden) cdAppliquerFiltres(); }catch(e){}
     }, function(){ _mnPhotoLue = false; });
   }catch(e){ _mnPhotoLue = false; }
 }
@@ -1820,7 +1855,7 @@ function cdAppliquerFiltres(){
       ? '<button type="button" class="mc-btn voir" onclick="event.stopPropagation();' + ouvrir + '">👁️ Voir</button>'
       : (c.remisAuClient ? '' : '<button type="button" class="mc-btn rem" onclick="event.stopPropagation();' + ouvrir + '">📷 Remettre au client</button>');
     cartes.push({ reg: regionDe(c), html: '<div class="mc" onclick="' + ouvrir + '">'
-      +   '<div class="mc-tete' + (dejaArrivee ? (c.remisAuClient ? ' remis' : ' attente') : (c.livraisonDakar ? ' liv' : '')) + '">' + numHtml + '<div style="min-width:0;"><div class="mc-nom">' + esc(nomCli) + '</div><div class="mc-ville">' + lieu + '</div></div></div>'
+      +   '<div class="mc-tete' + (dejaArrivee ? (c.remisAuClient ? ' remis' : ' attente') : (c.livraisonDakar ? ' liv' : '')) + '">' + numHtml + '<div style="min-width:0;"><div class="mc-nom">' + esc(nomCli) + '</div><div class="mc-ville">' + lieu + '</div></div>' + _mnAuteurHtml(c) + '</div>'
       +   '<div class="mc-corps">'
       // v1.0.0 — Cobey : « il ne doit voir aucun prix encaissé ! » — jamais pay.paye, jamais de total.
       +     blocArgent

@@ -7500,3 +7500,8 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Photo : `dct_profils_photos/MN` (celle mise dans DCT) si elle existe, sinon `photos-defaut/MN.jpg`.
 - Icône cassée de « Saisie de secours » (caractère ⌣ qui s'affichait comme un trait) remplacée par un dessin de clavier.
 - Testé (Playwright) : accueil, puis containers (le fond normal revient) ; aucune erreur.
+
+## 04/12/2026 — mamadou.html v1.24.0 — Page de Mamadou : « Ajouté par » avec la photo sur chaque client
+- Cobey : « à côté de chaque client pour Mamadou Niass, on devrait mettre le nom de celui qui l'a ajouté… comme dans DCT, le nom avec la photo » ; pas de bouton d'appel (« il passera l'appel par WhatsApp ») ; « ok fais ».
+- Carte client : en haut à droite, petite photo ronde + « Ajouté par <prénom> ». Collecte : `c.by` ; Dépôt / France : `c.creePar` (id) / `c.creeParNom`. Photo : `dct_profils_photos/<ID>` (lue une fois), sinon `photos-defaut/<ID>.jpg`, sinon initiale en couleur. Rien si l'auteur est inconnu.
+- Testé (Playwright) : prénoms et photos affichés ; aucune erreur.
