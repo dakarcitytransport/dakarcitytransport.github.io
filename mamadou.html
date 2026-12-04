@@ -179,6 +179,19 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
 .mc-bloc small{display:block;font-size:9.5px;font-weight:800;color:#f5b25c;letter-spacing:.04em;}
 .mc-bloc b{font-size:16px;color:#f5a73a;white-space:nowrap;}
 .mc-bloc i{font-style:normal;color:#c6d0cb;font-size:12.5px;white-space:nowrap;}
+.mc-bloc3{display:flex;flex-wrap:wrap;padding:8px 4px 0;align-items:stretch;gap:0;}
+.mc-bt{flex:1 1 100%;padding:0 10px 6px;font-size:10px;font-weight:800;letter-spacing:.05em;color:#fff;opacity:.9;}
+.mc-cl{flex:1 1 0;min-width:0;padding:0 10px 8px;border-left:1px solid rgba(255,255,255,.15);}
+.mc-bt+.mc-cl{border-left:0;}
+.mc-cl small{display:block;font-size:9px;font-weight:800;color:#c6d0cb;letter-spacing:.04em;margin-bottom:2px;}
+.mc-cl b{display:block;font-size:14px;color:#fff;overflow-wrap:anywhere;white-space:normal;}
+.mc-cl b.ok{color:#7fe0a8;font-size:13.5px;}
+.mc-cl i{display:block;font-style:normal;font-size:11px;color:#9fb0a8;}
+.mc-tot{flex:1 1 100%;border-top:1px solid rgba(255,255,255,.15);padding:7px 10px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.mc-tot small{font-size:10px;font-weight:800;color:#f5b25c;letter-spacing:.04em;white-space:nowrap;}
+.mc-tot span{margin-left:auto;text-align:right;}
+.mc-tot b{display:block;font-size:17px;color:#f5a73a;white-space:nowrap;}
+.mc-tot i{display:block;font-style:normal;font-size:11px;color:#c6d0cb;}
 .mc-bloc.solde{background:#f1f3f2;}.mc-bloc.solde b{color:#222;font-size:14.5px;}
 /* v1.24.1 — Cobey : « tous les verts qu'on voit là, c'est ça qui est gênant » → un seul vert par carte (le haut). */
 .mc .cli-liv.cli-liv-soldee.mc-remis{background:transparent !important;color:#5b6b62;font-weight:700;padding:0;font-size:12.5px;}
@@ -581,7 +594,7 @@ body.mn-cristal{background:linear-gradient(180deg,rgba(4,40,22,.55) 0%,rgba(4,30
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.24.2';
+var MAMADOU_VERSION = 'v1.24.3';
 // Version affichée sous le titre de l'accueil (Cobey, 03/12/2026 : « c'est quelle version là ? »).
 document.addEventListener('DOMContentLoaded', function(){ var e = document.getElementById('mn-version'); if(e) e.textContent = 'Version ' + MAMADOU_VERSION; });
 function $(id){ return document.getElementById(id); }
@@ -1852,9 +1865,19 @@ function cdAppliquerFiltres(){
     var nomCli = c.name || ((c.prenom || '') + ' ' + (c.nom || '')).trim() || c.destinataireNom || 'Client sans nom';
     var numHtml = (c.rangDepartId === _cdDepartId && c.rangDepart) ? '<div class="mc-num"><small>N°</small><b>' + esc(c.rangDepart) + '</b></div>' : '';
     var lieu = c.livraisonDakar ? ('🚚 ' + esc(c.livraisonVille || c.livraisonVilleAutre || 'Livraison')) : '🏠 Retrait sur place';
-    var eurReste = depArrondi2(pay.reste);
-    var blocArgent = pay.reste > 0
-      ? '<div class="mc-bloc"><div><small>RESTE À PAYER</small><b>' + depFormatCFA(eurReste) + '</b></div><i>' + eurReste + ' €</i></div>'
+    // v1.24.3 — Cobey : « on comprend pas à quoi correspond le reste à payer » → titre « RESTE À PAYER »,
+    // colonnes Colis / Livraison, puis « TOTAL À ENCAISSER ». Toujours seulement des restes (jamais total ni payé).
+    var pLiv = c.livraisonDakar ? depCalculerPaiementLivraison(c) : null;
+    var avecLiv = !!(pLiv && pLiv.total > 0);
+    var resteLiv = avecLiv ? Math.max(0, pLiv.reste) : 0, resteCol = Math.max(0, pay.reste);
+    var colMt = function(titre, eur){
+      eur = depArrondi2(eur);
+      return '<div class="mc-cl"><small>' + titre + '</small>' + (eur > 0 ? '<b>' + depFormatCFA(eur) + '</b><i>' + eur + ' €</i>' : '<b class="ok">✅ Déjà payé</b>') + '</div>';
+    };
+    var totEur = depArrondi2(resteCol + resteLiv);
+    var blocArgent = totEur > 0
+      ? '<div class="mc-bloc mc-bloc3"><div class="mc-bt">RESTE À PAYER</div>' + colMt('COLIS', resteCol) + (avecLiv ? colMt('LIVRAISON', resteLiv) : '')
+        + '<div class="mc-tot"><small>TOTAL À ENCAISSER</small><span><b>' + depFormatCFA(totEur) + '</b><i>' + totEur + ' €</i></span></div></div>'
       : '<div class="mc-bloc solde"><b>✅ Soldé</b></div>';
     var bouton = !dejaArrivee
       ? '<button type="button" class="mc-btn voir" onclick="event.stopPropagation();' + ouvrir + '">👁️ Voir</button>'
@@ -1865,7 +1888,6 @@ function cdAppliquerFiltres(){
       // v1.0.0 — Cobey : « il ne doit voir aucun prix encaissé ! » — jamais pay.paye, jamais de total.
       +     blocArgent
       +     '<div class="mc-lig"><span class="mc-ic">📦</span><span>' + esc(c.colis || '—') + '</span></div>'
-      +     (liv ? '<div class="mc-lig"><span class="mc-ic">🚚</span>' + liv.replace('🚚 Livraison', 'Livraison') + '</div>' : '')
       +     (remisBadge && c.remisAuClient ? '<div class="mc-lig"><span class="mc-ic">📋</span>' + remisBadge.replace('cli-liv-soldee"', 'cli-liv-soldee mc-remis"') + '</div>' : '')
       // v1.9.0 / v1.12.0 : prévenir le destinataire (WhatsApp) + Copier, une fois arrivé.
       +   (dejaArrivee && !c.remisAuClient

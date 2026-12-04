@@ -7515,3 +7515,8 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Cobey : « mes encaissements, il est trop vert… dans le même vert que le fond » ; « le retrait sur place, il doit être en premier, pas en dernier… il y a plus de clients qui retirent sur place » ; + noms de région coupés sur 2-3 lignes ; « ok fais les trois ».
 - « Mes encaissements » : case blanche (titre et montants restent en vert foncé). « Retrait sur place » en tête de liste (ouvert par défaut, comme la 1re région). En-tête de région : nom sur toute la largeur, pastilles (remis, clients · colis) sur la ligne en dessous.
 - Testé (Playwright) ; aucune erreur.
+
+## 04/12/2026 — mamadou.html v1.24.3 — Page de Mamadou : case noire « RESTE À PAYER » détaillée (colis, livraison, total à encaisser)
+- Cobey : « on comprend pas trop à quoi correspond le reste à payer… dans DCT on a à quoi correspond chaque montant » ; aperçu : « le franc CFA dépasse de la case » ; « colis prix, c'est le prix ou ce qui reste à payer ? on comprend pas » ; « ok fais ».
+- Case noire : titre « RESTE À PAYER », colonnes « COLIS » et « LIVRAISON » (seulement si une livraison est facturée) avec le reste en FCFA + € (ou « ✅ Déjà payé »), puis « TOTAL À ENCAISSER » en orange sur toute la largeur. Toujours jamais le total de la facture ni le payé. « ✅ Soldé » (gris) seulement si colis ET livraison sont réglés. La pastille livraison sous la case est retirée (son contenu est dans la case).
+- Testé (Playwright, écran de 360 px) : rien ne dépasse ; aucune erreur.
