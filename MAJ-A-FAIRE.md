@@ -7505,3 +7505,8 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Cobey : « à côté de chaque client pour Mamadou Niass, on devrait mettre le nom de celui qui l'a ajouté… comme dans DCT, le nom avec la photo » ; pas de bouton d'appel (« il passera l'appel par WhatsApp ») ; « ok fais ».
 - Carte client : en haut à droite, petite photo ronde + « Ajouté par <prénom> ». Collecte : `c.by` ; Dépôt / France : `c.creePar` (id) / `c.creeParNom`. Photo : `dct_profils_photos/<ID>` (lue une fois), sinon `photos-defaut/<ID>.jpg`, sinon initiale en couleur. Rien si l'auteur est inconnu.
 - Testé (Playwright) : prénoms et photos affichés ; aucune erreur.
+
+## 04/12/2026 — mamadou.html v1.24.1 — Page de Mamadou : un seul vert par carte
+- Cobey : « assez difficile de différencier les cases avec tout ce vert » ; après plusieurs aperçus refusés : « je préfère la version actuelle… c'est juste que tous les verts qu'on voit là, c'est ça qui est gênant » ; aperçu avant/après validé : « ok fais ».
+- Seul le haut de la carte reste vert (client remis). Case « ✅ Soldé » en gris clair (texte noir) ; ligne « Remis au client — date » en gris, sans fond. Rien d'autre ne change.
+- Testé (Playwright) ; aucune erreur.
