@@ -152,8 +152,14 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
 #ecran-container-detail .filtre.on{background:#fff;color:#16211c;box-shadow:0 1px 3px rgba(0,0,0,.1);}
 #ecran-container-detail .cd-selects select,#ecran-container-detail .recherche{border:0;border-radius:12px;background:rgba(255,255,255,.8);font-weight:600;}
 #ecran-container-detail .enc-btn{border-radius:14px;}
-#ecran-container-detail .reg-bloc{border:0;background:transparent;overflow:visible;margin-bottom:10px;}
-#ecran-container-detail .reg-h{background:transparent;color:#2b47b8;padding:6px 4px;}
+#ecran-container-detail .reg-bloc{border:0;background:transparent;overflow:visible;margin-bottom:8px;}
+#ecran-container-detail .reg-h{background:#fff;color:#1f3a96;padding:11px 12px;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.07);}
+#ecran-container-detail .reg-bloc.ouvert .reg-h{border-radius:14px 14px 0 0;box-shadow:none;}
+.reg-corps{background:rgba(255,255,255,.5);border-radius:0 0 14px 14px;padding:8px 8px 2px;}
+.reg-pill{display:inline-flex;align-items:center;gap:6px;background:#eef2fb;color:#1f3a96;border-radius:20px;padding:3px 9px;font-weight:700;font-size:11.5px;white-space:nowrap;}
+.reg-pill.fini{background:#d4f0e0;color:#0a6b30;}
+.reg-pill.encours{background:#fff1de;color:#9a5300;}
+.mc-tete.remis{background:#d4f0e0;}.mc-tete.attente{background:#fdeedd;}
 .mc{background:#fff;border-radius:16px;overflow:hidden;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.07);cursor:pointer;}
 .mc-tete{display:flex;gap:10px;align-items:center;padding:8px 12px;background:#f6e3e3;}
 .mc-tete.liv{background:#fdeedd;}
@@ -561,7 +567,7 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.22.0';
+var MAMADOU_VERSION = 'v1.22.1';
 // Version affichée sous le titre de l'accueil (Cobey, 03/12/2026 : « c'est quelle version là ? »).
 document.addEventListener('DOMContentLoaded', function(){ var e = document.getElementById('mn-version'); if(e) e.textContent = 'Version ' + MAMADOU_VERSION; });
 function $(id){ return document.getElementById(id); }
@@ -1729,7 +1735,7 @@ function cdAppliquerFiltres(){
   var regionDe = function(c){ return c.livraisonDakar ? (c.livraisonVille || c.livraisonVilleAutre || 'Région non précisée') : '__retrait'; };
   var nbColisDe = function(c){ return parseInt(c.nbColis, 10) || parseInt(c.nb, 10) || 1; };
   var totReg = {}, nbLiv = 0, regionsLiv = {};
-  tousLesVisibles.forEach(function(x){ var k = regionDe(x.c); if(!totReg[k]) totReg[k] = { n: 0, colis: 0 }; totReg[k].n++; totReg[k].colis += nbColisDe(x.c); if(x.c.livraisonDakar){ nbLiv++; regionsLiv[k] = true; } });
+  tousLesVisibles.forEach(function(x){ var k = regionDe(x.c); if(!totReg[k]) totReg[k] = { n: 0, colis: 0, remis: 0 }; totReg[k].n++; if(x.c.remisAuClient) totReg[k].remis++; totReg[k].colis += nbColisDe(x.c); if(x.c.livraisonDakar){ nbLiv++; regionsLiv[k] = true; } });
   var nbRegions = Object.keys(regionsLiv).length, plur = function(n, mot){ return n + ' ' + mot + (n > 1 ? 's' : ''); };
   var filtreActif = clients.length !== tousLesVisibles.length;
   $('cd-compteur').textContent = (complet ? plur(tousLesVisibles.length, 'client') + ' dont ' + nbLiv + ' avec livraison' : plur(nbLiv, 'client') + ' avec livraison')
@@ -1795,8 +1801,8 @@ function cdAppliquerFiltres(){
     var bouton = !dejaArrivee
       ? '<button type="button" class="mc-btn voir" onclick="event.stopPropagation();' + ouvrir + '">👁️ Voir</button>'
       : (c.remisAuClient ? '' : '<button type="button" class="mc-btn rem" onclick="event.stopPropagation();' + ouvrir + '">📷 Remettre au client</button>');
-    cartes.push({ reg: regionDe(c), html: '<div class="mc" style="' + cadreRemis + '" onclick="' + ouvrir + '">'
-      +   '<div class="mc-tete' + (c.livraisonDakar ? ' liv' : '') + '">' + numHtml + '<div style="min-width:0;"><div class="mc-nom">' + esc(nomCli) + '</div><div class="mc-ville">' + lieu + '</div></div></div>'
+    cartes.push({ reg: regionDe(c), html: '<div class="mc" onclick="' + ouvrir + '">'
+      +   '<div class="mc-tete' + (dejaArrivee ? (c.remisAuClient ? ' remis' : ' attente') : (c.livraisonDakar ? ' liv' : '')) + '">' + numHtml + '<div style="min-width:0;"><div class="mc-nom">' + esc(nomCli) + '</div><div class="mc-ville">' + lieu + '</div></div></div>'
       +   '<div class="mc-corps">'
       // v1.0.0 — Cobey : « il ne doit voir aucun prix encaissé ! » — jamais pay.paye, jamais de total.
       +     blocArgent
@@ -1804,7 +1810,7 @@ function cdAppliquerFiltres(){
       +     (liv ? '<div class="mc-lig"><span class="mc-ic">🚚</span>' + liv.replace('🚚 Livraison', 'Livraison') + '</div>' : '')
       +     (remisBadge && c.remisAuClient ? '<div class="mc-lig"><span class="mc-ic">📋</span>' + remisBadge + '</div>' : '')
       // v1.9.0 / v1.12.0 : prévenir le destinataire (WhatsApp) + Copier, une fois arrivé.
-      +   (dejaArrivee
+      +   (dejaArrivee && !c.remisAuClient
             ? ('<div class="cli-btn-row">'
               + '<button type="button" class="cli-btn-whatsapp'+(c.arriveeDestinataireNotifie?' cli-btn-whatsapp-fait':'')+'" onclick="event.stopPropagation();mnPrevenirDestinataire(\''+x.src+'\',\''+esc(x.collecteId)+'\',\''+esc(x.clientId)+'\')">'
               +(c.arriveeDestinataireNotifie?('✅ Destinataire prévenu — '+esc(_mnDateHeureCourte(c.arriveeDestinataireNotifie.ts))):'💬 Prévenir le destinataire (arrivé)')+'</button>'
@@ -1827,10 +1833,13 @@ function cdAppliquerFiltres(){
   _cdClesRegion.forEach(function(k, i){
     var ouvert = (_cdOuv[k] !== undefined) ? _cdOuv[k] : (i === 0 || rechercheActive);
     var t = totReg[k] || { n: groupes[k].length, colis: 0 }, f = infoFiltre[k] || t;
-    var titre = k === '__retrait' ? '🏠 Retrait sur place · sans livraison' : '📍 ' + esc(k);
-    h += '<div class="reg-bloc"><div class="reg-h" onclick="cdBasculerRegion(' + i + ')"><span>' + titre + '</span><small>'
-      + (f.n === t.n ? plur(t.n, 'client') : f.n + ' sur ' + plur(t.n, 'client')) + ' · ' + f.colis + ' colis ' + (ouvert ? '▾' : '▸') + '</small></div>'
-      + (ouvert ? groupes[k].join('') : '') + '</div>';
+    var titre = k === '__retrait' ? '🏠 Retrait sur place' : '📍 ' + esc(k);
+    // v1.22.1 — Cobey : « tout est les uns en bas des autres, c'est pas agréable à l'œil » → une tuile par région ;
+    // après l'arrivée, l'avancement « x/n remis » (vert quand tout est remis).
+    var avance = dejaArrivee ? ('<span class="reg-pill ' + ((t.remis || 0) >= t.n ? 'fini' : 'encours') + '">' + (t.remis || 0) + '/' + t.n + ' remis</span>') : '';
+    h += '<div class="reg-bloc' + (ouvert ? ' ouvert' : '') + '"><div class="reg-h" onclick="cdBasculerRegion(' + i + ')"><span>' + titre + '</span><small style="display:flex;gap:6px;align-items:center;">'
+      + avance + '<span class="reg-pill">' + (f.n === t.n ? plur(t.n, 'client') : f.n + ' sur ' + plur(t.n, 'client')) + ' · ' + f.colis + ' colis</span>' + (ouvert ? '▾' : '▸') + '</small></div>'
+      + (ouvert ? '<div class="reg-corps">' + groupes[k].join('') + '</div>' : '') + '</div>';
   });
   $('cd-liste').innerHTML = h;
 }

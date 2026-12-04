@@ -7487,3 +7487,9 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Liste des clients d'un container : fond dégradé V2, filtres Tous / Reste à payer / Soldés en barre segmentée, cartes avec pastille N°, nom (repli prénom+nom ou destinataire si le nom manque), ville de livraison ou « Retrait sur place », bloc foncé « RESTE À PAYER xx FCFA · € » ou « ✅ Soldé » (jamais le total ni le payé), colis, livraison.
 - Un seul bouton : « 👁️ Voir » avant l'arrivée ; après l'arrivée « 📷 Remettre au client » (ouvre la fiche : photo + validation obligatoires, comme décidé en v3.99.59), disparaît une fois remis (mention « ✅ Remis au client — date »). Prévenir le destinataire / Copier inchangés. Couleur de la carte selon remis / pas remis inchangée.
 - Testé (Playwright) : avant / après l'arrivée, client remis, filtres, recherche, régions ; aucune erreur.
+
+## 04/12/2026 — mamadou.html v1.22.1 — Page de Mamadou : moins de vert, une tuile par région
+- Cobey (photo de l'écran) : « c'est pas trop vert sur vert ? y a pas un truc qui cloche ? » ; « le classement des régions c'est bien, mais tout est les uns en bas des autres, c'est pas agréable à l'œil » ; « ok fais les deux ».
+- Cartes : plus de fond coloré sur toute la carte ; seul le haut (nom) change après l'arrivée : vert = remis, orange = pas encore remis. « Prévenir le destinataire » / « Copier » disparaissent une fois le client remis.
+- Régions : chaque région est une tuile blanche (nom + pastille clients · colis) ; ouverte, ses clients sont dans un cadre léger sous la tuile. Après l'arrivée : pastille « x/n remis » (verte quand tout est remis). « Retrait sur place » raccourci.
+- Testé (Playwright) : avant / après l'arrivée, client remis ; aucune erreur.
