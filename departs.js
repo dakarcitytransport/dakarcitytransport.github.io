@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.138';
+var DEP_VERSION = 'v2.22.139';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -9550,12 +9550,20 @@ window.depOuvrirFactureFrance = function(clientId, viaFidelite, retourCamion, vi
   // v3.99.35 — client "Parti" archivé : voir le même correctif sur
   // window.ouvrirFicheFrance ci-dessus.
   if(_frArchiveAChercher(c, clientId)){
-    _frAssurerDetailClientArchive(clientId, function(){ window.depOuvrirFactureFrance(clientId, viaFidelite, retourCamion); });
+    _frAssurerDetailClientArchive(clientId, function(){ window.depOuvrirFactureFrance(clientId, viaFidelite, retourCamion, viaDakar); });
     return;
   }
   _depFactureCtx = { collecteId: '', clientId: clientId, depot: false, france: true };
   window._depDocVientDepart = false;
   window._depDocVientDakar = !!viaDakar;
+  // v3.99.428 — Cobey, 04/12/2026 : « il a validé son paiement… quand il a
+  // appuyé sur retour, il est retombé sur l'interface de la tournée. Il n'est
+  // pas revenu là par où il est rentré. » On mémorise d'où l'on vient pour
+  // que l'écran Documents (après validation) y ramène aussi.
+  if(viaDakar) window._depFactRetourFrance = { lib: 'D\u00e9p\u00f4t Dakar', fn: function(){ depOuvrirEspaceDepotDakar(); } };
+  else if(retourCamion) window._depFactRetourFrance = { lib: 'camion', fn: function(){ goTo('s-fr-camion'); try{ renderCamionFrance(); }catch(e){} } };
+  else if(viaFidelite) window._depFactRetourFrance = { lib: 'fid\u00e9lit\u00e9', fn: function(){ goTo('s-fidelite-contact'); try{ depRenderFideliteContact(); }catch(e){} } };
+  else window._depFactRetourFrance = { lib: 'fiche', fn: function(){ ouvrirFicheFrance(clientId); } };
   var btnRetour = $('dep-fact-retour');
   if(btnRetour){
     if(viaDakar){
@@ -9621,6 +9629,17 @@ function _depAfficherEcranDocuments(){
     var ctx = _depFactureCtx;
     var venuDeTournee = !window._depDocVientDepart && !window._depDocVientDakar && !(ctx && ctx.depot);
     btnTournee.style.display = venuDeTournee ? '' : 'none';
+    // v3.99.428 : client France — le bouton ramène là d'où l'on vient
+    // (fiche, camion France, fidélité, Dépôt Dakar), plus à la liste France.
+    var rFr = (ctx && ctx.france) ? window._depFactRetourFrance : null;
+    if(ctx && ctx.france){
+      btnTournee.style.display = '';
+      btnTournee.textContent = '\u2190 Retour ' + (!rFr || rFr.lib === 'fiche' ? '\u00e0 la fiche du client'
+        : rFr.lib === 'camion' ? 'au camion'
+        : rFr.lib === 'D\u00e9p\u00f4t Dakar' ? 'au D\u00e9p\u00f4t Dakar' : '\u00e0 la fid\u00e9lit\u00e9');
+    } else {
+      btnTournee.innerHTML = '&#128666; Retour &agrave; la tourn&eacute;e';
+    }
   }
   try{
     var cF = _depFactureCtx ? _depClientFacture(_depFactureCtx) : null, estFut = _depEstFutFiche(cF);
@@ -9653,6 +9672,9 @@ window.depRetourDocuments = function(){
 window.depRetourDocumentsListe = function(){
   var ctx = _depFactureCtx;
   if(ctx && ctx.france){
+    var r = window._depFactRetourFrance;
+    if(r && r.fn){ r.fn(); return; }
+    if(ctx.clientId){ ouvrirFicheFrance(ctx.clientId); return; }
     if(_peutGererFrance()){ goTo('s-france'); renderFrance(); }
     return;
   }

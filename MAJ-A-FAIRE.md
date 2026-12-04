@@ -7475,3 +7475,9 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - `depOuvrirInterfaceMamadou` : l'adresse porte maintenant `&v=<version>-<heure>` → toujours la dernière version.
 - `mamadou.html` : « Version v1.21.5 » affichée sous le titre de l'accueil, pour vérifier d'un coup d'œil (son propre numéro, différent de celui de l'appli DCT).
 - Testé (Playwright) : la page affiche « Version v1.21.5 ».
+
+## 04/12/2026 — v3.99.428 (departs.js v2.22.139, dct-app.html) — Facture France : après validation, le retour ramène là d'où l'on vient
+- Cobey : « Issyaka … a validé un paiement d'un client France, Macraft Yves, de 240 €… quand il a appuyé sur retour, il est retombé sur l'interface de la tournée. Il n'est pas revenu là par où il est rentré. » Vérifié dans la base : client « Margraf Yves », versement de 240 € par Issyaka le 04/12 à 16h20, facture validée — rien de perdu.
+- Cause : sur l'écran Documents (après validation), le bouton « 🚚 Retour à la tournée » renvoyait un client France vers la liste France, quel que soit le chemin d'arrivée.
+- Correction : `depOuvrirFactureFrance` mémorise le retour (`window._depFactRetourFrance` : fiche, camion France, fidélité, Dépôt Dakar) ; pour un client France, le bouton devient « ← Retour à la fiche du client » / « au camion » / « à la fidélité » / « au Dépôt Dakar » et y ramène (`depRetourDocumentsListe`). Les collectes ne changent pas. Au passage : le chemin « client archivé » gardait mal le retour Dépôt Dakar (paramètre oublié).
+- Testé (Playwright, faux Firebase) : les 4 chemins arrivent sur Documents avec le bon libellé et reviennent au bon écran ; aucune erreur.
