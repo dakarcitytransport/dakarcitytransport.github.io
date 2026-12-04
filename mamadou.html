@@ -192,6 +192,10 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
 .mc-tot span{margin-left:auto;text-align:right;}
 .mc-tot b{display:block;font-size:17px;color:#f5a73a;white-space:nowrap;}
 .mc-tot i{display:block;font-style:normal;font-size:11px;color:#c6d0cb;}
+.mc-cbox{border:1.5px solid #26332e;border-radius:12px;padding:7px 12px 8px;background:#fff;}
+.mc-ct{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:10px;font-weight:800;letter-spacing:.05em;color:#26332e;margin-bottom:3px;}
+.mc-ctt{font-size:11px;letter-spacing:0;font-weight:800;background:#26332e;color:#fff;border-radius:8px;padding:2px 8px;white-space:nowrap;}
+.mc-cd{font-size:16px;font-weight:800;color:#111;overflow-wrap:anywhere;}
 .mc-bloc.solde{background:#f1f3f2;}.mc-bloc.solde b{color:#222;font-size:14.5px;}
 /* v1.24.1 — Cobey : « tous les verts qu'on voit là, c'est ça qui est gênant » → un seul vert par carte (le haut). */
 .mc .cli-liv.cli-liv-soldee.mc-remis{background:transparent !important;color:#5b6b62;font-weight:700;padding:0;font-size:12.5px;}
@@ -594,7 +598,7 @@ body.mn-cristal{background:linear-gradient(180deg,rgba(4,40,22,.55) 0%,rgba(4,30
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.24.3';
+var MAMADOU_VERSION = 'v1.24.4';
 // Version affichée sous le titre de l'accueil (Cobey, 03/12/2026 : « c'est quelle version là ? »).
 document.addEventListener('DOMContentLoaded', function(){ var e = document.getElementById('mn-version'); if(e) e.textContent = 'Version ' + MAMADOU_VERSION; });
 function $(id){ return document.getElementById(id); }
@@ -1030,6 +1034,29 @@ function _mnAuteur(c){
   if(nom === 'Issyaka' && !_mnPhotos[pid]) pid = _mnPhotos.IS ? 'IS' : (_mnPhotos.AI ? 'AI' : 'IS');
   var src = (typeof _mnPhotos[pid] === 'string' && _mnPhotos[pid]) || (MN_PHOTOS_DEFAUT[pid] ? 'photos-defaut/' + pid + '.jpg?v=1' : '');
   return { nom: nom, bg: m.bg, color: m.color, src: src };
+}
+// v1.24.4 — Cobey : la description des colis « trop en arrière-plan par rapport au prix » ; « 2 colis, 2 cartons… doublon ».
+// Case « COLIS À REMETTRE » encadrée : la description regroupée (« Fût 270 L, Fût 270 L » → « 2 Fût 270 L ») ;
+// pastille « N colis en tout » seulement s'il y a plusieurs sortes de colis (ou si le nombre ne se lit pas dans la description).
+function _mnColisRegroupes(txt){
+  var ordre = [], parNom = {};
+  String(txt || '').replace(/\s*\n\s*/g, ' ').split(/\s*[,;+]\s*/).forEach(function(bout){
+    bout = bout.trim(); if(!bout) return;
+    var m = bout.match(/^(\d+)\s*[x×]?\s+(.+)$/i), q = m ? parseInt(m[1], 10) : 1, nom = (m ? m[2] : bout).trim();
+    var k = nom.toLowerCase();
+    if(!parNom[k]){ parNom[k] = { nom: nom, q: 0 }; ordre.push(k); }
+    parNom[k].q += q;
+  });
+  return ordre.map(function(k){ return parNom[k]; });
+}
+function _mnCaseColis(c){
+  var g = _mnColisRegroupes(c.colis);
+  var desc = g.length ? g.map(function(x){ return (x.q > 1 ? x.q + ' ' : '') + x.nom; }).join(', ') : 'Colis';
+  var nb = parseInt(c.nbColis, 10) || parseInt(c.nb, 10) || 0;
+  var somme = g.reduce(function(s2, x){ return s2 + x.q; }, 0);
+  var lot = /\blots?\b/i.test(desc);
+  var pastille = nb && !lot && (g.length > 1 || somme !== nb) ? '<span class="mc-ctt">' + nb + ' colis en tout</span>' : '';
+  return '<div class="mc-cbox"><div class="mc-ct"><span>COLIS À REMETTRE</span>' + pastille + '</div><div class="mc-cd">📦 ' + esc(desc) + '</div></div>';
 }
 function _mnAuteurHtml(c){
   var a = _mnAuteur(c); if(!a) return '';
@@ -1887,7 +1914,7 @@ function cdAppliquerFiltres(){
       +   '<div class="mc-corps">'
       // v1.0.0 — Cobey : « il ne doit voir aucun prix encaissé ! » — jamais pay.paye, jamais de total.
       +     blocArgent
-      +     '<div class="mc-lig"><span class="mc-ic">📦</span><span>' + esc(c.colis || '—') + '</span></div>'
+      +     _mnCaseColis(c)
       +     (remisBadge && c.remisAuClient ? '<div class="mc-lig"><span class="mc-ic">📋</span>' + remisBadge.replace('cli-liv-soldee"', 'cli-liv-soldee mc-remis"') + '</div>' : '')
       // v1.9.0 / v1.12.0 : prévenir le destinataire (WhatsApp) + Copier, une fois arrivé.
       +   (dejaArrivee && !c.remisAuClient

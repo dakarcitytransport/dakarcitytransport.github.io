@@ -7520,3 +7520,9 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Cobey : « on comprend pas trop à quoi correspond le reste à payer… dans DCT on a à quoi correspond chaque montant » ; aperçu : « le franc CFA dépasse de la case » ; « colis prix, c'est le prix ou ce qui reste à payer ? on comprend pas » ; « ok fais ».
 - Case noire : titre « RESTE À PAYER », colonnes « COLIS » et « LIVRAISON » (seulement si une livraison est facturée) avec le reste en FCFA + € (ou « ✅ Déjà payé »), puis « TOTAL À ENCAISSER » en orange sur toute la largeur. Toujours jamais le total de la facture ni le payé. « ✅ Soldé » (gris) seulement si colis ET livraison sont réglés. La pastille livraison sous la case est retirée (son contenu est dans la case).
 - Testé (Playwright, écran de 360 px) : rien ne dépasse ; aucune erreur.
+
+## 04/12/2026 — mamadou.html v1.24.4 — Page de Mamadou : case « COLIS À REMETTRE » encadrée
+- Cobey : « une mention qui indique le nombre de colis… pour chaque client il sait combien de colis il doit avoir » ; « la description des colis devrait être aussi encadrée, comme pour les prix… trop en arrière-plan » ; « 2 colis, 2 cartons… doublon, c'est bizarre » ; « ok fais ».
+- Vérifié dans la base (lecture seule) : containers DKR du 25/10 (83 clients) et du 29/11 (88 clients) : tous ont un nombre de colis ; fûts comptés sans la ligne d'achat. Un lot compte pour 1 colis (question posée à Cobey : cartons d'un lot attachés ou séparés ?).
+- Sous la case de l'argent : case encadrée « COLIS À REMETTRE », description en gros, regroupée (« Fût 270 L, Carton, Carton, Fût 270 L » → « 2 Fût 270 L, 2 Carton ») ; pastille « N colis en tout » (nbColis) seulement s'il y a plusieurs sortes de colis ou si le nombre ne se lit pas dans la description ; jamais pour un lot.
+- Testé (Playwright) ; aucune erreur.
