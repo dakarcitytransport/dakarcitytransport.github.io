@@ -142,6 +142,38 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
    n'ont pas WhatsApp. */
 .cli-btn-copier{flex:1;padding:8px;background:#1a237e;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:var(--font);}
 .vide{text-align:center;color:#aaa;padding:30px 10px;font-size:13px;}
+/* v1.22.0 — Cobey, 04/12/2026 : « avoir quelque chose qui ressemble aux nouvelles
+   interfaces de DCT tout en gardant ses codes » ; « c'est super gros » (aperçu) → version
+   compacte. Look DCT V2 pour la liste d'un container ; ses règles ne changent pas
+   (jamais le total ni le payé : seulement « Reste à payer » ou « Soldé »). */
+#ecran-container-detail > .pad{background:linear-gradient(160deg,#e4f3ea 0%,#f4f1f8 45%,#fbefe2 100%);}
+#ecran-container-detail .filtres{display:grid;grid-template-columns:repeat(3,1fr);gap:0;background:rgba(255,255,255,.65);border-radius:14px;padding:3px;}
+#ecran-container-detail .filtre{border:0;border-radius:11px;background:transparent;text-align:center;font-size:12.5px;padding:7px 4px;color:#4a5650;}
+#ecran-container-detail .filtre.on{background:#fff;color:#16211c;box-shadow:0 1px 3px rgba(0,0,0,.1);}
+#ecran-container-detail .cd-selects select,#ecran-container-detail .recherche{border:0;border-radius:12px;background:rgba(255,255,255,.8);font-weight:600;}
+#ecran-container-detail .enc-btn{border-radius:14px;}
+#ecran-container-detail .reg-bloc{border:0;background:transparent;overflow:visible;margin-bottom:10px;}
+#ecran-container-detail .reg-h{background:transparent;color:#2b47b8;padding:6px 4px;}
+.mc{background:#fff;border-radius:16px;overflow:hidden;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.07);cursor:pointer;}
+.mc-tete{display:flex;gap:10px;align-items:center;padding:8px 12px;background:#f6e3e3;}
+.mc-tete.liv{background:#fdeedd;}
+.mc-num{background:#26332e;color:#fff;border-radius:10px;min-width:36px;height:36px;padding:0 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;flex:none;}
+.mc-num small{font-size:8px;opacity:.75;}.mc-num b{font-size:14px;}
+.mc-nom{font-weight:800;font-size:14.5px;color:#111;}
+.mc-ville{color:#66736c;font-size:12px;}
+.mc-corps{padding:8px 12px 10px;display:flex;flex-direction:column;gap:6px;}
+.mc-bloc{background:#26332e;border-radius:12px;padding:7px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;}
+.mc-bloc small{display:block;font-size:9.5px;font-weight:800;color:#f5b25c;letter-spacing:.04em;}
+.mc-bloc b{font-size:16px;color:#f5a73a;white-space:nowrap;}
+.mc-bloc i{font-style:normal;color:#c6d0cb;font-size:12.5px;white-space:nowrap;}
+.mc-bloc.solde{background:#e1f5ea;}.mc-bloc.solde b{color:#0e7a45;font-size:14.5px;}
+.mc-lig{display:flex;gap:8px;align-items:center;font-size:13px;color:#222;}
+.mc-ic{width:22px;height:22px;border-radius:7px;background:#f3f5f4;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none;}
+.mc .cli-liv{margin-top:0;font-size:12px;padding:2px 8px;border-radius:8px;}
+.mc .cli-btn-row{margin-top:0;}
+.mc-btn{border:0;border-radius:11px;padding:8px;text-align:center;font-weight:700;font-size:13.5px;font-family:var(--font);cursor:pointer;width:100%;}
+.mc-btn.voir{background:#f1f4f2;color:#16211c;}
+.mc-btn.rem{background:linear-gradient(90deg,#14975a,#0e7a45);color:#fff;}
 
 /* Fiche */
 .fiche-av{width:56px;height:56px;border-radius:50%;background:var(--vert);color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800;margin:0 auto 10px;}
@@ -529,7 +561,7 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.21.5';
+var MAMADOU_VERSION = 'v1.22.0';
 // Version affichée sous le titre de l'accueil (Cobey, 03/12/2026 : « c'est quelle version là ? »).
 document.addEventListener('DOMContentLoaded', function(){ var e = document.getElementById('mn-version'); if(e) e.textContent = 'Version ' + MAMADOU_VERSION; });
 function $(id){ return document.getElementById(id); }
@@ -1750,33 +1782,37 @@ function cdAppliquerFiltres(){
     var cadreRemis = dejaArrivee
       ? (c.remisAuClient ? 'background:#D4F0E0;' : 'background:#FFF4E0;')
       : '';
-    cartes.push({ reg: regionDe(c), html: '<div class="cli-item" style="' + cadreRemis + '" onclick="ouvrirFiche({src:\''+x.src+'\',collecteId:\''+esc(x.collecteId)+'\',clientId:\''+esc(x.clientId)+'\'},false,\'ecran-container-detail\')">'
-      +   '<div class="cli-top"><div class="cli-nom">'+rang+esc(c.name||'')+'</div></div>'
-      +   '<div class="cli-sub">'+esc(c.colis || '—')+'</div>'
-      // v1.0.0 — Cobey : « sa case container, lui ne doit voir uniquement
-      // que ce qu'il reste à payer pour les clients, il ne doit voir
-      // aucun prix encaissé ! » — jamais pay.paye ici, jamais de total.
-      +   (pay.reste > 0
-            ? ('<div class="cli-reste">Reste à payer : '+mnMontantHtml(pay.reste, true)+'</div>')
-            : '<div class="cli-paye">✅ Soldé</div>')
-      +   liv
-      +   remisBadge
-      // v1.9.0 — Cobey : « qu'il y ait un changement sur le bouton [...]
-      // un autre collaborateur voit ceux qui ont été prévenus ou pas en
-      // défilant sur les clients. » Reste cliquable après (relance
-      // possible), juste une couleur/un texte différents.
-      // v1.11.0 — Cobey : « faudrait heure et date à côté de la case » —
-      // ajoutée directement dans le bouton, même esprit que _mnDateHeure
-      // sur le badge "Délivré au client".
+    // v1.22.0 — carte au look DCT (pastille N°, bloc foncé « Reste à payer » ou « Soldé », un seul bouton).
+    // Le bouton ouvre la fiche : la remise passe toujours par la photo + « Valider la livraison » (v3.99.59).
+    var ouvrir = 'ouvrirFiche({src:\''+x.src+'\',collecteId:\''+esc(x.collecteId)+'\',clientId:\''+esc(x.clientId)+'\'},false,\'ecran-container-detail\')';
+    var nomCli = c.name || ((c.prenom || '') + ' ' + (c.nom || '')).trim() || c.destinataireNom || 'Client sans nom';
+    var numHtml = (c.rangDepartId === _cdDepartId && c.rangDepart) ? '<div class="mc-num"><small>N°</small><b>' + esc(c.rangDepart) + '</b></div>' : '';
+    var lieu = c.livraisonDakar ? ('🚚 ' + esc(c.livraisonVille || c.livraisonVilleAutre || 'Livraison')) : '🏠 Retrait sur place';
+    var eurReste = depArrondi2(pay.reste);
+    var blocArgent = pay.reste > 0
+      ? '<div class="mc-bloc"><div><small>RESTE À PAYER</small><b>' + depFormatCFA(eurReste) + '</b></div><i>' + eurReste + ' €</i></div>'
+      : '<div class="mc-bloc solde"><b>✅ Soldé</b></div>';
+    var bouton = !dejaArrivee
+      ? '<button type="button" class="mc-btn voir" onclick="event.stopPropagation();' + ouvrir + '">👁️ Voir</button>'
+      : (c.remisAuClient ? '' : '<button type="button" class="mc-btn rem" onclick="event.stopPropagation();' + ouvrir + '">📷 Remettre au client</button>');
+    cartes.push({ reg: regionDe(c), html: '<div class="mc" style="' + cadreRemis + '" onclick="' + ouvrir + '">'
+      +   '<div class="mc-tete' + (c.livraisonDakar ? ' liv' : '') + '">' + numHtml + '<div style="min-width:0;"><div class="mc-nom">' + esc(nomCli) + '</div><div class="mc-ville">' + lieu + '</div></div></div>'
+      +   '<div class="mc-corps">'
+      // v1.0.0 — Cobey : « il ne doit voir aucun prix encaissé ! » — jamais pay.paye, jamais de total.
+      +     blocArgent
+      +     '<div class="mc-lig"><span class="mc-ic">📦</span><span>' + esc(c.colis || '—') + '</span></div>'
+      +     (liv ? '<div class="mc-lig"><span class="mc-ic">🚚</span>' + liv.replace('🚚 Livraison', 'Livraison') + '</div>' : '')
+      +     (remisBadge && c.remisAuClient ? '<div class="mc-lig"><span class="mc-ic">📋</span>' + remisBadge + '</div>' : '')
+      // v1.9.0 / v1.12.0 : prévenir le destinataire (WhatsApp) + Copier, une fois arrivé.
       +   (dejaArrivee
             ? ('<div class="cli-btn-row">'
               + '<button type="button" class="cli-btn-whatsapp'+(c.arriveeDestinataireNotifie?' cli-btn-whatsapp-fait':'')+'" onclick="event.stopPropagation();mnPrevenirDestinataire(\''+x.src+'\',\''+esc(x.collecteId)+'\',\''+esc(x.clientId)+'\')">'
               +(c.arriveeDestinataireNotifie?('✅ Destinataire prévenu — '+esc(_mnDateHeureCourte(c.arriveeDestinataireNotifie.ts))):'💬 Prévenir le destinataire (arrivé)')+'</button>'
-              // v1.12.0 — Cobey : « un bouton copier-coller au cas où si
-              // le client n'a pas WhatsApp. »
               + '<button type="button" class="cli-btn-copier" onclick="event.stopPropagation();mnCopierMessageDestinataire(\''+x.src+'\',\''+esc(x.collecteId)+'\',\''+esc(x.clientId)+'\')">&#128203; Copier</button>'
               + '</div>')
             : '')
+      +     bouton
+      +   '</div>'
       + '</div>' });
   });
   // regroupement par région : les plus chargées d'abord, « retrait sur place » à la fin ; un appui sur l'en-tête ouvre / ferme
