@@ -7493,3 +7493,10 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Cartes : plus de fond coloré sur toute la carte ; seul le haut (nom) change après l'arrivée : vert = remis, orange = pas encore remis. « Prévenir le destinataire » / « Copier » disparaissent une fois le client remis.
 - Régions : chaque région est une tuile blanche (nom + pastille clients · colis) ; ouverte, ses clients sont dans un cadre léger sous la tuile. Après l'arrivée : pastille « x/n remis » (verte quand tout est remis). « Retrait sur place » raccourci.
 - Testé (Playwright) : avant / après l'arrivée, client remis ; aucune erreur.
+
+## 04/12/2026 — mamadou.html v1.23.0 — Accueil de Mamadou au look « cristal » de DCT, avec sa photo
+- Cobey : « même sa page d'accueil, elle est un peu à l'ancienne… il faudrait lui mettre aussi sa photo de profil… cristal vert comme nous, comme DCT » ; aperçu validé : « ok fais ».
+- Accueil : même fond photo (fond-connexion.jpg) et mêmes tuiles de verre colorées que l'accueil DCT V2 ; sa photo en rond + « Bonjour Mamadou Niass » ; logo DCT détouré (logo-dct.png) en haut à droite. Les 4 boutons ne changent pas. Fond seulement sur l'accueil (`body.mn-cristal`, posé par goTo).
+- Photo : `dct_profils_photos/MN` (celle mise dans DCT) si elle existe, sinon `photos-defaut/MN.jpg`.
+- Icône cassée de « Saisie de secours » (caractère ⌣ qui s'affichait comme un trait) remplacée par un dessin de clavier.
+- Testé (Playwright) : accueil, puis containers (le fond normal revient) ; aucune erreur.

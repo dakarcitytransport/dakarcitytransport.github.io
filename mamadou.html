@@ -215,6 +215,29 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
 .meth-btn.on{background:var(--vert);border-color:var(--vert);color:#fff;}
 
 /* Accueil / connexion (mot de passe choisi par Mamadou) */
+/* v1.23.0 — accueil « cristal » (même rendu que l'accueil DCT V2) */
+body.mn-cristal{background:linear-gradient(180deg,rgba(4,40,22,.55) 0%,rgba(4,30,18,.25) 40%,rgba(4,30,18,.55) 100%),url(fond-connexion.jpg?v=1) 64% 0%/auto 124% no-repeat #0a1410;background-attachment:fixed;}
+.mn-cristal-ecran{position:relative;color:#fff;padding:8px 4px 20px;}
+.mn-cristal-ecran .retour-haut{color:rgba(255,255,255,.9);text-shadow:0 1px 6px rgba(0,0,0,.5);}
+.mn-cristal-logo{position:absolute;right:2px;top:0;width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5));}
+.mn-cristal-tete{display:flex;align-items:center;gap:14px;margin:30px 0 8px;}
+.mn-cristal-av{width:68px;height:68px;border-radius:50%;background:#2a3b33 url(photos-defaut/MN.jpg?v=1) center/cover;box-shadow:0 0 0 3px rgba(255,255,255,.85),0 8px 22px rgba(0,0,0,.4);flex:none;}
+.mn-cristal-tete small{display:block;font-size:14px;color:rgba(255,255,255,.85);text-shadow:0 1px 6px rgba(0,0,0,.5);}
+.mn-cristal-tete b{display:block;font-size:24px;letter-spacing:-.01em;text-shadow:0 2px 10px rgba(0,0,0,.5);}
+.mn-cristal-tit{font-size:13px;color:rgba(255,255,255,.82);margin:0 0 18px;text-shadow:0 1px 6px rgba(0,0,0,.5);}
+.mc-case{display:flex;align-items:center;gap:14px;padding:14px;border-radius:22px;margin-bottom:12px;border:1px solid rgba(255,255,255,.55);cursor:pointer;background-color:rgba(255,255,255,.10);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 24px rgba(0,0,0,.28);-webkit-backdrop-filter:blur(14px) saturate(1.6) brightness(.82);backdrop-filter:blur(14px) saturate(1.6) brightness(.82);}
+.mc-case:active{transform:scale(.985);}
+.mc-ic2{width:50px;height:50px;border-radius:16px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 16px rgba(0,0,0,.25);flex:none;}
+.mc-ic2 svg{width:27px;height:27px;stroke:#fff;stroke-width:2.1;fill:rgba(255,255,255,.22);stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px rgba(255,255,255,.5));}
+.mc-case b{display:block;font-size:17px;text-shadow:0 1px 6px rgba(0,0,0,.5);}
+.mc-case span{display:block;font-size:13px;color:rgba(255,255,255,.9);font-weight:600;text-shadow:0 1px 5px rgba(0,0,0,.5);}
+.mc-case i{margin-left:auto;font-style:normal;font-size:24px;opacity:.85;}
+.mc-case.c1{background-image:linear-gradient(135deg,rgba(14,159,91,.55),rgba(14,159,91,.16) 70%,rgba(14,159,91,.3));border-color:rgba(90,230,160,.85);}.mc-case.c1 .mc-ic2{background:linear-gradient(145deg,rgba(14,159,91,.7),rgba(14,159,91,.25));}
+.mc-case.c2{background-image:linear-gradient(135deg,rgba(235,160,40,.52),rgba(235,160,40,.16) 70%,rgba(235,160,40,.28));border-color:rgba(255,200,110,.85);}.mc-case.c2 .mc-ic2{background:linear-gradient(145deg,rgba(235,160,40,.7),rgba(235,160,40,.25));}
+.mc-case.c3{background-image:linear-gradient(135deg,rgba(30,175,215,.52),rgba(30,175,215,.16) 70%,rgba(30,175,215,.28));border-color:rgba(70,215,255,.85);}.mc-case.c3 .mc-ic2{background:linear-gradient(145deg,rgba(30,175,215,.7),rgba(30,175,215,.25));}
+.mc-case.c4{background-image:linear-gradient(135deg,rgba(130,90,235,.52),rgba(130,90,235,.16) 70%,rgba(130,90,235,.28));border-color:rgba(175,145,255,.85);}.mc-case.c4 .mc-ic2{background:linear-gradient(145deg,rgba(130,90,235,.7),rgba(130,90,235,.25));}
+.mn-cristal-ver{text-align:center;font-size:12px;color:rgba(255,255,255,.75);margin-top:14px;}
+.mn-cristal-lien{color:rgba(255,255,255,.75) !important;}
 .mn-logo-img{display:block;width:64px;height:64px;border-radius:50%;margin:0 auto 14px;object-fit:cover;box-shadow:0 2px 8px rgba(0,0,0,.15);}
 .lien-discret{text-align:center;font-size:11.5px;color:#999;text-decoration:underline;cursor:pointer;margin-top:10px;}
 
@@ -297,39 +320,21 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
     </div>
   </div>
 
-  <div id="ecran-accueil" hidden class="card">
-    <div class="topbar"></div>
-    <div class="pad">
-      <!-- v1.14.9 — Cobey : « quand nous, DCT, allons dans l'interface de
-           Mamadou, on ne peut pas revenir en arrière [...] seulement
-           l'accueil ça suffit. » Visible uniquement avec l'accès Direction. -->
+  <!-- v1.23.0 — Cobey, 04/12/2026 : « sa page d'accueil est un peu à l'ancienne [...] il faudrait lui mettre
+       aussi sa photo de profil [...] cristal vert comme nous ». Même fond et mêmes tuiles de verre que l'accueil DCT (V2). -->
+  <div id="ecran-accueil" hidden class="mn-cristal-ecran">
       <div class="retour-haut" id="mn-retour-dct" style="display:none;" onclick="mnRetourDCT()">&larr; Retour &agrave; DCT</div>
-      <img class="mn-logo-img" id="mn-logo-accueil" alt="DCT">
-      <h1>Mes livraisons</h1>
-      <div class="sub">Mamadou Niass &mdash; Dakar City Transport</div>
-      <div id="mn-version" style="font-size:11px;color:#9aa5a0;margin-top:2px;"></div>
-      <div class="cases">
-        <div class="case" onclick="ouvrirScan()">
-          <div class="case-ico">&#128247;</div>
-          <div><div class="case-tit">Scanner une &eacute;tiquette</div><div class="case-sub">Appareil photo</div></div>
-        </div>
-        <div class="case" onclick="ouvrirSecours()">
-          <div class="case-ico">&#8995;</div>
-          <div><div class="case-tit">Saisie de secours</div><div class="case-sub">Si le QR ne scanne pas</div></div>
-        </div>
-        <div class="case" onclick="ouvrirContainers()">
-          <div class="case-ico">&#128230;</div>
-          <div><div class="case-tit">Containers</div><div class="case-sub">Voir tous les clients</div></div>
-        </div>
-        <!-- v1.7.0 — Cobey, le 09/10/2026 : « il aurait une case du dépôt
-             de Dakar, la même que pour DCT, mais il reste dans son appli. » -->
-        <div class="case" style="border-color:#C9B8E8;background:#FAF7FF;" onclick="ouvrirDepotDakar()">
-          <div class="case-ico">&#127970;</div>
-          <div><div class="case-tit">D&eacute;p&ocirc;t Dakar</div><div class="case-sub">Tout ce qui est encore au d&eacute;p&ocirc;t, tous containers arriv&eacute;s</div></div>
-        </div>
+      <img class="mn-cristal-logo" id="mn-logo-accueil" src="logo-dct.png?v=2" alt="DCT">
+      <div class="mn-cristal-tete"><div class="mn-cristal-av" id="mn-photo"></div><div><small>Bonjour</small><b>Mamadou Niass</b></div></div>
+      <p class="mn-cristal-tit">Mes livraisons &middot; Dakar City Transport</p>
+      <div class="mn-cristal-cases">
+        <div class="mc-case c1" onclick="ouvrirScan()"><div class="mc-ic2"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div><div style="min-width:0;"><b>Scanner une &eacute;tiquette</b><span>Appareil photo</span></div><i>&rsaquo;</i></div>
+        <div class="mc-case c2" onclick="ouvrirSecours()"><div class="mc-ic2"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h1M11 10h1M15 10h2M7 14h10" fill="none"/></svg></div><div style="min-width:0;"><b>Saisie de secours</b><span>Si le QR ne scanne pas</span></div><i>&rsaquo;</i></div>
+        <div class="mc-case c3" onclick="ouvrirContainers()"><div class="mc-ic2"><svg viewBox="0 0 24 24"><path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9" fill="none"/></svg></div><div style="min-width:0;"><b>Containers</b><span>Voir tous les clients</span></div><i>&rsaquo;</i></div>
+        <div class="mc-case c4" onclick="ouvrirDepotDakar()"><div class="mc-ic2"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4" fill="none"/></svg></div><div style="min-width:0;"><b>D&eacute;p&ocirc;t Dakar</b><span>Tout ce qui est encore au d&eacute;p&ocirc;t</span></div><i>&rsaquo;</i></div>
       </div>
-      <div class="lien-discret" id="mn-lien-changer-mdp" onclick="mnOuvrirChangerMotDePasse()">Changer mon mot de passe</div>
-    </div>
+      <div id="mn-version" class="mn-cristal-ver"></div>
+      <div class="lien-discret mn-cristal-lien" id="mn-lien-changer-mdp" onclick="mnOuvrirChangerMotDePasse()">Changer mon mot de passe</div>
   </div>
 
   <div id="ecran-changer-mdp" hidden class="card">
@@ -567,7 +572,7 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.22.1';
+var MAMADOU_VERSION = 'v1.23.0';
 // Version affichée sous le titre de l'accueil (Cobey, 03/12/2026 : « c'est quelle version là ? »).
 document.addEventListener('DOMContentLoaded', function(){ var e = document.getElementById('mn-version'); if(e) e.textContent = 'Version ' + MAMADOU_VERSION; });
 function $(id){ return document.getElementById(id); }
@@ -977,6 +982,19 @@ function goTo(id){
    'ecran-scan','ecran-secours','ecran-containers','ecran-container-detail','ecran-encaissements','ecran-depot-dakar','ecran-fiche'].forEach(function(e){
     $(e).hidden = (e !== id);
   });
+  // v1.23.0 : fond « cristal » seulement sur l'accueil ; sa photo de profil (celle qu'il met dans DCT, sinon celle par défaut).
+  document.body.classList.toggle('mn-cristal', id === 'ecran-accueil');
+  if(id === 'ecran-accueil') _mnChargerPhoto();
+}
+var _mnPhotoLue = false;
+function _mnChargerPhoto(){
+  if(_mnPhotoLue) return; _mnPhotoLue = true;
+  try{
+    db.ref('dct_profils_photos/MN').once('value').then(function(snap){
+      var v = snap.val(), src = typeof v === 'string' ? v : (v && (v.data || v.src || v.photo));
+      if(src && /^data:image\//.test(src) && $('mn-photo')) $('mn-photo').style.backgroundImage = 'url("' + src + '")';
+    }, function(){ _mnPhotoLue = false; });
+  }catch(e){ _mnPhotoLue = false; }
 }
 
 /* ─────────── Les 3 sources de clients, fusionnées ─────────── */
@@ -2314,7 +2332,7 @@ function mnExecuterAnnulationLivraison(){
 var LOCALSTORAGE_CLE = 'mamadou_connecte';
 
 function mnAfficherLogo(){
-  try{ $('mn-logo').src = DEP_LOGO_B64; $('mn-logo-accueil').src = DEP_LOGO_B64; }catch(e){}
+  try{ $('mn-logo').src = DEP_LOGO_B64; }catch(e){}
 }
 
 function mnAfficherEcranLogin(motDePasseExistant){
