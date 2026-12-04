@@ -151,10 +151,13 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
 #ecran-container-detail .filtre{border:0;border-radius:11px;background:transparent;text-align:center;font-size:12.5px;padding:7px 4px;color:#4a5650;}
 #ecran-container-detail .filtre.on{background:#fff;color:#16211c;box-shadow:0 1px 3px rgba(0,0,0,.1);}
 #ecran-container-detail .cd-selects select,#ecran-container-detail .recherche{border:0;border-radius:12px;background:rgba(255,255,255,.8);font-weight:600;}
-#ecran-container-detail .enc-btn{border-radius:14px;}
+#ecran-container-detail .enc-btn{border-radius:14px;background:#fff;border:0;box-shadow:0 1px 3px rgba(0,0,0,.07);}
 #ecran-container-detail .reg-bloc{border:0;background:transparent;overflow:visible;margin-bottom:8px;}
 #ecran-container-detail .reg-h{background:#fff;color:#1f3a96;padding:11px 12px;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.07);}
 #ecran-container-detail .reg-bloc.ouvert .reg-h{border-radius:14px 14px 0 0;box-shadow:none;}
+.reg-h .reg-nom{flex:1 1 100%;}
+#ecran-container-detail .reg-h{flex-wrap:wrap;row-gap:6px;}
+.reg-pills{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
 .reg-corps{background:rgba(255,255,255,.5);border-radius:0 0 14px 14px;padding:8px 8px 2px;}
 .reg-pill{display:inline-flex;align-items:center;gap:6px;background:#eef2fb;color:#1f3a96;border-radius:20px;padding:3px 9px;font-weight:700;font-size:11.5px;white-space:nowrap;}
 .reg-pill.fini{background:#d4f0e0;color:#0a6b30;}
@@ -578,7 +581,7 @@ body.mn-cristal{background:linear-gradient(180deg,rgba(4,40,22,.55) 0%,rgba(4,30
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.24.1';
+var MAMADOU_VERSION = 'v1.24.2';
 // Version affichée sous le titre de l'accueil (Cobey, 03/12/2026 : « c'est quelle version là ? »).
 document.addEventListener('DOMContentLoaded', function(){ var e = document.getElementById('mn-version'); if(e) e.textContent = 'Version ' + MAMADOU_VERSION; });
 function $(id){ return document.getElementById(id); }
@@ -1881,7 +1884,8 @@ function cdAppliquerFiltres(){
   cartes.forEach(function(k){ (groupes[k.reg] = groupes[k.reg] || []).push(k.html); });
   clients.forEach(function(x){ var k = regionDe(x.c); if(!infoFiltre[k]) infoFiltre[k] = { n: 0, colis: 0 }; infoFiltre[k].n++; infoFiltre[k].colis += nbColisDe(x.c); });
   _cdClesRegion = Object.keys(groupes).sort(function(a, b){
-    if(a === '__retrait') return 1; if(b === '__retrait') return -1;
+    // v1.24.2 — Cobey : « le retrait sur place doit être en premier [...] il y a plus de clients qui retirent sur place ».
+    if(a === '__retrait') return -1; if(b === '__retrait') return 1;
     return (groupes[b].length - groupes[a].length) || a.localeCompare(b);
   });
   var rechercheActive = !!recherche;
@@ -1892,7 +1896,7 @@ function cdAppliquerFiltres(){
     // v1.22.1 — Cobey : « tout est les uns en bas des autres, c'est pas agréable à l'œil » → une tuile par région ;
     // après l'arrivée, l'avancement « x/n remis » (vert quand tout est remis).
     var avance = dejaArrivee ? ('<span class="reg-pill ' + ((t.remis || 0) >= t.n ? 'fini' : 'encours') + '">' + (t.remis || 0) + '/' + t.n + ' remis</span>') : '';
-    h += '<div class="reg-bloc' + (ouvert ? ' ouvert' : '') + '"><div class="reg-h" onclick="cdBasculerRegion(' + i + ')"><span>' + titre + '</span><small style="display:flex;gap:6px;align-items:center;">'
+    h += '<div class="reg-bloc' + (ouvert ? ' ouvert' : '') + '"><div class="reg-h" onclick="cdBasculerRegion(' + i + ')"><span class="reg-nom">' + titre + '</span><small class="reg-pills">'
       + avance + '<span class="reg-pill">' + (f.n === t.n ? plur(t.n, 'client') : f.n + ' sur ' + plur(t.n, 'client')) + ' · ' + f.colis + ' colis</span>' + (ouvert ? '▾' : '▸') + '</small></div>'
       + (ouvert ? '<div class="reg-corps">' + groupes[k].join('') + '</div>' : '') + '</div>';
   });

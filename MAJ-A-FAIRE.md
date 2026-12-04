@@ -7510,3 +7510,8 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Cobey : « assez difficile de différencier les cases avec tout ce vert » ; après plusieurs aperçus refusés : « je préfère la version actuelle… c'est juste que tous les verts qu'on voit là, c'est ça qui est gênant » ; aperçu avant/après validé : « ok fais ».
 - Seul le haut de la carte reste vert (client remis). Case « ✅ Soldé » en gris clair (texte noir) ; ligne « Remis au client — date » en gris, sans fond. Rien d'autre ne change.
 - Testé (Playwright) ; aucune erreur.
+
+## 04/12/2026 — mamadou.html v1.24.2 — Page de Mamadou : encaissements en blanc, retrait sur place en premier, noms de région sur une ligne
+- Cobey : « mes encaissements, il est trop vert… dans le même vert que le fond » ; « le retrait sur place, il doit être en premier, pas en dernier… il y a plus de clients qui retirent sur place » ; + noms de région coupés sur 2-3 lignes ; « ok fais les trois ».
+- « Mes encaissements » : case blanche (titre et montants restent en vert foncé). « Retrait sur place » en tête de liste (ouvert par défaut, comme la 1re région). En-tête de région : nom sur toute la largeur, pastilles (remis, clients · colis) sur la ligne en dessous.
+- Testé (Playwright) ; aucune erreur.
