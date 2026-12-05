@@ -7552,3 +7552,9 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - À l'achat : type de fût « Fût 270 L Ramadan » → lot à part dans le stock.
 - « Vendre un fût » : « Oui · offert » choisit tout seul un lot dont le type contient « Ramadan » ; « Non · 35 € » (et l'ouverture du formulaire) choisit un lot normal. On peut toujours corriger à la main.
 - Testé (Playwright, deux lots) : Donner le fût vide → lot Ramadan (futLots = lot Ramadan), Offert/Non bascule le lot, vente normale sur lot normal à 35 € ; aucune erreur.
+
+## 05/12/2026 — v3.99.433 — Case Ramadan : menu déroulant à la place des puces, mots sous les étapes
+- Cobey : « C'est quoi les différentes icônes ? » ; « Ok fais mais le filtre est moche, c'est mieux des menus déroulants comme on fait déjà dans l'interface ».
+- Les puces d'icônes sont remplacées par un menu déroulant : « Tous les clients (n) », « 📝 Inscrits · attendent leur fût (n) », « 🛢️ Fût vide remis (n) », « 📦 Fût rempli récupéré (n) », « 🚢 Dans le container (n) », « ⏳ Liste d'attente (n) ».
+- Sur chaque carte, un mot sous chaque étape : Inscrit · Fût remis · Récupéré · Container.
+- Testé (Playwright, 53 inscrits) : menu, filtres « Fût vide remis » (7) et « Liste d'attente » (3) ; aucune erreur.
