@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.141';
+var DEP_VERSION = 'v2.22.142';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25855,12 +25855,22 @@ window.depFutMethode = function(m){
   if(v) v.classList.toggle('on', m === 'virement');
 };
 window._depRamadanFut = false;
+function _depLotRamadan(l){ return /ramadan/i.test(String((l && l.type) || '')); }
 window.depSetRamadanFut = function(oui){
   window._depRamadanFut = !!oui;
   var bO = $('ft-ram-oui'), bN = $('ft-ram-non'), lab = $('ft-lab-futs');
   if(bO) bO.className = 'dep-st' + (oui ? ' on' : '');
   if(bN) bN.className = 'dep-st' + (oui ? '' : ' on');
   if(lab) lab.innerHTML = oui ? 'F&ucirc;ts offerts (Offre Ramadan) &mdash; choisissez le lot' : 'F&ucirc;ts vendus (35 &euro; le f&ucirc;t) &mdash; choisissez le lot';
+  // 05/12/2026 (Cobey, « ok ») : le bon lot se choisit tout seul — « Offert » prend un lot « Ramadan », sinon un lot normal.
+  try{
+    var dispo = _depLotsFuts().filter(function(l){ return l.restants > 0; });
+    var bon = dispo.filter(function(l){ return _depLotRamadan(l) === !!oui; })[0];
+    var nbSel = 0; Object.keys(_depFutSel || {}).forEach(function(k){ nbSel += _depFutSel[k] || 0; });
+    var dejaBon = Object.keys(_depFutSel || {}).some(function(k){ return (_depFutSel[k] || 0) > 0; })
+      && Object.keys(_depFutSel).every(function(k){ return !(_depFutSel[k] > 0) || dispo.some(function(l){ return l.id === k && _depLotRamadan(l) === !!oui; }); });
+    if(bon && !dejaBon && $('ft-lots')){ _depFutSel = {}; _depFutSel[bon.id] = Math.min(Math.max(nbSel, 1), bon.restants); _depFutRenderLots(); }
+  }catch(e){}
   try{ depFutVenteCalc(); }catch(e){}
 };
 window.depFutVenteCalc = function(){
@@ -25900,7 +25910,8 @@ window.depOuvrirVenteFut = function(colId){
     var pre = (typeof colId === 'string' && livsOuv.some(function(k){ return k.id === colId; })) ? colId : livsOuv[0].id;
     selL.value = pre;
   }
-  _depFutSel = {}; var l0 = _depLotsFuts().filter(function(l){ return l.restants > 0; })[0]; if(l0) _depFutSel[l0.id] = 1;
+  _depFutSel = {}; var dispo0 = _depLotsFuts().filter(function(l){ return l.restants > 0; });
+  var l0 = dispo0.filter(function(l){ return !_depLotRamadan(l); })[0] || dispo0[0]; if(l0) _depFutSel[l0.id] = 1;   // un lot normal d'abord (les lots Ramadan sont pour « Offert »)
   _depFutRenderLots();
   _depFutMeth = ''; depFutMethode(''); _depFutMethA = ''; depFutMethodeA(''); _depFutVerseManuel = false;
   try{ window.depEditerLignes('ft-lignes', [], function(){ depFutVenteCalc(); }); }catch(e){}

@@ -7546,3 +7546,9 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Cobey : « il faut aussi numéroter les clients parce qu'on a dit 50 barigots. Donc il faut qu'on soit facilement visible au niveau des quantités ».
 - Chaque carte : gros carré violet « FÛT 12 / 50 » (en attente : carré gris « ATTENTE 1 »). En-tête : « 19 / 50 fûts attribués · il reste 31 fûts » (+ nombre en attente).
 - Testé (Playwright) ; aucune erreur.
+
+## 05/12/2026 — v3.99.432 (departs.js v2.22.142) — Fûts Ramadan : le bon lot se choisit tout seul
+- Cobey : « comment distinguer les fûts de Ramadan avec les fûts normaux ? » ; proposition (lot « Fût 270 L Ramadan » à l'achat, choix automatique) : « Ok ».
+- À l'achat : type de fût « Fût 270 L Ramadan » → lot à part dans le stock.
+- « Vendre un fût » : « Oui · offert » choisit tout seul un lot dont le type contient « Ramadan » ; « Non · 35 € » (et l'ouverture du formulaire) choisit un lot normal. On peut toujours corriger à la main.
+- Testé (Playwright, deux lots) : Donner le fût vide → lot Ramadan (futLots = lot Ramadan), Offert/Non bascule le lot, vente normale sur lot normal à 35 € ; aucune erreur.
