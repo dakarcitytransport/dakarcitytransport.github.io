@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.139';
+var DEP_VERSION = 'v2.22.140';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -2312,6 +2312,7 @@ var DEP_CASES = [
   { cle:'stockage', el:'dep-case-stockage' },
   { cle:'futs',     el:'dep-case-futs'     },
   { cle:'rappel',   el:'dep-case-rappel'   },   // 29/11/2026 : clients à rappeler (rappels.js), ouverte à tout le monde
+  { cle:'ramadan',  el:'dep-case-ramadan'  },   // 05/12/2026 : offre Ramadan, 50 fûts offerts (ramadan.js), ouverte à tout le monde
   { cle:'devis',    el:'dep-case-devis'    },
   { cle:'factureManuelle', el:'dep-case-fm' },
   { cle:'fidelite', el:'dep-case-fid' },
@@ -2334,7 +2335,7 @@ var DEP_CASES_TOUTES = DEP_CASES.map(function(c){ return c.cle; });
 
 // Ce que les collaborateurs voyaient déjà : tout sauf les quatre cases
 // de la direction. C'est le repli, donc personne ne perd un accès.
-var DEP_CASES_TERRAIN = ['client','collecte','france','depot','devis','articles','qr','archive','planning','rappel'];
+var DEP_CASES_TERRAIN = ['client','collecte','france','depot','devis','articles','qr','archive','planning','rappel','ramadan'];
 
 // v2.20.0 : « programme de fidélité » — liste de TOUS les clients et leurs
 // remises, réservée à la direction et au Bureau (voir plus bas,
@@ -2358,7 +2359,7 @@ var DEP_CASES_TERRAIN = ['client','collecte','france','depot','devis','articles'
    v2.20.50 : « departs » s'y ajoute aussi — Cobey, le 12/10/2026 :
    « Aminata de Bureau, on lui rajoute la case de départ. » */
 var DEP_CASES_BUREAU = ['devis','articles','client','collecte','france','depot','stockage','futs',
-                        'qr','archive','stats','planning','annonce','factureManuelle','fidelite','departs','rappel'];
+                        'qr','archive','stats','planning','annonce','factureManuelle','fidelite','departs','rappel','ramadan'];
 
 var DEP_CASES_PAR_ID = { AM:DEP_CASES_BUREAU };
 
@@ -3246,6 +3247,12 @@ function injecterEcrans(){
   +         '<div class="dep-case-ico">&#128222;</div>'
   +         '<div class="dep-case-tit" style="color:#C0392B;">&Agrave; RAPPELER</div>'
   +         '<div class="dep-case-sub" id="dep-case-sub-rappel">&mdash;</div>'
+  +       '</div>'
+  // 05/12/2026 — Offre Ramadan (Cobey) : 50 fûts offerts, ouverte à tout le monde, voir ramadan.js.
+  +       '<div class="dep-case" id="dep-case-ramadan" style="background:#ECE4FA;" onclick="depOuvrirEspaceRamadan()">'
+  +         '<div class="dep-case-ico">&#127769;</div>'
+  +         '<div class="dep-case-tit" style="color:#4A2F8F;">OFFRE RAMADAN</div>'
+  +         '<div class="dep-case-sub" id="dep-case-sub-ramadan">&mdash;</div>'
   +       '</div>'
   // v1.19.85 : nouveau carré DEVIS, ouvert à tout le monde (retour de
   // Cobey du 29/08/2026) — permet d'établir un devis avant même
@@ -6125,6 +6132,7 @@ window.depRenderEspaces = function(){
 
   // Case À RAPPELER (rappels.js)
   try{ if(typeof window._rappelsSousTitre === 'function') window._rappelsSousTitre(); }catch(e){}
+  try{ if(typeof window._ramadanSousTitre === 'function') window._ramadanSousTitre(); }catch(e){}
 
   // Case DEVIS (v1.19.85)
   var sdv = $('dep-case-sub-devis');
@@ -28719,6 +28727,7 @@ var DEP_CORB_SECTIONS = [
   { cle:'photo',    ico:'&#128247;', titre:'Photos des colis',    types:['photoColis'] },
   { cle:'contact',  ico:'&#128210;', titre:'Contacts du carnet',  types:['contact'] },
   { cle:'rappel',   ico:'&#128222;', titre:'Clients à rappeler', types:['rappel'] },
+  { cle:'ramadan',  ico:'&#127769;', titre:'Offre Ramadan',       types:['ramadan'] },
   { cle:'facture',  ico:'&#129534;', titre:'Factures manuelles',  types:['facture'] },
   { cle:'depense',  ico:'&#128182;', titre:'D&eacute;penses',     types:['depense'], parConteneur:true }
 ];

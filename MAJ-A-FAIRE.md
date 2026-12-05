@@ -7526,3 +7526,11 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Vérifié dans la base (lecture seule) : containers DKR du 25/10 (83 clients) et du 29/11 (88 clients) : tous ont un nombre de colis ; fûts comptés sans la ligne d'achat. Un lot compte pour 1 colis (question posée à Cobey : cartons d'un lot attachés ou séparés ?).
 - Sous la case de l'argent : case encadrée « COLIS À REMETTRE », description en gros, regroupée (« Fût 270 L, Carton, Carton, Fût 270 L » → « 2 Fût 270 L, 2 Carton ») ; pastille « N colis en tout » (nbColis) seulement s'il y a plusieurs sortes de colis ou si le nombre ne se lit pas dans la description ; jamais pour un lot.
 - Testé (Playwright) ; aucune erreur.
+
+## 05/12/2026 — v3.99.429 (departs.js v2.22.140) — Nouvelle case « OFFRE RAMADAN » (50 fûts offerts)
+- Cobey : « On vient de faire une offre spéciale Ramadan où on offre 50 fûts… On voudrait une case pour pouvoir lister toutes ces personnes » ; « C'est les collaborateurs qui inscrivent les clients au fur et à mesure qu'ils ont des confirmations » ; « ok fais ».
+- Nouveau fichier `ramadan.js` ; données `dct_ramadan/<id>` (téléphone, prénom, nom, ville, note, inscrit par, date, étape). Case violette sur l'accueil, ouverte à tout le monde (terrain et bureau).
+- Compteur « n / 50 fûts offerts » ; au-delà de 50 = liste d'attente (un désistement fait monter le premier en attente). Même numéro de téléphone refusé deux fois.
+- 4 étapes : inscrit → fût vide remis → fût rempli récupéré → dans le container. Elles avancent toutes seules d'après le même numéro de téléphone (livraison de fûts facturée ; fiche de collecte/dépôt avec un fût ; fiche rangée dans le container), sinon bouton « Changer l'étape ».
+- Les fûts achetés vont dans le stock normal (rien de spécial). Désistement → Corbeille 30 jours (section « Offre Ramadan »).
+- Testé (Playwright, faux Firebase) : 52 inscrits = 50 + 2 en attente, doublon bloqué, inscription, étape automatique « Dans le container », désistement → corbeille ; aucune erreur.
