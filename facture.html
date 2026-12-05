@@ -680,6 +680,7 @@ function depRenderFacturePublique(c, ctx, cbApresQR){
     return lg.map(function(l, i){
       var pu  = indefini ? 'à définir' : (l.pu + ' €');
       var mtt = indefini ? 'à définir' : (l.total + ' €');
+      if(/offre ramadan/i.test(String(l.nom || '')) && !(parseFloat(l.total) > 0)){ pu = 'OFFERT'; mtt = 'OFFERT'; }   // Offre Ramadan (05/12/2026)
       var lnom = esc(l.nom) + (l.lot ? ' <span style="font-size:9.5px;">(lot de ' + l.qte + ')</span>' : '');
       return '<tr><td>'+(i+1)+'</td><td>'+lnom+'</td><td>'+l.qte+'</td>'
            + '<td>'+(l.lot ? 'lot' : 'colis')+'</td><td>'+esc(pu)+'</td><td>'+esc(mtt)+'</td></tr>';

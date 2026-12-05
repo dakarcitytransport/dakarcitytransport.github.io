@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.140';
+var DEP_VERSION = 'v2.22.141';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -3473,7 +3473,13 @@ function injecterEcrans(){
   +       '<div class="fg"><label class="fl">Ville</label><input class="fi" id="ft-ville" autocomplete="off" placeholder="Aubervilliers"></div>'
   +     '</div>'
   +     '<div class="dep-sec">Le f&ucirc;t</div>'
-  +     '<div class="fg"><label class="fl">F&ucirc;ts vendus (35 &euro; le f&ucirc;t) &mdash; choisissez le lot</label>'
+  // 05/12/2026 — Offre Ramadan (Cobey) : « il faudra pas mettre le prix qu'on a acheté sur la facture du client. Il faudra juste mettre offert ».
+  +     '<div class="fg"><label class="fl">&#127769; Offre Ramadan (f&ucirc;t offert) ?</label>'
+  +       '<div style="display:flex;gap:8px;">'
+  +         '<button type="button" class="dep-st on" id="ft-ram-non" onclick="depSetRamadanFut(false)">Non &middot; 35 &euro;</button>'
+  +         '<button type="button" class="dep-st" id="ft-ram-oui" onclick="depSetRamadanFut(true)">&#127769; Oui &middot; offert</button>'
+  +       '</div></div>'
+  +     '<div class="fg"><label class="fl" id="ft-lab-futs">F&ucirc;ts vendus (35 &euro; le f&ucirc;t) &mdash; choisissez le lot</label>'
   +       '<div id="ft-lots"></div>'
   +       '<input type="hidden" id="ft-nb" value="1">'
   +       '<div id="ft-stock-note" style="font-size:11.5px;color:var(--text3);font-weight:600;margin-top:4px;"></div></div>'
@@ -10685,6 +10691,7 @@ function depRenderFacturePublique(c, ctx, cbApresQR){
     return lg.map(function(l, i){
       var pu  = indefini ? 'à définir' : (l.pu + ' €');
       var mtt = indefini ? 'à définir' : (l.total + ' €');
+      if(window._depLigneOfferte(l)){ pu = 'OFFERT'; mtt = 'OFFERT'; }   // Offre Ramadan : jamais de prix sur la facture du client
       // v1.39.0 : un lot est facturé à la quantité mais voyage en un seul
       // colis — la facture le dit, sinon le client compterait ses colis
       // et ne trouverait pas son compte.
@@ -12469,6 +12476,8 @@ function depRenderFacture(c){
     totF = depArrondi2(totF); totC = depArrondi2(totC); payF = depArrondi2(payF); payC = depArrondi2(payC);
     var resF = depArrondi2(Math.max(0, totF - payF)), resC = depArrondi2(Math.max(0, totC - payC));
     _depVersNature = resF > 0 ? 'fut' : 'colis';
+    var futOffert = ls.some(function(l){ return DEP_RE_FUT.test(l.nom || '') && window._depLigneOfferte(l); }) && totF <= 0 && payF <= 0;
+    if(futOffert) _depVersNature = '';   // Offre Ramadan : rien à payer pour le fût, tout versement va aux colis
     var poste = function(titre, tot, pay, res, nat){
       return '<div style="flex:1;min-width:0;border:2px solid ' + (res > 0 ? '#E58A00' : '#0d7a3a') + ';border-radius:12px;padding:10px 12px;background:' + (res > 0 ? '#FFF8EC' : '#EAF7EE') + ';">'
         + '<div style="font-size:11px;font-weight:800;color:var(--text3);letter-spacing:.04em;">' + titre + '</div>'
@@ -12477,7 +12486,9 @@ function depRenderFacture(c){
         + '<div style="font-size:12.5px;font-weight:800;color:' + (res > 0 ? '#B3261E' : '#006b2d') + ';">' + (res > 0 ? 'Reste ' + _depEuros(res) + ' &euro;' : 'Sold&eacute;') + '</div></div>';
     };
     h += '<div class="dep-sec">Paiements par poste</div>'
-      + '<div style="display:flex;gap:8px;margin-bottom:12px;">' + poste('&#128738;&#65039; ACHAT DU F&Ucirc;T', totF, payF, resF) + (totC > 0 || payC > 0 ? poste('&#128230; COLIS', totC, payC, resC) : '') + '</div>';
+      + '<div style="display:flex;gap:8px;margin-bottom:12px;">' + (futOffert
+          ? '<div style="flex:1;min-width:0;border:2px solid #6B4FBB;border-radius:12px;padding:10px 12px;background:#F1ECFB;"><div style="font-size:11px;font-weight:800;color:#4A2F8F;letter-spacing:.04em;">&#127769; F&Ucirc;T OFFERT</div><div style="font-size:12.5px;font-weight:700;color:#4A2F8F;margin-top:4px;">Offre Ramadan &middot; rien &agrave; payer</div></div>'
+          : poste('&#128738;&#65039; ACHAT DU F&Ucirc;T', totF, payF, resF)) + (totC > 0 || payC > 0 ? poste('&#128230; COLIS', totC, payC, resC) : '') + '</div>';
   }
   h += '<div class="dep-sec">Ajouter un versement</div>'
     + (_depVersNature
@@ -24937,6 +24948,9 @@ function _depLibObjetCaisse(o){
    sont ses versements habituels. Le prix d'achat au commerçant n'apparaît jamais sur la facture du client. */
 var DEP_PRIX_FUT = 35;   // prix de vente d'un fût 270 L : toujours 35 € (Cobey, 12/11/2026)
 var DEP_NOM_FUT = 'Achat d\'un fût 270 L';
+// 05/12/2026 — Offre Ramadan : même ligne (le fût sort du stock comme une vente), à 0 €, affichée « OFFERT » sur la facture.
+var DEP_NOM_FUT_RAMADAN = 'Achat d\'un fût 270 L · Offre Ramadan';
+window._depLigneOfferte = function(l){ return !!l && /offre ramadan/i.test(String(l.nom || '')) && !(parseFloat(l.total) > 0); };
 var DEP_RE_FUT = /^achat d['’]un f[uû]t 270/i;   // nom exact de la ligne : les fûts que des clients EXPÉDIENT comme colis ne sont pas des fûts vendus par DCT
 function _depFutsAchetes(){
   return _depCaisseLignes().reduce(function(s, o){ return s + (parseInt(o.futs, 10) || 0); }, 0);
@@ -25484,15 +25498,15 @@ function _depFutsStats(garde){
   var lots = _depLotsFuts(), pu = {}, moy = 0, nbL = 0;
   lots.forEach(function(l){ pu[l.id] = l.pu; moy += l.pu * l.achetes; nbL += l.achetes; });
   moy = nbL ? moy / nbL : 0;
-  var nb = 0, achat = 0, clients = 0;
+  var nb = 0, achat = 0, clients = 0, ventesR = 0;
   _depFichesFuts().forEach(function(o){
     if(!garde(o)) return;
-    clients++; nb += o.nb;
+    clients++; nb += o.nb; ventesR += o.nb * (o.pu != null ? o.pu : DEP_PRIX_FUT);   // un fût offert (Ramadan) ne rapporte rien
     var pl = o.c.futLots || {}, dej = 0;
     Object.keys(pl).forEach(function(k){ var n = parseInt(pl[k], 10) || 0; if(pu[k] != null){ achat += n * pu[k]; dej += n; } });
     if(o.nb - dej > 0) achat += (o.nb - dej) * moy;
   });
-  var ventes = depArrondi2(nb * DEP_PRIX_FUT); achat = depArrondi2(achat);
+  var ventes = depArrondi2(ventesR); achat = depArrondi2(achat);
   return { nb: nb, clients: clients, ventes: ventes, achat: achat, ecart: depArrondi2(ventes - achat) };
 }
 function _depBlocFutsContainer(depId){
@@ -25636,9 +25650,10 @@ function depRenderFuts(){
             var rows = '';
             try{ _depLignesColis(c).forEach(function(l){
               var fut = DEP_RE_FUT.test(l.nom || '');
-              rows += '<div class="route-detail-row ' + (fut ? 'rd-fut' : 'rd-col') + '"><span class="rd-ic">' + (fut ? '&#128738;&#65039;' : '&#128230;') + '</span> <span class="rd-t"><small class="rd-l">' + (fut ? 'Achat du f&ucirc;t' : 'Colis') + '</small>'
+              var off = window._depLigneOfferte(l);
+              rows += '<div class="route-detail-row ' + (fut ? 'rd-fut' : 'rd-col') + '"><span class="rd-ic">' + (fut ? (off ? '&#127769;' : '&#128738;&#65039;') : '&#128230;') + '</span> <span class="rd-t"><small class="rd-l">' + (fut ? (off ? 'F&ucirc;t offert &middot; Ramadan' : 'Achat du f&ucirc;t') : 'Colis') + '</small>'
                 + ((l.qte || 1) > 1 ? (l.qte + ' &times; ') : '') + (fut ? 'F&ucirc;t 270 L' : esc(String(l.nom || 'Colis').replace(/^\d+\s*/, '')))
-                + ((l.qte || 1) > 1 ? ' <span style="color:var(--text3);font-weight:600;">(' + _depEuros(l.pu || 0) + ' &euro; pi&egrave;ce)</span>' : '') + '</span><span class="rd-px">' + _depEuros(l.total || 0) + ' &euro;</span></div>';
+                + ((l.qte || 1) > 1 && !off ? ' <span style="color:var(--text3);font-weight:600;">(' + _depEuros(l.pu || 0) + ' &euro; pi&egrave;ce)</span>' : '') + '</span><span class="rd-px">' + (off ? 'OFFERT' : _depEuros(l.total || 0) + ' &euro;') + '</span></div>';
             }); }catch(e){}
             if(c.livraisonDakar) rows += '<div class="route-detail-row rd-liv"><span class="rd-ic">&#128666;</span> <span class="rd-t"><small class="rd-l">Livraison &agrave; Dakar</small>' + esc((c.livraisonVille === 'Autre' ? c.livraisonVilleAutre : c.livraisonVille) || c.livraisonVilleAutre || 'Oui') + '</span><span class="rd-px">' + _depEuros(parseFloat(c.prixLivraison) || 0) + ' &euro;</span></div>';
             return rows;
@@ -25839,12 +25854,22 @@ window.depFutMethode = function(m){
   if(e) e.classList.toggle('on', m === 'especes');
   if(v) v.classList.toggle('on', m === 'virement');
 };
+window._depRamadanFut = false;
+window.depSetRamadanFut = function(oui){
+  window._depRamadanFut = !!oui;
+  var bO = $('ft-ram-oui'), bN = $('ft-ram-non'), lab = $('ft-lab-futs');
+  if(bO) bO.className = 'dep-st' + (oui ? ' on' : '');
+  if(bN) bN.className = 'dep-st' + (oui ? '' : ' on');
+  if(lab) lab.innerHTML = oui ? 'F&ucirc;ts offerts (Offre Ramadan) &mdash; choisissez le lot' : 'F&ucirc;ts vendus (35 &euro; le f&ucirc;t) &mdash; choisissez le lot';
+  try{ depFutVenteCalc(); }catch(e){}
+};
 window.depFutVenteCalc = function(){
-  var nb = parseInt(($('ft-nb') || {}).value, 10) || 0, pu = DEP_PRIX_FUT;
+  var nb = parseInt(($('ft-nb') || {}).value, 10) || 0, pu = window._depRamadanFut ? 0 : DEP_PRIX_FUT;
   var lgC = []; try{ lgC = window.depLignesValeur() || []; }catch(e){}
   var totC = depArrondi2(lgC.reduce(function(s, l){ return s + (l.total || 0); }, 0));
   var t = $('ft-total'); if(t) t.innerHTML = 'Total : ' + _depEuros(depArrondi2(nb * pu + totC)) + ' &euro;'
-    + (totC > 0 ? ' <span style="font-weight:600;color:var(--text3);">(f&ucirc;ts ' + _depEuros(depArrondi2(nb * pu)) + ' + colis ' + _depEuros(totC) + ')</span>' : '');
+    + (window._depRamadanFut ? ' <span style="font-weight:600;color:var(--text3);">(f&ucirc;t offert' + (totC > 0 ? ' + colis ' + _depEuros(totC) + ' &euro;' : '') + ')</span>'
+       : (totC > 0 ? ' <span style="font-weight:600;color:var(--text3);">(f&ucirc;ts ' + _depEuros(depArrondi2(nb * pu)) + ' + colis ' + _depEuros(totC) + ')</span>' : ''));
 
 };
 window.depOuvrirVenteFut = function(colId){
@@ -25865,6 +25890,8 @@ window.depOuvrirVenteFut = function(colId){
     _depCpVilleInit('ft');
   }catch(e){ console.error('departs: autocomplete fût', e); }
   depSetLivraisonFut(false);
+  depSetRamadanFut(false);
+  try{ var bkF = document.querySelector('#s-dep-fut-vente .btn-back'); if(bkF){ bkF.onclick = function(){ depOuvrirEspaceFuts(); }; bkF.innerHTML = '&larr; F&ucirc;ts'; } }catch(e){}   // la case Ramadan le change
   var dtE = $('ft-date'); if(dtE) dtE.value = new Date().toISOString().slice(0, 10);
   // un fût du lot le plus ancien est proposé d'office
   var selL = $('ft-livraison');
@@ -25902,7 +25929,7 @@ function _depEnregistrerVenteFutExecuter(){
     futLots[kk] = nL; nb += nL;
   }
   if(nb < 1){ toast(_depStockFuts().restants < 1 ? '⛔ Plus de fût en stock : la vente est impossible.' : '⚠️ Choisissez au moins un fût.'); return; }
-  var pu = DEP_PRIX_FUT;
+  var ramF = !!window._depRamadanFut, pu = ramF ? 0 : DEP_PRIX_FUT;
   var adresseF = (($('ft-adresse') || {}).value || '').trim(), cpF = (($('ft-cp') || {}).value || '').trim(), villeF = (($('ft-ville') || {}).value || '').trim();
   var dateDepot = (($('ft-date') || {}).value || new Date().toISOString().slice(0, 10));
   var total = depArrondi2(nb * pu);
@@ -25914,7 +25941,7 @@ function _depEnregistrerVenteFutExecuter(){
   Object.keys(window.clientsParCollecte || {}).forEach(function(k){ Object.keys(window.clientsParCollecte[k] || {}).forEach(function(i){ pris[i] = 1; }); });
   Object.keys(window.clientsLiv || {}).forEach(function(k){ Object.keys(window.clientsLiv[k] || {}).forEach(function(i){ pris[i] = 1; }); });
   var id = (typeof window._idUnique === 'function') ? window._idUnique('C', pris) : ('C' + Date.now().toString(36).toUpperCase());
-  var lignesF = [{ nom: DEP_NOM_FUT, qte: nb, pu: pu, total: total }].concat((function(){ try{ return window.depLignesValeur() || []; }catch(e){ return []; } })());
+  var lignesF = [{ nom: ramF ? DEP_NOM_FUT_RAMADAN : DEP_NOM_FUT, qte: nb, pu: pu, total: total }].concat((function(){ try{ return window.depLignesValeur() || []; }catch(e){ return []; } })());
   var fiche = {
     civilite: civ, prenom: prenom, nom: nom, name: _composeNom(civ, prenom, nom),
     tel: tel, tel2: tel2, adresse: adresseF, infos: infosF, ville: villeF, cp: cpF, dept: cpF.substring(0, 2),
@@ -25926,6 +25953,7 @@ function _depEnregistrerVenteFutExecuter(){
     livraisonDakar: livF, livraisonAdresse: ladr, prixLivraison: lprix, livraisonVille: lville.livraisonVille, livraisonVilleAutre: lville.livraisonVilleAutre,
     note: (($('ft-note') || {}).value || '').trim(),
     colisDetail: lignesF,
+    ramadan: ramF || null,
     aPhotoColis: false,
     bg: u.bg || '#eee', color: u.color || '#333', by: u.name || '', creeLe: Date.now()
   };
@@ -27322,7 +27350,7 @@ function depRenderTaxePrestataireDetail(){
     + lignes.map(function(l){
         return '<div style="display:flex;justify-content:space-between;align-items:baseline;padding:4px 0;">'
           +   '<span style="font-size:12.5px;color:var(--text3);">' + esc(l.nom) + (l.qte > 1 ? ' &times;' + l.qte : '') + '</span>'
-          +   '<span style="font-size:13px;font-weight:700;color:var(--text);">' + _depEuros(l.total) + ' &euro;</span>'
+          +   '<span style="font-size:13px;font-weight:700;color:var(--text);">' + (window._depLigneOfferte(l) ? 'OFFERT' : _depEuros(l.total) + ' &euro;') + '</span>'
           + '</div>';
       }).join('')
     + '<div style="display:flex;justify-content:space-between;align-items:baseline;padding:9px 0 2px;'

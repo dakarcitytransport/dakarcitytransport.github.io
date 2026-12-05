@@ -7534,3 +7534,10 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - 4 étapes : inscrit → fût vide remis → fût rempli récupéré → dans le container. Elles avancent toutes seules d'après le même numéro de téléphone (livraison de fûts facturée ; fiche de collecte/dépôt avec un fût ; fiche rangée dans le container), sinon bouton « Changer l'étape ».
 - Les fûts achetés vont dans le stock normal (rien de spécial). Désistement → Corbeille 30 jours (section « Offre Ramadan »).
 - Testé (Playwright, faux Firebase) : 52 inscrits = 50 + 2 en attente, doublon bloqué, inscription, étape automatique « Dans le container », désistement → corbeille ; aucune erreur.
+
+## 05/12/2026 — v3.99.430 (departs.js v2.22.141) — Offre Ramadan : le fût est OFFERT sur la facture du client
+- Cobey : « les fûts, nous, on va les acheter. C'est juste qu'on va pas redonner le prix au client » ; « il faudra pas mettre le prix qu'on a acheté sur la facture du client. Il faudra juste mettre offert pour lui » ; « ok, c'est parti, fait ».
+- Achat des fûts : inchangé (dépense de la caisse avec le nombre de fûts, au prix payé) → stock normal.
+- « Vendre un fût » : nouveau choix « 🌙 Offre Ramadan (fût offert) ? Non · 35 € / Oui · offert ». Oui → ligne « Achat d'un fût 270 L · Offre Ramadan » à 0 € : le fût sort du stock, la facture affiche « OFFERT » (jamais de prix), le cadre « Paiements par poste » affiche « 🌙 FÛT OFFERT · rien à payer » ; tout versement va aux colis. Les ventes de fûts des finances comptent le vrai prix des lignes (un fût offert = 0 €).
+- Case Ramadan : bouton « 🛢️ Donner le fût vide » sur chaque inscrit (étape 1) → ouvre « Vendre un fût » déjà rempli (nom, téléphone, Offre Ramadan cochée), retour vers la case Ramadan. Réservé à qui peut ouvrir la case Fûts. L'étape « Fût vide remis » se coche toute seule (même numéro).
+- Testé (Playwright, faux Firebase) : fiche créée à 0 € avec la ligne Ramadan, stock 10 → 9, facture interne et facture client (facture.html) « OFFERT », vente normale toujours à 35 €, étape Ramadan avancée ; aucune erreur.

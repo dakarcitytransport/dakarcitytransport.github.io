@@ -45,15 +45,16 @@
   function idxEtape(k){ for(var i = 0; i < ETAPES.length; i++){ if(ETAPES[i].k === k) return i; } return 0; }
 
   /* ---------- étape lue toute seule dans l'appli (même numéro de téléphone) ---------- */
-  function contientFut(c){ return /f[uû]t|barigo|bargo/i.test(String((c && c.colis) || '')); }
+  function aFutVendu(c){ try{ return typeof window._depNbFutsFiche === 'function' && window._depNbFutsFiche(c) > 0; }catch(e){ return false; } }
+  function contientFut(c){ return /f[uû]t|barigo|bargo/i.test(String((c && c.colis) || '')) || aFutVendu(c); }
   function etapeAuto(r){
     var n = 0, depuis = (r.creeLe || 0) - 86400000;
     var tel = function(c){ return c && typeof c === 'object' && (memeTel(c.tel, r.tel) || memeTel(c.tel2, r.tel)); };
-    // 2. fût vide remis : client d'une livraison de fûts (pas la liste « à placer »), facture validée chez lui
+    // 2. fût vide remis : fiche « Vendre un fût » (case Fûts, ou bouton « Donner le fût vide ») avec le même numéro
     try{
       var cl = window.clientsLiv || {};
-      Object.keys(cl).forEach(function(lid){ if(lid === 'liv_attente') return; var m = cl[lid] || {};
-        Object.keys(m).forEach(function(id){ var c = m[id]; if(tel(c) && c.factureValidee) n = Math.max(n, 1); }); });
+      Object.keys(cl).forEach(function(lid){ var m = cl[lid] || {};
+        Object.keys(m).forEach(function(id){ var c = m[id]; if(tel(c) && (c.ramadan || aFutVendu(c))) n = Math.max(n, 1); }); });
     }catch(e){}
     // 3. / 4. fût rempli : fiche de collecte ou de dépôt créée après l'inscription, avec un fût ; rangée dans un container = étape 4
     var voir = function(c){
@@ -112,6 +113,7 @@
       + '<div class="rm-et e' + e + '">' + (attente ? '⏳ Liste d’attente : pas de fût pour l’instant' : et.ico + ' ' + esc(et.lib)) + '</div>'
       + (r.note ? '<div class="rm-note">' + esc(r.note) + '</div>' : '')
       + '<div class="rm-l3">Inscrit par <b>' + esc(r.par || '?') + '</b> le ' + esc(tsFr(r.creeLe)) + '</div>'
+      + (e === 0 && !attente ? '<button type="button" class="rm-btn" data-rm-donner="' + esc(r.id) + '">🛢️ Donner le fût vide</button>' : '')
       + '<div class="rm-bts"><button type="button" class="rm-btn g" data-rm-etape="' + esc(r.id) + '">Changer l’étape</button>'
       + '<button type="button" class="rm-btn g" data-rm-suppr="' + esc(r.id) + '">🗑️ Désistement</button></div>'
       + '</div>';
@@ -194,6 +196,18 @@
       };
     });
   }
+  // « Donner le fût vide » : ouvre « Vendre un fût » déjà rempli (nom, téléphone) avec « Offre Ramadan · offert » coché.
+  function donner(id){
+    var r = data[id]; if(!r) return;
+    if(typeof window.depOuvrirVenteFut !== 'function'){ toast('⚠️ Écran des fûts indisponible.'); return; }
+    try{ if(typeof window._depPeutCase === 'function' && !window._depPeutCase('futs')){ toast('⛔ Seul le bureau peut sortir un fût du stock : demande-lui.'); return; } }catch(e){}
+    window.depOuvrirVenteFut();
+    if(!$('s-dep-fut-vente') || !$('s-dep-fut-vente').classList.contains('active')) return;   // pas de stock : le message est déjà affiché
+    var mettre = function(i, v){ var x = $(i); if(x && v){ x.value = v; try{ x.dispatchEvent(new Event('input', { bubbles: true })); }catch(e){} } };
+    mettre('ft-prenom', r.prenom); mettre('ft-nom', r.nom); mettre('ft-tel', r.tel);
+    try{ window.depSetRamadanFut(true); }catch(e){}
+    try{ var bk = document.querySelector('#s-dep-fut-vente .btn-back'); if(bk){ bk.onclick = function(){ window.depOuvrirEspaceRamadan(); }; bk.innerHTML = '&larr; Ramadan'; } }catch(e){}
+  }
   function supprimer(id){
     var r = data[id]; if(!r || !pret()) return;
     if(!window.confirm('Désistement de ' + nomAff(r) + ' (' + (r.tel || '') + ') ? Il sort de la liste (Corbeille 30 jours) et le premier en attente prend sa place.')) return;
@@ -206,7 +220,8 @@
   }
 
   document.addEventListener('click', function(e){
-    var t = e.target.closest ? e.target.closest('#rm-nouveau,[data-rm-f],[data-rm-etape],[data-rm-suppr]') : null; if(!t) return;
+    var t = e.target.closest ? e.target.closest('#rm-nouveau,[data-rm-f],[data-rm-etape],[data-rm-suppr],[data-rm-donner]') : null; if(!t) return;
+    if(t.hasAttribute('data-rm-donner')) return donner(t.getAttribute('data-rm-donner'));
     if(t.id === 'rm-nouveau') return ouvrirInscription();
     if(t.hasAttribute('data-rm-f')){ filtre = t.getAttribute('data-rm-f'); return rendre(true); }
     if(t.hasAttribute('data-rm-etape')) return ouvrirEtape(t.getAttribute('data-rm-etape'));
