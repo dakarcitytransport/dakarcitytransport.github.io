@@ -7541,3 +7541,8 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - « Vendre un fût » : nouveau choix « 🌙 Offre Ramadan (fût offert) ? Non · 35 € / Oui · offert ». Oui → ligne « Achat d'un fût 270 L · Offre Ramadan » à 0 € : le fût sort du stock, la facture affiche « OFFERT » (jamais de prix), le cadre « Paiements par poste » affiche « 🌙 FÛT OFFERT · rien à payer » ; tout versement va aux colis. Les ventes de fûts des finances comptent le vrai prix des lignes (un fût offert = 0 €).
 - Case Ramadan : bouton « 🛢️ Donner le fût vide » sur chaque inscrit (étape 1) → ouvre « Vendre un fût » déjà rempli (nom, téléphone, Offre Ramadan cochée), retour vers la case Ramadan. Réservé à qui peut ouvrir la case Fûts. L'étape « Fût vide remis » se coche toute seule (même numéro).
 - Testé (Playwright, faux Firebase) : fiche créée à 0 € avec la ligne Ramadan, stock 10 → 9, facture interne et facture client (facture.html) « OFFERT », vente normale toujours à 35 €, étape Ramadan avancée ; aucune erreur.
+
+## 05/12/2026 — v3.99.431 — Case Ramadan : numéro du fût bien visible
+- Cobey : « il faut aussi numéroter les clients parce qu'on a dit 50 barigots. Donc il faut qu'on soit facilement visible au niveau des quantités ».
+- Chaque carte : gros carré violet « FÛT 12 / 50 » (en attente : carré gris « ATTENTE 1 »). En-tête : « 19 / 50 fûts attribués · il reste 31 fûts » (+ nombre en attente).
+- Testé (Playwright) ; aucune erreur.

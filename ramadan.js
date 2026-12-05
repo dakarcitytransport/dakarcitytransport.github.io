@@ -107,7 +107,7 @@
   function carteHtml(r, rang){
     var e = etapeDe(r), et = ETAPES[e], attente = rang > NB_FUTS;
     return '<div class="rm-carte' + (attente ? ' att' : '') + '">'
-      + '<div class="rm-l1"><span class="rm-rang">' + (attente ? 'Attente ' + (rang - NB_FUTS) : 'N°' + rang) + '</span><b>' + esc(nomAff(r)) + '</b></div>'
+      + '<div class="rm-l1"><span class="rm-rang">' + (attente ? '<small>ATTENTE</small><b>' + (rang - NB_FUTS) + '</b>' : '<small>FÛT</small><b>' + rang + '</b><small>/ ' + NB_FUTS + '</small>') + '</span><b class="rm-nom">' + esc(nomAff(r)) + '</b></div>'
       + '<div class="rm-tel">📞 ' + esc(r.tel || '—') + (r.ville ? ' · 📍 ' + esc(r.ville) : '') + '</div>'
       + '<div class="rm-etapes">' + ETAPES.map(function(x, i){ return '<span class="rm-pt' + (i <= e ? ' on' : '') + '" title="' + esc(x.lib) + '">' + x.ico + '</span>'; }).join('<i></i>') + '</div>'
       + '<div class="rm-et e' + e + '">' + (attente ? '⏳ Liste d’attente : pas de fût pour l’instant' : et.ico + ' ' + esc(et.lib)) + '</div>'
@@ -121,7 +121,7 @@
   function pageHtml(){
     var l = liste(), n = Math.min(l.length, NB_FUTS), att = Math.max(0, l.length - NB_FUTS);
     var parEt = [0, 0, 0, 0]; l.slice(0, NB_FUTS).forEach(function(r){ parEt[etapeDe(r)]++; });
-    var h = '<div class="rm-tete"><div class="rm-lune">🌙</div><div><div class="rm-gros' + (n >= NB_FUTS ? ' plein' : '') + '">' + n + ' / ' + NB_FUTS + '</div><div class="rm-sous">fûts offerts · le client ne paie que l’envoi du 270 L</div></div></div>'
+    var h = '<div class="rm-tete"><div class="rm-lune">🌙</div><div><div class="rm-gros' + (n >= NB_FUTS ? ' plein' : '') + '">' + n + ' / ' + NB_FUTS + '</div><div class="rm-sous">fûts attribués · <b>' + (n >= NB_FUTS ? 'plus aucun fût libre' : 'il reste ' + (NB_FUTS - n) + ' fût' + (NB_FUTS - n > 1 ? 's' : '')) + '</b>' + (att ? ' · ' + att + ' en attente' : '') + '</div></div></div>'
       + '<div class="rm-barre"><span style="width:' + Math.round(n / NB_FUTS * 100) + '%"></span></div>'
       + (n >= NB_FUTS ? '<div class="rm-plein">Les 50 fûts sont attribués. Les nouveaux inscrits vont en liste d’attente.</div>' : '')
       + '<button type="button" class="rm-nouveau" id="rm-nouveau">＋ Inscrire un client</button>'
@@ -237,7 +237,7 @@
     + '.rm-nouveau{width:100%;padding:14px;border:0;border-radius:16px;background:#4a2f8f;color:#fff;font:800 15px var(--font,inherit);margin-bottom:12px;cursor:pointer}'
     + '.rm-filtres{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.rm-filtres button{border:1.5px solid var(--border,#ddd);background:var(--white,#fff);color:var(--text,#222);border-radius:20px;padding:6px 11px;font:700 13px var(--font,inherit);cursor:pointer}.rm-filtres button.on{background:#4a2f8f;border-color:#4a2f8f;color:#fff}'
     + '.rm-carte{background:var(--white,#fff);border:1px solid var(--border,#e3e3e3);border-radius:18px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.05)}.rm-carte.att{opacity:.8;border-style:dashed}'
-    + '.rm-l1{display:flex;gap:8px;align-items:center;font-size:15.5px}.rm-rang{background:#ede7fb;color:#4a2f8f;font-weight:800;font-size:12px;border-radius:8px;padding:2px 8px;white-space:nowrap}.att .rm-rang{background:#f1f1f1;color:#666}'
+    + '.rm-l1{display:flex;gap:12px;align-items:center;font-size:16px}.rm-nom{min-width:0}.rm-rang{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:54px;height:54px;background:#4a2f8f;color:#fff;font-weight:800;border-radius:14px;line-height:1;padding:0 4px}.rm-rang b{font-size:22px}.rm-rang small{font-size:9px;opacity:.85;letter-spacing:.04em}.att .rm-rang{background:#e9e9e9;color:#555}'
     + '.rm-tel{font-size:13.5px;margin:4px 0 8px;color:var(--text2,#444)}'
     + '.rm-etapes{display:flex;align-items:center;margin:4px 0 6px}.rm-etapes i{flex:1;height:2px;background:var(--border,#ddd);margin:0 4px}.rm-pt{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;background:#f1f1f1;filter:grayscale(1);opacity:.55}.rm-pt.on{background:#ede7fb;filter:none;opacity:1;box-shadow:0 0 0 2px #7a5cf0}'
     + '.rm-et{font-weight:800;font-size:13.5px;color:#4a2f8f}.rm-et.e3{color:#0a7a45}.att .rm-et{color:#888}'
