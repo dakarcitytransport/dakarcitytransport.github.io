@@ -7558,3 +7558,9 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Les puces d'icônes sont remplacées par un menu déroulant : « Tous les clients (n) », « 📝 Inscrits · attendent leur fût (n) », « 🛢️ Fût vide remis (n) », « 📦 Fût rempli récupéré (n) », « 🚢 Dans le container (n) », « ⏳ Liste d'attente (n) ».
 - Sur chaque carte, un mot sous chaque étape : Inscrit · Fût remis · Récupéré · Container.
 - Testé (Playwright, 53 inscrits) : menu, filtres « Fût vide remis » (7) et « Liste d'attente » (3) ; aucune erreur.
+
+## 06/12/2026 — v3.99.434 — Case Ramadan : une ancienne fiche ne fait plus avancer l'étape
+- Cobey : « Abdoulaye a ajouté une cliente… mais je vois que son statut est déjà dans le conteneur… Peux-tu m'expliquer ce qu'il a fait ? »
+- Vérifié dans la base (lecture seule) : aucune étape mise à la main. La cliente est une habituée : plusieurs anciennes fiches avec des fûts, dont une SANS date de création, rangée dans un container → l'appli l'a prise pour son fût Ramadan.
+- Correctif : seules comptent les fiches marquées Ramadan (vente « offert ») ou créées APRÈS l'inscription. Une fiche sans date ne compte plus.
+- Testé (Playwright, cas reproduit) : « Inscrit » avec les anciennes fiches, « Fût rempli récupéré » avec une nouvelle fiche ; aucune erreur.

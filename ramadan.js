@@ -49,16 +49,19 @@
   function contientFut(c){ return /f[uû]t|barigo|bargo/i.test(String((c && c.colis) || '')) || aFutVendu(c); }
   function etapeAuto(r){
     var n = 0, depuis = (r.creeLe || 0) - 86400000;
+    // 06/12/2026 : seulement une fiche marquée Ramadan, ou créée APRÈS l'inscription (une ancienne fiche sans date, d'un client
+    // qui avait déjà envoyé des fûts, mettait à tort « Dans le container » — cas de Jeanne).
+    var recente = function(c){ return !!c.ramadan || (+c.creeLe > 0 && c.creeLe >= depuis); };
     var tel = function(c){ return c && typeof c === 'object' && (memeTel(c.tel, r.tel) || memeTel(c.tel2, r.tel)); };
     // 2. fût vide remis : fiche « Vendre un fût » (case Fûts, ou bouton « Donner le fût vide ») avec le même numéro
     try{
       var cl = window.clientsLiv || {};
       Object.keys(cl).forEach(function(lid){ var m = cl[lid] || {};
-        Object.keys(m).forEach(function(id){ var c = m[id]; if(tel(c) && (c.ramadan || aFutVendu(c))) n = Math.max(n, 1); }); });
+        Object.keys(m).forEach(function(id){ var c = m[id]; if(tel(c) && aFutVendu(c) && recente(c)) n = Math.max(n, 1); }); });
     }catch(e){}
     // 3. / 4. fût rempli : fiche de collecte ou de dépôt créée après l'inscription, avec un fût ; rangée dans un container = étape 4
     var voir = function(c){
-      if(!tel(c) || !contientFut(c) || (c.creeLe && c.creeLe < depuis)) return;
+      if(!tel(c) || !contientFut(c) || !recente(c)) return;
       n = Math.max(n, (c.departId && c.rangDepart && c.rangDepartId === c.departId) ? 3 : 2);
     };
     try{ var cp = window.clientsParCollecte || {}; Object.keys(cp).forEach(function(col){ if(String(col).indexOf('liv_') === 0) return; var m = cp[col] || {}; Object.keys(m).forEach(function(id){ voir(m[id]); }); }); }catch(e){}
