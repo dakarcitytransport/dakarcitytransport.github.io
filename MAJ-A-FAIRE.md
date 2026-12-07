@@ -7575,3 +7575,9 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Cobey (capture d'Activité) : « Quand j'envoie une notif, c'est pas besoin de la mettre en notification. Ça fait bizarre un peu, parce que la notif, il n'y a même pas mon nom dans la notif. »
 - L'envoi d'un message à toute l'équipe n'écrit plus « Eric a envoyé un message… » dans Activité. Le message reste visible dans « Déjà envoyé ».
 - Testé (Playwright) : 2 écritures (message + notification), plus aucune dans activite_items ; aucune erreur.
+
+## 07/12/2026 — v3.99.437 (departs.js v2.22.145) — Impressions beaucoup plus rapides (étiquettes du camion, factures)
+- Cobey : « quand on fait imprimer tout, c'est super lent. On appuie sur le bouton, il charge. Avant c'était assez rapide… Tu vérifies et corriges. »
+- Cause : html2canvas recopie tout le document avant chaque capture. L'allègement du 15/11 retirait les enfants directs de <body>, mais les écrans sont tous dans div.app (94 écrans) : il ne retirait plus rien. Et chaque étiquette recopiait aussi toutes les autres étiquettes du lot et la feuille de style V2 (450 Ko).
+- Correctif : on retire les « frères » à chaque niveau jusqu'à <body> (remis en place ensuite) ; chaque étiquette ne recopie que la sienne, sans look-v2.css ; pour toutes les impressions (factures, devis…), les écrans qui ne contiennent pas le document ne sont plus recopiés.
+- Mesuré (Playwright, même machine) : 20 étiquettes 33 s → 7,5 à 9 s ; facture 4,8 s → 3,3 s. Rendu identique (comparaison d'images : facture identique au pixel, étiquette identique hors QR, qui change à chaque impression). Tous les écrans reviennent bien (94/94) ; aucune erreur.

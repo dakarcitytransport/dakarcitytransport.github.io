@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.144';
+var DEP_VERSION = 'v2.22.145';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -9966,9 +9966,29 @@ function _depChargerHtml2canvasEtJsPDF(cb){
   chargerScript({ local: 'libs/html2canvas.min.js?v=1', cdn: 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js' }, function(){
     chargerScript({ local: 'libs/jspdf.umd.min.js?v=1', cdn: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js' }, function(){
       _depHtml2canvasEnCours = false;
+      _depAllegerHtml2canvas();
       cb();
     });
   });
+}
+// 07/12/2026 — impressions lentes (Cobey) : html2canvas recopie TOUT le document avant chaque capture, soit les ~90 écrans
+// de l'appli. Pour toutes les impressions (factures, étiquettes…), on ne recopie plus les écrans qui ne contiennent pas ce
+// qu'on imprime. Le reste (styles, fonctions de chaque appel) est inchangé.
+function _depAllegerHtml2canvas(){
+  var h2c = window.html2canvas;
+  if(!h2c || h2c._dctAllege) return;
+  var allege = function(el, opts){
+    opts = opts || {};
+    var ignorer = opts.ignoreElements;
+    var o = {}; for(var k in opts) o[k] = opts[k];
+    o.ignoreElements = function(n){
+      if(n && n.classList && n.classList.contains('screen') && el && el.nodeType === 1 && !n.contains(el)) return true;
+      return typeof ignorer === 'function' ? !!ignorer(n) : false;
+    };
+    return h2c(el, o);
+  };
+  allege._dctAllege = true;
+  window.html2canvas = allege;
 }
 
 // Facteur de résolution de capture — 2x l'écran, comme avant. Utilisé à la
@@ -10174,11 +10194,19 @@ function _depExporterEtiquettesPDFViaCanvas(conteneur, nomFichier){
     var _retires = [];
     (function(){
       try{
-        Array.prototype.slice.call(document.body.children).forEach(function(el){
-          if(el.contains(conteneur) || /^(SCRIPT|STYLE|LINK)$/.test(el.tagName)) return;
-          _retires.push({ el: el, parent: document.body, next: el.nextSibling });
-          document.body.removeChild(el);
-        });
+        // 07/12/2026 — Cobey : « quand on fait imprimer tout, c'est super lent ». Les écrans sont maintenant tous dans un
+        // même bloc (div.app, 94 écrans) : ne retirer que les enfants directs de <body> ne retirait plus rien. On retire
+        // les « frères » à CHAQUE niveau, de l'étiquette jusqu'à <body> : il ne reste que le chemin vers les étiquettes.
+        var noeud = conteneur;
+        while(noeud && noeud.parentNode && noeud !== document.body){
+          var parent = noeud.parentNode;
+          Array.prototype.slice.call(parent.children).forEach(function(el){
+            if(el === noeud || /^(SCRIPT|STYLE|LINK)$/.test(el.tagName)) return;
+            _retires.push({ el: el, parent: parent, next: el.nextSibling });
+            parent.removeChild(el);
+          });
+          noeud = parent;
+        }
       }catch(e){ console.error('departs: allègement page PDF', e); }
     })();
     function _remettrePage(){
@@ -10192,7 +10220,14 @@ function _depExporterEtiquettesPDFViaCanvas(conteneur, nomFichier){
     var _prom = {};
     function _lancer(j){
       if(!_prom[j]){
-        _prom[j] = window.html2canvas(docsArr[j], { scale: DEP_PDF_SCALE_CAPTURE, useCORS: true, backgroundColor: '#ffffff' });
+        var cible = docsArr[j];
+        // 07/12/2026 : chaque capture ne recopie que SON étiquette (pas les autres pages du lot, qui multipliaient le travail
+        // par le nombre d'étiquettes) ni la feuille de style du nouveau look (inutile sur une étiquette, imprimée en clair).
+        _prom[j] = window.html2canvas(cible, { scale: DEP_PDF_SCALE_CAPTURE, useCORS: true, backgroundColor: '#ffffff',
+          ignoreElements: function(el){
+            if(el.classList && el.classList.contains('etq-page') && !el.contains(cible)) return true;
+            return el.tagName === 'LINK' && /look-v2\.css/.test(el.getAttribute('href') || '');
+          } });
         _prom[j].catch(function(){});   // l'erreur est traitée quand on arrive à cette étiquette
       }
     }
