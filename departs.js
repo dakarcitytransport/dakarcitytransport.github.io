@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.142';
+var DEP_VERSION = 'v2.22.143';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -31455,6 +31455,19 @@ window.depAnnonceEnvoyer = function(){
   var champ = document.getElementById('an-texte');
   var texte = champ ? (champ.value || '').trim() : '';
   if(!texte){ toast('❌ Écrivez un message avant d\'envoyer.'); return; }
+  // 07/12/2026 — Cobey : « Le bouton fonctionne pas » (rien n'était arrivé dans la base, aucun message à l'écran). Quand la
+  // connexion à la base est coupée, Firebase garde l'envoi en attente sans rien dire : le bouton affiche maintenant
+  // « Envoi en cours… » et, sans réponse au bout de 10 s, un message clair au lieu du silence.
+  if(window._anEnvoiEnCours) return;
+  var bt = document.getElementById('an-envoyer'), btTxt = bt ? bt.innerHTML : '';
+  var finEnvoi = function(){ window._anEnvoiEnCours = false; clearTimeout(minuteur); if(bt){ bt.innerHTML = btTxt; bt.style.opacity = ''; } };
+  window._anEnvoiEnCours = true;
+  if(bt){ bt.innerHTML = '&#8987; Envoi en cours&hellip;'; bt.style.opacity = '.7'; }
+  var minuteur = setTimeout(function(){
+    if(!window._anEnvoiEnCours) return;
+    finEnvoi();
+    toast('⚠️ Message pas encore parti : pas de connexion à la base. Ferme complètement l\'appli, rouvre-la, puis renvoie.');
+  }, 10000);
   var u = window.currentUser || {};
   // « Tout le monde, moi y compris » — contrairement à la relance de
   // Planning, on ne retire jamais l'auteur des destinataires : il doit
@@ -31465,14 +31478,14 @@ window.depAnnonceEnvoyer = function(){
 
   // Trace gardée à part de la file d'envoi (dct_file_push, qui se vide
   // au fur et à mesure) — pour rester consultable même longtemps après.
-  db.ref('dct_annonces').push({
+  var pTrace = db.ref('dct_annonces').push({
     texte  : texte,
     par    : u.id || '',
     parNom : u.name || '',
     creeLe : maintenant
   });
 
-  db.ref('dct_file_push').push({
+  var pFile = db.ref('dct_file_push').push({
     // v2.7.1 : jamais « Dakar City Transport » — déjà affiché tout seul
     // par l'iPhone comme nom de l'application, le répéter comme titre
     // créait « Dakar City Transport / from Dakar City Transport »
@@ -31492,7 +31505,9 @@ window.depAnnonceEnvoyer = function(){
     par    : u.id || '',
     creeLe : maintenant,
     envoye : false
-  }).then(function(){
+  });
+  Promise.all([pTrace, pFile]).then(function(){
+    finEnvoi();
     if(champ) champ.value = '';
     toast('📨 Envoyé à toute l\'équipe.');
     depRenderAnnonce();
@@ -31503,8 +31518,9 @@ window.depAnnonceEnvoyer = function(){
         + 'à toute l\'équipe : « ' + apercu + ' »', "À l'instant");
     }catch(e){}
   }).catch(function(e){
+    finEnvoi();
     console.error('departs: envoi annonce', e);
-    toast('❌ Échec de l\'envoi.');
+    toast('❌ Échec de l\'envoi' + (e && /permission/i.test(String(e.message || e.code || '')) ? ' : connexion refusée, ferme et rouvre l\'appli.' : '.'));
   });
 };
 
@@ -31550,7 +31566,7 @@ window.depRenderAnnonce = function(){
     +   'placeholder="&Eacute;crivez votre message ici..." '
     +   'style="margin-bottom:10px;font-size:13.5px;resize:vertical;width:100%;'
     +   'box-sizing:border-box;"></textarea>'
-    + '<div onclick="depAnnonceEnvoyer()" style="text-align:center;background:#C0392B;color:#fff;'
+    + '<div id="an-envoyer" role="button" onclick="depAnnonceEnvoyer()" style="text-align:center;background:#C0392B;color:#fff;'
     +   'border:2px solid #922B21;border-radius:10px;padding:12px;font-size:14px;font-weight:800;'
     +   'cursor:pointer;margin-bottom:18px;">&#128227; Envoyer &agrave; toute l\'&eacute;quipe</div>';
 

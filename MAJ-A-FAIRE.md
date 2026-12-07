@@ -7564,3 +7564,9 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Vérifié dans la base (lecture seule) : aucune étape mise à la main. La cliente est une habituée : plusieurs anciennes fiches avec des fûts, dont une SANS date de création, rangée dans un container → l'appli l'a prise pour son fût Ramadan.
 - Correctif : seules comptent les fiches marquées Ramadan (vente « offert ») ou créées APRÈS l'inscription. Une fiche sans date ne compte plus.
 - Testé (Playwright, cas reproduit) : « Inscrit » avec les anciennes fiches, « Fût rempli récupéré » avec une nouvelle fiche ; aucune erreur.
+
+## 07/12/2026 — v3.99.435 (departs.js v2.22.143) — Notification : le bouton « Envoyer à toute l'équipe » dit ce qui se passe
+- Cobey (capture, message « Arrivé du container à 14h… ») : « Le bouton fonctionne pas ».
+- Vérifié dans la base (lecture seule) : le message n'est arrivé ni dans dct_annonces ni dans dct_file_push. Le code du bouton marche (test) : le téléphone n'était sans doute plus relié à la base, et Firebase garde alors l'envoi en attente sans rien afficher.
+- Le bouton affiche « ⌛ Envoi en cours… » ; sans réponse au bout de 10 s : « ⚠️ Message pas encore parti : pas de connexion à la base. Ferme complètement l'appli, rouvre-la, puis renvoie. » Double appui bloqué. Refus de la base → message clair.
+- Testé (Playwright) : envoi normal (2 écritures + toast) ; envoi bloqué → message au bout de 10 s, bouton rétabli ; aucune erreur.
