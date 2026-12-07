@@ -7587,3 +7587,8 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Avant : rien ne le notait. Activité existante (lecture seule) : 454 connexions, 238 photos de remise, 168 livraisons validées.
 - Chaque livraison validée et chaque encaissement notent `via` : qr / secours / liste / depot / encaissements, et la ligne d'Activité de DCT l'affiche, ex. « Mamadou Niass a validé la livraison de X (📷 par QR) ».
 - Testé (Playwright) : via = qr, secours, liste selon l'écran d'origine ; textes d'Activité ; page de Mamadou inchangée par ailleurs ; aucune erreur.
+
+## 07/12/2026 — mamadou.html v1.25.1 — Le chemin de Mamadou n'apparaît plus dans l'Activité
+- Cobey : « c'est pas forcément de les mettre dans la notification… quand je te demanderai, j'aimerais bien savoir comment il travaille… Il n'y a pas besoin de tout notifier ».
+- Les lignes d'Activité redeviennent comme avant ; le champ `via` (qr / secours / liste / depot / encaissements) reste enregistré en silence sur `livraisonValidee`, `remisAuClient` et chaque versement, pour faire un bilan à la demande (lecture seule).
+- Testé (Playwright) : via toujours écrit, textes d'Activité sans mention ; aucune erreur.

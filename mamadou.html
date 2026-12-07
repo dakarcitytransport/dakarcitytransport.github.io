@@ -598,7 +598,7 @@ body.mn-cristal{background:linear-gradient(180deg,rgba(4,40,22,.55) 0%,rgba(4,30
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.25.0';
+var MAMADOU_VERSION = 'v1.25.1';
 // Version affichée sous le titre de l'accueil (Cobey, 03/12/2026 : « c'est quelle version là ? »).
 document.addEventListener('DOMContentLoaded', function(){ var e = document.getElementById('mn-version'); if(e) e.textContent = 'Version ' + MAMADOU_VERSION; });
 function $(id){ return document.getElementById(id); }
@@ -2311,7 +2311,7 @@ function encaisser(type){
     c[champ] = versements;
     activiteExterne('💰', '<strong>' + esc(ACTEUR_NOM) + '</strong> a encaissé <strong>' + montant + ' €</strong>'
       + (devise === 'fcfa' ? ' (' + saisie + ' FCFA)' : '') + ' ('
-      + (type === 'liv' ? 'livraison' : 'colis') + ') pour <strong>' + esc(c.name || '') + '</strong>' + mnViaTexte());
+      + (type === 'liv' ? 'livraison' : 'colis') + ') pour <strong>' + esc(c.name || '') + '</strong>');
     ouvrirFiche(_ficheCtx);
   }).catch(function(e){
     console.error('mamadou: échec écriture versement', e);
@@ -2359,7 +2359,8 @@ function mnAnnulerConfirmationLivraison(){
 // la photo), c'est désormais l'UNIQUE façon d'écrire remisAuClient,
 // pour les deux types de client.
 // 07/12/2026 — Cobey : « on aimerait bien savoir comment il travaille, par où il passe ». Par où la fiche a été ouverte
-// (QR, saisie de secours, liste) : noté sur la livraison validée et l'encaissement, et affiché dans l'Activité de DCT.
+// (QR, saisie de secours, liste) : noté en silence sur la livraison validée et l'encaissement (champ `via`), PAS dans
+// l'Activité (Cobey : « il n'y a pas besoin de tout notifier ») — lu seulement quand on demande un bilan.
 var MN_VIA = {
   'ecran-scan': { k: 'qr', lib: '📷 par QR' },
   'ecran-secours': { k: 'secours', lib: '⌨️ par saisie de secours' },
@@ -2382,7 +2383,7 @@ function mnExecuterValidationLivraison(){
   ecrireClient(_ficheCtx, champ).then(function(){
     c.livraisonValidee = champ.livraisonValidee;
     c.remisAuClient = champ.remisAuClient;
-    activiteExterne('✅', '<strong>' + esc(ACTEUR_NOM) + '</strong> a validé la livraison de <strong>' + esc(c.name || '') + '</strong>' + mnViaTexte());
+    activiteExterne('✅', '<strong>' + esc(ACTEUR_NOM) + '</strong> a validé la livraison de <strong>' + esc(c.name || '') + '</strong>');
     // v1.7.0 — Cobey : « une fois qui valide la livraison, l'écran
     // revient dans le container [...] si il passe par le QR code [...]
     // il revient dans l'espace QR code [...] pareil si il passe par le
