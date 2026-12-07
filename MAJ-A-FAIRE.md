@@ -7592,3 +7592,8 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Cobey : « c'est pas forcément de les mettre dans la notification… quand je te demanderai, j'aimerais bien savoir comment il travaille… Il n'y a pas besoin de tout notifier ».
 - Les lignes d'Activité redeviennent comme avant ; le champ `via` (qr / secours / liste / depot / encaissements) reste enregistré en silence sur `livraisonValidee`, `remisAuClient` et chaque versement, pour faire un bilan à la demande (lecture seule).
 - Testé (Playwright) : via toujours écrit, textes d'Activité sans mention ; aucune erreur.
+
+## 07/12/2026 — mamadou.html v1.25.2 — Le chemin de Mamadou revient dans l'Activité
+- Cobey : « Bah, laisse ce que t'as mis dans activité, c'était pas mal en vrai. »
+- Retour à l'affichage de la v1.25.0 : « … a validé la livraison de X (📷 par QR) » / « (⌨️ par saisie de secours) » / « (📋 par la liste du container) », idem pour les encaissements. Le champ `via` reste enregistré.
+- Testé (Playwright) ; aucune erreur.
