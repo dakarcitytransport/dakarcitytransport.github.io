@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.143';
+var DEP_VERSION = 'v2.22.144';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -31511,12 +31511,8 @@ window.depAnnonceEnvoyer = function(){
     if(champ) champ.value = '';
     toast('📨 Envoyé à toute l\'équipe.');
     depRenderAnnonce();
-    try{
-      var apercu = esc(texte.length > 80 ? texte.slice(0, 80) + '…' : texte);
-      addActivity('📢', u.bg,
-        '<strong style="color:' + u.color + '">' + u.name + '</strong> a envoyé un message '
-        + 'à toute l\'équipe : « ' + apercu + ' »', "À l'instant");
-    }catch(e){}
+    // 07/12/2026 — Cobey : « Quand j'envoie une notif, c'est pas besoin de la mettre en [activité]… la notif, il n'y a même
+    // pas mon nom » : plus de ligne dans Activité (le message reste dans « Déjà envoyé »).
   }).catch(function(e){
     finEnvoi();
     console.error('departs: envoi annonce', e);

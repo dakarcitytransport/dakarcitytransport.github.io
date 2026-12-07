@@ -7570,3 +7570,8 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Vérifié dans la base (lecture seule) : le message n'est arrivé ni dans dct_annonces ni dans dct_file_push. Le code du bouton marche (test) : le téléphone n'était sans doute plus relié à la base, et Firebase garde alors l'envoi en attente sans rien afficher.
 - Le bouton affiche « ⌛ Envoi en cours… » ; sans réponse au bout de 10 s : « ⚠️ Message pas encore parti : pas de connexion à la base. Ferme complètement l'appli, rouvre-la, puis renvoie. » Double appui bloqué. Refus de la base → message clair.
 - Testé (Playwright) : envoi normal (2 écritures + toast) ; envoi bloqué → message au bout de 10 s, bouton rétabli ; aucune erreur.
+
+## 07/12/2026 — v3.99.436 (departs.js v2.22.144) — Notification : plus de ligne dans Activité
+- Cobey (capture d'Activité) : « Quand j'envoie une notif, c'est pas besoin de la mettre en notification. Ça fait bizarre un peu, parce que la notif, il n'y a même pas mon nom dans la notif. »
+- L'envoi d'un message à toute l'équipe n'écrit plus « Eric a envoyé un message… » dans Activité. Le message reste visible dans « Déjà envoyé ».
+- Testé (Playwright) : 2 écritures (message + notification), plus aucune dans activite_items ; aucune erreur.
