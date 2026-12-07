@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.145';
+var DEP_VERSION = 'v2.22.146';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -3757,7 +3757,7 @@ function injecterEcrans(){
   +     '<div style="font-size:11.5px;color:#4A2E8A;background:#F0EAFB;border:1.5px solid #C9B8E8;border-radius:10px;padding:11px 13px;margin-bottom:14px;line-height:1.5;">'
   +       '&#8505;&#65039; Automatique : d&egrave;s qu\'un d&eacute;part passe en statut <b>Arriv&eacute;</b>, tous ses clients (livraison ou retrait) apparaissent ici, jusqu\'&agrave; ce qu\'ils soient remis.</div>'
   +     '<div id="dep-dd-recap" style="margin-bottom:14px;"></div>'
-  +     '<input class="fi" id="dep-dd-recherche" placeholder="&#128269; Rechercher un client" style="margin-bottom:14px;" oninput="depDepotDakarFiltrer()">'
+  +     '<input class="fi" id="dep-dd-recherche" placeholder="&#128269; Rechercher un client (exp&eacute;diteur ou destinataire)" style="margin-bottom:14px;" oninput="depDepotDakarFiltrer()">'
   +     '<div id="dep-dd-liste"></div>'
   +   '</div>'
   + '</div>'
@@ -13941,9 +13941,13 @@ function depRenderDepotDakar(){
     return !_depColisRemis(x.c);
   });
   var q = _depDdRecherche;
+  var qn = q.replace(/\D/g, ''), qChiffres = qn.length >= 4 && /^[\d\s.+()-]+$/.test(q);
   var liste = !q ? tous : tous.filter(function(x){
     var nom = (x.c.name || ((x.c.prenom||'')+' '+(x.c.nom||''))).toLowerCase();
-    return nom.indexOf(q) !== -1;
+    // 07/12/2026 — Cobey : aussi le nom et le téléphone du destinataire (souvent écrits sur le colis).
+    var dest = (x.c.destinataireNom || '').toLowerCase();
+    var telOk = qChiffres && [x.c.tel, x.c.destinataireTel, x.c.destinataireTel2].some(function(t){ return String(t || '').replace(/\D/g, '').indexOf(qn) !== -1; });
+    return nom.indexOf(q) !== -1 || dest.indexOf(q) !== -1 || telOk;
   });
 
   var recap = $('dep-dd-recap');

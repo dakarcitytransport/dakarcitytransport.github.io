@@ -72,7 +72,7 @@ if(/[?&]facture=/.test(location.search)){
 (function(){ try{ var t=localStorage.getItem('dct_look_test'), c=localStorage.getItem('dct_look_cache'), v=(t==='v1'||t==='v2')?t:c;
   var h=document.documentElement; if(v==='v2') h.classList.add('look-v2'); h.setAttribute('data-mode', localStorage.getItem('dct_look_mode')||'auto'); }catch(e){} })();
 </script>
-<link rel="stylesheet" href="look-v2.css?v=3.99.437">
+<link rel="stylesheet" href="look-v2.css?v=3.99.438">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -425,7 +425,7 @@ html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--t
     <div class="subtab" id="ftab-dispatch" onclick="switchFranceTab('dispatch')">🚛 Dispatch</div>
   </div>
   <div id="fr-recherche" style="background:#fff;padding:10px 14px;border-bottom:1px solid var(--border);flex-shrink:0;">
-    <input class="fi" id="fr-q" placeholder="🔍 Nom, téléphone ou ville…" oninput="renderFrance()" style="margin:0;">
+    <input class="fi" id="fr-q" placeholder="🔍 Nom, téléphone, ville ou destinataire…" oninput="renderFrance()" style="margin:0;">
   </div>
   <div class="content" id="france-content" style="background:#F2F3F5;"></div>
   <div id="fr-barre" style="background:#fff;border-top:1px solid var(--border);padding:10px 14px 12px;flex-shrink:0;display:none;">
@@ -2296,7 +2296,7 @@ function _fusionnerListeCollectes(distant, local, supprimees){
 
 // ===== FIN FIREBASE =====
 
-var APP_VERSION = 'v3.99.437';
+var APP_VERSION = 'v3.99.438';
 var APP_UPDATE = '19/08/2026 à 13:40';
 var COLLABS = [
   {id:'IS',name:'Issyaka',   bg:'#FFE8CC',color:'#A04800'},
@@ -4646,7 +4646,7 @@ function _frMatch(c,q){
   if(!q) return true;
   q=_frNorm(q);
   if(!q) return true;
-  return [c.nom, (c.prenom||'')+(c.nom||''), (c.nom||'')+(c.prenom||''), c.name, c.tel, c.ville]
+  return [c.nom, (c.prenom||'')+(c.nom||''), (c.nom||'')+(c.prenom||''), c.name, c.tel, c.ville, c.destinataireNom, c.destinataireTel, c.destinataireTel2]   // + destinataire (07/12/2026)
     .some(function(f){ return _frNorm(f).indexOf(q)>=0; });
 }
 /* v3.81.0 — L'ancien dépôt de Chartres a été retiré de l'application
@@ -11165,7 +11165,7 @@ function renderClientsTab(){
     var warn=document.createElement('div');warn.className='warn-banner';warn.textContent='🔒 Collecte terminée — données en lecture seule';container.appendChild(warn);
   }
   var sw=document.createElement('div');sw.className='search-wrap';
-  sw.innerHTML='<svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#bbb" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg><input id="search-input" placeholder="Rechercher...">';
+  sw.innerHTML='<svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#bbb" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg><input id="search-input" placeholder="Rechercher (client ou destinataire)...">';
   sw.querySelector('input').oninput=function(){filtrerRecherche(this.value);};
   container.appendChild(sw);
   var fp=document.createElement('div');fp.className='filter-pills';
@@ -11203,7 +11203,8 @@ function renderClientsTab(){
     block.appendChild(dh);
     deptMap[dept].forEach(function(c){
       var row=document.createElement('div');row.className='client-row';
-      row.setAttribute('data-search',c.name+' '+c.ville+' '+(c.cp||''));
+      // 07/12/2026 — Cobey : on retrouve aussi un client par le nom ou le téléphone de son destinataire.
+      row.setAttribute('data-search',c.name+' '+c.ville+' '+(c.cp||'')+' '+(c.destinataireNom||'')+' '+(c.destinataireTel||'')+' '+(c.destinataireTel2||''));
       var init=initiales(c.prenom,c.nom);
       var asgn=getAssigned()[c.id];var tc2=asgn?getTc(asgn):null;var trks=getTrucks();
       var pillHtml=asgn?'<span class="pl pl-cam" style="--pc:'+tc2.color+';background:'+tc2.bg+';color:'+tc2.color+';font-size:10px;padding:2px 8px;border-radius:20px;font-weight:700;border:1px solid '+tc2.color+';"><i class="pl-i pl-camion"></i>\ud83d\ude9b '+(trks[asgn]?trks[asgn].name:asgn)+'</span>':'';
@@ -11238,8 +11239,12 @@ function renderClientsTab(){
   });
 }
 function filtrerRecherche(q){
+  var qq=String(q||'').toLowerCase(), qn=qq.replace(/\D/g,'');
+  var chiffres=qn.length>=4 && /^[\d\s.+()-]+$/.test(qq);   // un numéro tapé avec ou sans espaces
   document.querySelectorAll('#collecte-content .client-row').forEach(function(r){
-    r.style.display=(r.getAttribute('data-search')||'').toLowerCase().indexOf(q.toLowerCase())>=0?'flex':'none';
+    var h=(r.getAttribute('data-search')||'').toLowerCase();
+    var ok=h.indexOf(qq)>=0 || (chiffres && h.replace(/\D/g,'').indexOf(qn)>=0);
+    r.style.display=ok?'flex':'none';
   });
 }
 

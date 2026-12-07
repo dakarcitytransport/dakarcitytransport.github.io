@@ -7597,3 +7597,9 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Cobey : « Bah, laisse ce que t'as mis dans activité, c'était pas mal en vrai. »
 - Retour à l'affichage de la v1.25.0 : « … a validé la livraison de X (📷 par QR) » / « (⌨️ par saisie de secours) » / « (📋 par la liste du container) », idem pour les encaissements. Le champ `via` reste enregistré.
 - Testé (Playwright) ; aucune erreur.
+
+## 07/12/2026 — v3.99.438 (departs.js v2.22.146) — Recherche par destinataire : Collecte, Dépôt Dakar, France
+- Cobey : « Est-ce qu'on peut faire une recherche sur les destinataires… des collaborateurs mettent des fois le nom des destinataires sur les colis » ; « Rajoute pour les collecte, dépôt Dakar et France ».
+- Avant : seuls le détail d'un container et le Dépôt d'attente cherchaient le nom du destinataire.
+- Collecte (liste des clients), Dépôt Dakar et France & Europe cherchent maintenant aussi le nom et le téléphone du destinataire (numéro tapé avec ou sans espaces). Textes des champs de recherche mis à jour.
+- Testé (Playwright) : « fatou », « 77 555 », « 775556 », « ibou » retrouvent le bon client dans les 3 recherches ; un mot absent ne renvoie rien ; aucune erreur.
