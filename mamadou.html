@@ -598,7 +598,7 @@ body.mn-cristal{background:linear-gradient(180deg,rgba(4,40,22,.55) 0%,rgba(4,30
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.24.4';
+var MAMADOU_VERSION = 'v1.25.0';
 // Version affichée sous le titre de l'accueil (Cobey, 03/12/2026 : « c'est quelle version là ? »).
 document.addEventListener('DOMContentLoaded', function(){ var e = document.getElementById('mn-version'); if(e) e.textContent = 'Version ' + MAMADOU_VERSION; });
 function $(id){ return document.getElementById(id); }
@@ -2301,7 +2301,7 @@ function encaisser(type){
   var c = clientActuel(_ficheCtx);
   if(!c){ alert('Client introuvable.'); return; }
   var methode = type === 'liv' ? _methLiv : _methColis;
-  var v = { montant: montant, le: Date.now(), par: ACTEUR_NOM, methode: methode };
+  var v = { montant: montant, le: Date.now(), par: ACTEUR_NOM, methode: methode, via: mnVia().k };
   if(devise === 'fcfa'){ v.montantFCFA = saisie; v.tauxFCFA = TAUX_FCFA_EUR; }
   var champ = type === 'liv' ? 'versementsLivraison' : 'versements';
   var versements = Array.isArray(c[champ]) ? c[champ].slice() : [];
@@ -2311,7 +2311,7 @@ function encaisser(type){
     c[champ] = versements;
     activiteExterne('💰', '<strong>' + esc(ACTEUR_NOM) + '</strong> a encaissé <strong>' + montant + ' €</strong>'
       + (devise === 'fcfa' ? ' (' + saisie + ' FCFA)' : '') + ' ('
-      + (type === 'liv' ? 'livraison' : 'colis') + ') pour <strong>' + esc(c.name || '') + '</strong>');
+      + (type === 'liv' ? 'livraison' : 'colis') + ') pour <strong>' + esc(c.name || '') + '</strong>' + mnViaTexte());
     ouvrirFiche(_ficheCtx);
   }).catch(function(e){
     console.error('mamadou: échec écriture versement', e);
@@ -2358,19 +2358,31 @@ function mnAnnulerConfirmationLivraison(){
 // du bouton pickup-only (v3.99.59, Mamadou l'utilisait sans passer par
 // la photo), c'est désormais l'UNIQUE façon d'écrire remisAuClient,
 // pour les deux types de client.
+// 07/12/2026 — Cobey : « on aimerait bien savoir comment il travaille, par où il passe ». Par où la fiche a été ouverte
+// (QR, saisie de secours, liste) : noté sur la livraison validée et l'encaissement, et affiché dans l'Activité de DCT.
+var MN_VIA = {
+  'ecran-scan': { k: 'qr', lib: '📷 par QR' },
+  'ecran-secours': { k: 'secours', lib: '⌨️ par saisie de secours' },
+  'ecran-container-detail': { k: 'liste', lib: '📋 par la liste du container' },
+  'ecran-depot-dakar': { k: 'depot', lib: '🏠 par le dépôt Dakar' },
+  'ecran-encaissements': { k: 'encaissements', lib: '💶 par Mes encaissements' }
+};
+function mnVia(){ return MN_VIA[_ficheProvenance] || { k: String(_ficheProvenance || 'inconnu'), lib: '' }; }
+function mnViaTexte(){ var v = mnVia(); return v.lib ? ' <span style="color:#888;">(' + v.lib + ')</span>' : ''; }
+
 function mnExecuterValidationLivraison(){
   $('modal-confirm-livraison').classList.remove('open');
   var c = clientActuel(_ficheCtx);
   if(!c){ alert('Client introuvable.'); return; }
   var maintenant = Date.now();
   var champ = {
-    livraisonValidee: { fait:true, ts:maintenant, par:ACTEUR_NOM },
-    remisAuClient: { ts:maintenant, par:ACTEUR_NOM }
+    livraisonValidee: { fait:true, ts:maintenant, par:ACTEUR_NOM, via:mnVia().k },
+    remisAuClient: { ts:maintenant, par:ACTEUR_NOM, via:mnVia().k }
   };
   ecrireClient(_ficheCtx, champ).then(function(){
     c.livraisonValidee = champ.livraisonValidee;
     c.remisAuClient = champ.remisAuClient;
-    activiteExterne('✅', '<strong>' + esc(ACTEUR_NOM) + '</strong> a validé la livraison de <strong>' + esc(c.name || '') + '</strong>');
+    activiteExterne('✅', '<strong>' + esc(ACTEUR_NOM) + '</strong> a validé la livraison de <strong>' + esc(c.name || '') + '</strong>' + mnViaTexte());
     // v1.7.0 — Cobey : « une fois qui valide la livraison, l'écran
     // revient dans le container [...] si il passe par le QR code [...]
     // il revient dans l'espace QR code [...] pareil si il passe par le

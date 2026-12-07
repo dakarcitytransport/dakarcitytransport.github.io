@@ -7581,3 +7581,9 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Cause : html2canvas recopie tout le document avant chaque capture. L'allègement du 15/11 retirait les enfants directs de <body>, mais les écrans sont tous dans div.app (94 écrans) : il ne retirait plus rien. Et chaque étiquette recopiait aussi toutes les autres étiquettes du lot et la feuille de style V2 (450 Ko).
 - Correctif : on retire les « frères » à chaque niveau jusqu'à <body> (remis en place ensuite) ; chaque étiquette ne recopie que la sienne, sans look-v2.css ; pour toutes les impressions (factures, devis…), les écrans qui ne contiennent pas le document ne sont plus recopiés.
 - Mesuré (Playwright, même machine) : 20 étiquettes 33 s → 7,5 à 9 s ; facture 4,8 s → 3,3 s. Rendu identique (comparaison d'images : facture identique au pixel, étiquette identique hors QR, qui change à chaque impression). Tous les écrans reviennent bien (94/94) ; aucune erreur.
+
+## 07/12/2026 — mamadou.html v1.25.0 — On sait par où Mamadou ouvre chaque client
+- Cobey : « comment Mamadou Niass utilise son application ? Est-ce qu'il passe tout le temps par les QR codes ? Est-ce qu'il passe par le scan de secours ? » ; « Ok, vas-y, fais, comme ça on aimerait bien savoir comment il travaille, par où il passe ».
+- Avant : rien ne le notait. Activité existante (lecture seule) : 454 connexions, 238 photos de remise, 168 livraisons validées.
+- Chaque livraison validée et chaque encaissement notent `via` : qr / secours / liste / depot / encaissements, et la ligne d'Activité de DCT l'affiche, ex. « Mamadou Niass a validé la livraison de X (📷 par QR) ».
+- Testé (Playwright) : via = qr, secours, liste selon l'écran d'origine ; textes d'Activité ; page de Mamadou inchangée par ailleurs ; aucune erreur.
