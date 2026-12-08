@@ -180,13 +180,27 @@
       +   '<button type="button" id="dc-envoyer" aria-label="Envoyer" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 11.5 21 3l-8.5 18-2-7.5z"/></svg></button>'
       +   '<div class="dc-rec" id="dc-rec" style="display:none"><button type="button" class="dc-rec-x" id="dc-rec-annul">Annuler</button><span class="dc-rec-pt"></span><b id="dc-rec-t">0:00</b><span class="dc-rec-l">Enregistrement…</span>'
       +   '<button type="button" id="dc-rec-ok" aria-label="Envoyer le vocal"><svg viewBox="0 0 24 24"><path d="M3 11.5 21 3l-8.5 18-2-7.5z"/></svg></button></div>'
-      + '</div>';
+      + '</div>'
+      // 12/12/2026 — la barre du bas de la Discussion, comme WhatsApp (Cobey : « il faut faire la même barre mais adaptée à notre appli »)
+      + '<nav class="dc-barre" id="dc-barre">'
+      +   '<button type="button" data-dc-tab="accueil"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</button>'
+      +   '<button type="button" data-dc-tab="discussions"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.8A8 8 0 1 1 21 12z"/></svg>Discussions<i class="dc-bp bleu" id="dc-bp-d"></i></button>'
+      +   '<button type="button" data-dc-tab="appels"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Appels<i class="dc-bp rouge" id="dc-bp-a"></i></button>'
+      + '</nav>';
     var frere = $('s-ramadan') || $('s-rappels') || $('s-espaces');
     (frere && frere.parentNode ? frere.parentNode : document.body).appendChild(e);
     $('dc-retour').onclick = function(){
       if(conv){ fermerConv(); rendre(true); return; }
       try{ goTo('s-espaces'); depRenderEspaces(); }catch(x){}
     };
+    $('dc-barre').addEventListener('click', function(ev){
+      var b = ev.target.closest('[data-dc-tab]'); if(!b) return;
+      var t = b.getAttribute('data-dc-tab');
+      if(t === 'accueil'){ try{ goTo('s-espaces'); depRenderEspaces(); }catch(x){} return; }
+      onglet = t; if(t === 'appels'){ try{ if(window._apVu) window._apVu(); }catch(x){} }
+      var bx = $('dc-contenu'); if(bx) bx.scrollTop = 0;
+      rendre(true);
+    });
     $('dc-envoyer').onclick = envoyer;
     $('dc-texte').addEventListener('input', function(){ taille(); jEcris(); });
     $('dc-cherche').addEventListener('input', filtrer);
@@ -204,7 +218,7 @@
     $('dc-envoyer').style.display = plein ? '' : 'none'; $('dc-micro').style.display = plein ? 'none' : '';
   }
   window.depOuvrirEspaceDiscussion = function(c){
-    ecran(); demarrer();
+    ecran(); demarrer(); if(!ecranOuvert()) onglet = 'discussions';   // on garde l'onglet si on y est déjà (ex. rappeler depuis Appels)
     try{ goTo('s-discussion'); }catch(e){ console.error(e); }
     if(c) ouvrirConv(c); else { fermerConv(); rendre(true); }
   };
@@ -327,15 +341,28 @@
     return '<span class="dc-ht">' + avatar(a, 34) + '<span class="dc-ht-t"><b>' + esc(nomDe(a)) + '</b><small' + (enLigne(a) ? ' class="on">● En ligne' : '>' + esc(depuis((presence[a] || {}).vu))) + '</small></span></span>';
   }
 
+  /* ---------- la barre du bas (Accueil · Discussions · Appels) ---------- */
+  var onglet = 'discussions';
+  function majBarre(){
+    [].forEach.call(document.querySelectorAll('#dc-barre [data-dc-tab]'), function(b){ b.classList.toggle('on', b.getAttribute('data-dc-tab') === onglet); });
+    var nd = totalNonLus(), na = 0;
+    try{ if(window._apManques) na = window._apManques(); }catch(e){}
+    var d = $('dc-bp-d'), a = $('dc-bp-a');
+    if(d){ d.textContent = nd > 99 ? '99+' : nd; d.style.display = nd ? '' : 'none'; }
+    if(a){ a.textContent = na > 99 ? '99+' : na; a.style.display = na && onglet !== 'appels' ? '' : 'none'; }
+  }
+
   /* ---------- affichage ---------- */
   function maj(){ sousTitre(); try{ rendre(false); }catch(e){} }
   function rendre(force, basEnBas){
     if(!ecranOuvert()) return;
     var z = $('dc-page'), box = $('dc-contenu'); if(!z || !box) return;
-    var t2 = $('dc-titre'); if(t2){ var th = conv ? enteteConv() : 'Discussion'; if(t2.innerHTML !== th) t2.innerHTML = th; }
+    majBarre();
+    var appels = !conv && onglet === 'appels' && typeof window._apHistoriqueHtml === 'function';
+    var t2 = $('dc-titre'); if(t2){ var th = conv ? enteteConv() : (appels ? 'Appels' : 'Discussion'); if(t2.innerHTML !== th) t2.innerHTML = th; }
     var sc = $('s-discussion'); if(sc) sc.classList.toggle('dc-en-conv', !!conv);
-    var cw = $('dc-cherche-w'); if(cw) cw.style.display = conv ? 'none' : '';
-    var h = conv ? '<div class="dc-fil">' + convHtml() + '</div>' : listeHtml();
+    var cw = $('dc-cherche-w'); if(cw) cw.style.display = conv || appels ? 'none' : '';
+    var h = conv ? '<div class="dc-fil">' + convHtml() + '</div>' : (appels ? window._apHistoriqueHtml() : listeHtml());
     if(!force && z.getAttribute('data-sig') === h) return;
     var enBas = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
     z.setAttribute('data-sig', h); z.innerHTML = h;
@@ -990,6 +1017,19 @@
     + '.dc-flou-in.mien .dc-flou-bul{background:#0A84FF;color:#fff}'
     + '.dc-menu{background:var(--white,#fff);border-radius:16px;width:240px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.22)}'
     + '.dc-menu button{display:flex;justify-content:space-between;width:100%;border:0;border-bottom:1px solid var(--border,#eef1f5);background:transparent;color:var(--text,#111);padding:13px 15px;font:600 15px var(--font,inherit);cursor:pointer}.dc-menu button:last-child{border-bottom:0}.dc-menu button.rouge{color:#dc2626}';
+  var st2 = document.createElement('style');
+  st2.textContent = ''
+    + '.dc-barre{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));width:min(calc(100% - 24px),406px);z-index:60;gap:4px;padding:6px;border-radius:26px;background:rgba(248,249,251,.94);border:1px solid rgba(0,0,0,.07);box-shadow:0 10px 30px rgba(0,0,0,.18);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}'
+    + '#s-discussion.active:not(.dc-en-conv) .dc-barre{display:flex}'
+    + '.dc-barre button{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 7px;border:0;border-radius:20px;background:transparent;color:#555;font:700 11px/1 var(--font,-apple-system,sans-serif);cursor:pointer}'
+    + '.dc-barre button svg{width:23px;height:23px;fill:currentColor;fill-opacity:.15;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}'
+    + '.dc-barre button.on{background:#DDEBFF;color:#0A62CC}'
+    + '.dc-bp{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;color:#fff;font:800 10.5px/18px var(--font,sans-serif);font-style:normal;text-align:center}.dc-bp.bleu{background:#0A84FF}.dc-bp.rouge{background:#EF4444}'
+    + '#s-discussion:not(.dc-en-conv) .content{padding-bottom:110px}'
+    + 'body:has(#s-discussion.active:not(.dc-en-conv)) #lk-dock{display:none !important}'
+    + '@media (prefers-color-scheme:dark){html.look-v2:not([data-mode="light"]) .dc-barre{background:rgba(22,28,38,.92);border-color:rgba(255,255,255,.08)}html.look-v2:not([data-mode="light"]) .dc-barre button{color:#aab4c0}html.look-v2:not([data-mode="light"]) .dc-barre button.on{background:rgba(10,132,255,.22);color:#7cb8ff}}'
+    + 'html.look-v2[data-mode="dark"] .dc-barre{background:rgba(22,28,38,.92);border-color:rgba(255,255,255,.08)}html.look-v2[data-mode="dark"] .dc-barre button{color:#aab4c0}html.look-v2[data-mode="dark"] .dc-barre button.on{background:rgba(10,132,255,.22);color:#7cb8ff}';
+  document.head.appendChild(st2);
   document.head.appendChild(st);
 
   // Pour appels.js (appels vidéo / conférences) : ce dont il a besoin de la Discussion.
@@ -997,6 +1037,6 @@
     moi: moi, conv: function(){ return conv; }, pret: pret, membres: membres, nomDe: nomDe, nomConv: nomConv, estGroupe: estGroupe,
     avatar: avatar, avGroupe: avGroupe, collab: collab, enLigne: enLigne, esc: esc, toast: toast, maintenant: maintenant, TS: TS,
     ecrire: ecrire, rendre: function(){ try{ rendre(true); }catch(e){} }, ouvrir: function(c){ window.depOuvrirEspaceDiscussion(c); },
-    convPrivee: convPrivee
+    convPrivee: convPrivee, equipe: equipe, onglet: function(){ return onglet; }
   };
 })();

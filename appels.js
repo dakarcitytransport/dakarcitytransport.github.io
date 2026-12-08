@@ -175,6 +175,7 @@
     var r = db().ref('dct_appels/' + a.id + '/participants/' + moi());
     try{ r.onDisconnect().remove(); }catch(e){}
     r.set({ cam: !!vi, mic: true, le: TS() }).then(function(){
+      try{ db().ref('dct_appels/' + a.id + '/vus/' + moi()).set(true); }catch(e){}   // reste après l'appel (onglet Appels)
       if(appel !== a) return;
       a.refSig = db().ref('dct_appels/' + a.id + '/sig/' + moi());
       a.refSig.on('value', function(s){ if(appel === a) recevoir(a, s.val() || {}); });
@@ -298,7 +299,8 @@
       if(e === 'manque' && a.appelant && !a.manqueEnvoye){ a.manqueEnvoye = true; a.parts = {}; notifierAppel(a, true); }
       var champs = { etat: e };
       if(a.rejoint) champs.duree = Math.round((Date.now() - a.debut) / 1000);
-      try{ db().ref('dct_appels/' + a.id).update({ etat: e, fin: TS(), sig: null }); }catch(x){}
+      var fin = { etat: e, fin: TS(), sig: null }; if(champs.duree) fin.duree = champs.duree;
+      try{ db().ref('dct_appels/' + a.id).update(fin); }catch(x){}
       majMessage(a, champs);
     }
     fermerEcran();
@@ -599,8 +601,110 @@
     + '.ap-grille.duo{display:block}.ap-grille.duo .ap-tuile{position:absolute;inset:0 8px}.ap-grille.duo .ap-tuile.moi{inset:auto;right:18px;bottom:12px;width:108px;height:150px;z-index:2;box-shadow:0 6px 20px rgba(0,0,0,.5)}'
     + '.ap-grille.duo .ap-tuile.moi .ap-av .dc-av-w,.ap-grille.duo .ap-tuile.moi .ap-av .dc-av{width:54px !important;height:54px !important;font-size:18px !important}.ap-grille.duo .ap-tuile.moi .ap-n{font-size:11px}'
     + '.ap-barre{display:flex;justify-content:space-around;padding:14px 8px max(18px,env(safe-area-inset-bottom))}.ap-barre .ap-rond i{width:56px;height:56px}.ap-barre .ap-rond i svg{width:24px;height:24px}'
-    + 'html.ap-en-appel body{overflow:hidden}';
+    + 'html.ap-en-appel body{overflow:hidden}'
+    + '.ap-h{cursor:pointer}.ap-h.rate .dc-l1 b{color:#EF4444}.ap-h .dc-l2{align-items:center}'
+    + '.ap-h-b{width:38px;height:38px;flex:none;border:0;border-radius:50%;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;margin-left:6px}'
+    + '.ap-h-b svg{width:22px;height:22px;fill:none;stroke:#0A84FF;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ap-h-b.vert{background:#22C55E}.ap-h-b.vert svg{stroke:#fff}'
+    + '.ap-h-jour{padding-top:12px}'
+    + '.ap-h-vide{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:48px 24px;color:var(--text3,#777)}.ap-h-vide svg{width:44px;height:44px;fill:none;stroke:#0A84FF;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-bottom:6px}.ap-h-vide b{color:var(--text,#111);font-size:16px}'
+    + '.ap-choix > span:first-child{flex:none}';
   document.head.appendChild(st);
+
+  /* ═════ Onglet « Appels » de la Discussion (12/12/2026) ═════
+     Cobey : « la petite barre en bas… sur WhatsApp… pour les appels manqués ».
+     Les 80 derniers appels (dct_appels), ceux qui me concernent ; manqués en rouge ; bouton pour rappeler.
+     « Vu » : dct_appels_vu/<ID> = moment où j'ai ouvert l'onglet (la pastille rouge compte les manqués d'après). */
+  var hist = {}, vuLe = 0, ecouteH = false;
+  function ecouterHistorique(){
+    var A = api(); if(ecouteH || !A || !A.pret() || !db()) return;
+    ecouteH = true;
+    try{
+      db().ref('dct_appels').limitToLast(80).on('value', function(s){ hist = s.val() || {}; try{ A.rendre(); }catch(e){} });
+      db().ref('dct_appels_vu/' + moi()).on('value', function(s){ vuLe = +s.val() || 0; try{ A.rendre(); }catch(e){} });
+    }catch(e){ ecouteH = false; }
+  }
+  setInterval(ecouterHistorique, 3000);
+  function lignesHist(){
+    var A = api(), m = moi(), out = [];
+    Object.keys(hist).forEach(function(id){
+      var a = hist[id]; if(!a || !a.conv || !a.debut) return;
+      if(a.conv !== 'equipe' && A.membres(a.conv).indexOf(m) < 0) return;
+      var sortant = a.de === m, vus = a.vus || {}, etat = a.etat || 'fini';
+      var vieux = (maint() - (+a.debut || 0)) > 4 * 3600 * 1000;
+      var enCours = (etat === 'sonne' || etat === 'en_cours') && !vieux;
+      if(!enCours && (etat === 'sonne' || etat === 'en_cours')) etat = 'fini';
+      var pris = !!vus[m] || (!a.groupe && etat === 'fini');
+      var sorte = sortant ? 'sortant' : enCours ? 'cours' : pris ? 'entrant' : ((a.refus || {})[m] ? 'refuse' : 'manque');
+      if(a.groupe && !sortant && sorte === 'manque' && etat === 'fini' && !Object.keys(vus).length) sorte = 'manque';
+      out.push({ id: id, a: a, sorte: sorte, etat: etat, le: +a.debut });
+    });
+    out.sort(function(x, y){ return y.le - x.le; });
+    return out;
+  }
+  window._apManques = function(){
+    return lignesHist().filter(function(l){ return l.sorte === 'manque' && l.le > vuLe; }).length;
+  };
+  window._apVu = function(){ try{ db().ref('dct_appels_vu/' + moi()).set(TS()); }catch(e){} vuLe = maint(); };
+  function jourDe(ts){
+    var d = new Date(ts), a = new Date(maint()); a.setHours(0, 0, 0, 0);
+    var j = Math.round((a - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+    if(j <= 0) return 'Aujourd’hui'; if(j === 1) return 'Hier';
+    try{ return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); }catch(e){ return ''; }
+  }
+  window._apHistoriqueHtml = function(){
+    var A = api(), m = moi();
+    var h = '<button type="button" class="dc-nv-grp" id="ap-nv"><span class="dc-grp" style="width:34px;height:34px"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>Nouvel appel</button>';
+    var L = lignesHist();
+    if(!L.length) return h + '<div class="ap-h-vide">' + ICO.tel + '<b>Pas encore d’appel</b><span>Les appels passés et reçus s’afficheront ici.</span></div>';
+    var jour = '';
+    h += '<div class="dc-liste ap-hist">' + L.map(function(l){
+      var a = l.a, j = jourDe(l.le), t = '';
+      if(j !== jour){ jour = j; t = '<div class="dc-sec ap-h-jour">' + esc(j.charAt(0).toUpperCase() + j.slice(1)) + '</div>'; }
+      var nom = a.groupe ? A.nomConv(a.conv) : A.nomDe(a.de === m ? A.membres(a.conv).filter(function(x){ return x !== m; })[0] : a.de);
+      var av = a.conv === 'equipe' ? '<span class="dc-grp" style="width:50px;height:50px"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>' : a.groupe ? A.avGroupe(a.conv, 50) : A.avatar(a.de === m ? A.membres(a.conv).filter(function(x){ return x !== m; })[0] : a.de, 50);
+      var type = a.groupe ? 'Conférence' + (a.video ? ' vidéo' : '') : (a.video ? 'vidéo' : 'audio');
+      var d = +a.duree || 0, nb = Object.keys(a.vus || {}).length;
+      var detail = l.sorte === 'sortant' ? '↗ ' + (l.etat === 'manque' ? 'Pas de réponse' : l.etat === 'refuse' ? 'Refusé' : type + (d ? ' · ' + dureeTexte(d) : ''))
+        : l.sorte === 'cours' ? '● En cours · ' + type
+        : l.sorte === 'refuse' ? '↙ Refusé · ' + type
+        : l.sorte === 'manque' ? '↙ Manqué · ' + type + (a.groupe ? ' · ' + A.nomDe(a.de) : '')
+        : '↙ ' + type + (d ? ' · ' + dureeTexte(d) : '');
+      if(a.groupe && nb > 1 && l.sorte !== 'manque') detail += ' · ' + nb + ' pers.';
+      var hr = ''; try{ hr = new Date(l.le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }catch(e){}
+      var bouton = l.sorte === 'cours' ? '<button type="button" class="ap-h-b vert" data-ap-rejoindre="' + esc(l.id) + '" aria-label="Rejoindre">' + ICO.tel + '</button>'
+        : '<button type="button" class="ap-h-b" data-ap-h-rappel="' + esc(a.conv) + '|' + (a.video ? '1' : '0') + '" aria-label="Rappeler">' + (a.video ? ICO.cam : ICO.tel) + '</button>';
+      return t + '<div class="dc-ligne ap-h' + (l.sorte === 'manque' ? ' rate' : '') + '" role="button" tabindex="0" data-dc-conv="' + esc(a.conv) + '" data-dc-nom="' + esc(String(nom).toLowerCase()) + '">' + av
+        + '<span class="dc-mil"><span class="dc-l1"><b>' + esc(nom) + '</b><small>' + esc(hr) + '</small></span><span class="dc-l2"><small>' + esc(detail) + '</small>' + bouton + '</span></span></div>';
+    }).join('') + '</div>';
+    return h;
+  };
+  // Choisir quelqu'un à appeler (le « Nouvel appel » de l'onglet).
+  function nouvelAppel(){
+    var A = api(), m = moi();
+    var gens = (A.equipe() || []).filter(function(c){ return c && c.id && c.id !== m; });
+    var v = document.createElement('div'); v.className = 'dc-voile';
+    v.innerHTML = '<div class="dc-feuille" role="dialog"><h3>Appeler</h3>'
+      + '<button type="button" class="ap-choix" data-ap-qui="equipe"><span>' + A.avGroupe('equipe', 42) + '</span><span><b>Toute l’équipe</b><small>Conférence</small></span></button>'
+      + gens.map(function(c){ return '<button type="button" class="ap-choix" data-ap-qui="' + esc(A.convPrivee(m, c.id)) + '"><span>' + A.avatar(c.id, 42) + '</span><span><b>' + esc(A.nomDe(c.id)) + '</b><small>' + (A.enLigne(c.id) ? 'En ligne' : '&nbsp;') + '</small></span></button>'; }).join('')
+      + '<button type="button" class="dc-annul" data-ap-qui="x">Annuler</button></div>';
+    document.body.appendChild(v);
+    v.addEventListener('click', function(e){
+      if(e.target === v) return v.remove();
+      var b = e.target.closest('[data-ap-qui]'); if(!b) return;
+      var c = b.getAttribute('data-ap-qui'); v.remove();
+      if(c !== 'x'){ A.ouvrir(c); setTimeout(menuAppel, 50); }
+    });
+  }
+  // Clics de l'onglet : capturés avant la Discussion (sinon toucher le bouton ouvrirait aussi la conversation).
+  document.addEventListener('click', function(e){
+    if(!e.target.closest) return;
+    if(e.target.closest('#ap-nv')){ e.stopPropagation(); nouvelAppel(); return; }
+    var rj = e.target.closest('.ap-hist [data-ap-rejoindre]'); if(rj){ e.stopPropagation(); rejoindre(rj.getAttribute('data-ap-rejoindre')); return; }
+    var b = e.target.closest('[data-ap-h-rappel]'); if(!b) return;
+    e.stopPropagation(); e.preventDefault();
+    var p = b.getAttribute('data-ap-h-rappel').split('|');
+    api().ouvrir(p[0]); setTimeout(function(){ lancer(p[1] === '1'); }, 50);
+  }, true);
 
   window._apEtat = function(){ return { appel: appel ? { id: appel.id, liens: Object.keys(appel.pcs || {}).map(function(id){ return id + ':' + appel.pcs[id].pc.iceConnectionState; }), rejoint: appel.rejoint, parts: Object.keys(appel.parts || {}), flux: Object.keys(appel.flux || {}), mic: appel.mic, cam: appel.cam } : null, entrant: entrant ? entrant.id : null }; };
 })();

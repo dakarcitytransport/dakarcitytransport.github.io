@@ -7686,3 +7686,10 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - La sonnerie dure maintenant 60 s (au lieu de 45 s), pour laisser le temps de se connecter.
 - Marche aussi quand l'appli était restée ouverte en arrière-plan (message du service worker).
 - Testé : appel qui sonne → écran Répondre + refus ; appel déjà manqué → conversation + message ; conférence terminée pendant l'affichage → écran fermé ; tappel, tdisc, tgroupe, balayage : aucune nouvelle erreur.
+
+## 12/12/2026 — v3.99.451 — Discussion : barre du bas « Accueil · Discussions · Appels »
+> « La petite barre en bas là, sur WhatsApp, on l'a pas nous… pour les appels manqués… Il faut faire la même barre mais adaptée à notre appli » — aperçu validé : « ok »
+- Dans la Discussion (liste), la barre de l'appli est remplacée par une barre à 3 boutons : **Accueil** (retour à l'accueil), **Discussions** (pastille bleue = messages non lus), **Appels** (pastille rouge = appels manqués pas encore vus). Cachée dans une conversation (place à la saisie).
+- Onglet **Appels** : les 80 derniers appels qui me concernent, par jour (Aujourd'hui, Hier…), ↗ sortant / ↙ entrant, durée, « Manqué » en rouge, « Refusé », « Pas de réponse », conférences (nombre de personnes), « En cours » avec bouton vert pour rejoindre. Bouton à droite = rappeler (audio ou vidéo, comme l'appel d'origine). Toucher la ligne = ouvrir la conversation ; le retour ramène à l'onglet Appels. « Nouvel appel » en haut : choisir une personne ou toute l'équipe.
+- Données : `dct_appels/<id>/vus/<ID>=true` (qui a pris l'appel, reste après l'appel) et `duree` (secondes) ajoutés ; `dct_appels_vu/<ID>` = moment où l'onglet Appels a été ouvert (pastille rouge).
+- Testé : barre visible et barre de l'appli cachée, pastille rouge puis effacée, lignes (manqué rouge, sortant, conférence, refusé, hier), ligne → conversation → retour sur Appels, rappeler (appel lancé), Nouvel appel, retour Discussions et Accueil ; tdisc, tappel, tnotif, tgroupe, tclient, tlook, balayage : aucune nouvelle erreur.
