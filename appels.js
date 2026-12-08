@@ -19,12 +19,14 @@
    - Appli ouverte : l'appel s'affiche tout de suite (écoute de dct_appel_sonne/<moi>), avec sonnerie.
      Appli fermée : notification (file dct_file_push ; le Worker v1.13.0, route POST /pousser, l'envoie tout de suite,
      sinon elle part au passage suivant du Worker, dans la minute).
-   - Sans réponse au bout de 45 s : « Appel manqué ».
+   - Sans réponse au bout de 60 s : « Appel manqué ».
+   - Toucher la notification (?ouvrir=appel-<id>) : après la connexion, on arrive droit sur « Répondre / Refuser »,
+     ou, si l'appel est fini entre-temps, dans la conversation avec le bouton « Rappeler » (window._apDepuisNotif).
    ═══════════════════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
   var WORKER = 'https://dct-notifications.eric-koy77.workers.dev';
-  var SONNE_MS = 45000;
+  var SONNE_MS = 60000;   // 60 s (12/12/2026) : laisse le temps de toucher la notification et de se connecter
   var ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
   var MAX_CONF = 4;
 
@@ -139,7 +141,7 @@
       var nom = A.nomDe(moi()), quoi = a.video ? 'vidéo' : 'audio';
       var titre = manque ? '📵 Appel manqué de ' + nom : (a.groupe ? (a.video ? '🎥 ' : '📞 ') + nom + ' lance une conférence' : (a.video ? '🎥 ' : '📞 ') + nom + ' t’appelle');
       var corps = manque ? 'Ouvre la Discussion pour le rappeler.' : (a.groupe ? A.nomConv(a.conv) + ' · touche pour rejoindre (' + quoi + ')' : 'Touche pour répondre (appel ' + quoi + ')');
-      var r = db().ref('dct_file_push').push({ titre: titre, corps: corps, sujet: 'appel-' + a.id, url: './dct-app.html?ouvrir=discussion',
+      var r = db().ref('dct_file_push').push({ titre: titre, corps: corps, sujet: 'appel-' + a.id, url: './dct-app.html?ouvrir=appel-' + encodeURIComponent(a.id),
         cibles: cibles, par: moi(), creeLe: Date.now(), envoye: false });
       if(r && r.key) pousserNotif(r.key);
     }catch(e){ console.error('appel : notification', e); }
@@ -315,7 +317,7 @@
     var n = maint();
     var ids = Object.keys(sonnes).filter(function(id){ var x = sonnes[id]; return x && (n - (+x.le || n)) < SONNE_MS + 15000; });
     Object.keys(sonnes).forEach(function(id){ if(ids.indexOf(id) < 0){ try{ db().ref('dct_appel_sonne/' + moi() + '/' + id).remove(); }catch(e){} } });
-    if(entrant && ids.indexOf(entrant.id) < 0){ fermerEntrant(); toast('📵 Appel manqué de ' + api().nomDe(entrant.de)); entrant = null; }
+    if(entrant && !entrant.notif && ids.indexOf(entrant.id) < 0){ fermerEntrant(); toast('📵 Appel manqué de ' + api().nomDe(entrant.de)); entrant = null; }
     if(entrant || !ids.length) return;
     var id = ids[0];
     if(appel){   // déjà en ligne : on ne dérange pas, on signale juste
@@ -340,7 +342,39 @@
       if(b.getAttribute('data-ap-e') === 'oui') repondre(); else refuser();
     });
   }
-  function fermerEntrant(){ stopSon(); var d = $('ap-entrant'); if(d) d.remove(); }
+  function fermerEntrant(){ stopSon(); var d = $('ap-entrant'); if(d) d.remove(); if(suiviNotif){ try{ suiviNotif.off(); }catch(e){} suiviNotif = null; } }
+
+  /* ═════ On vient de toucher la notification d'un appel (12/12/2026) ═════
+     Cobey : « quand je reçois un appel, je clique sur la notification, il faut que je rentre le code et tout… pour accéder à l'appel ».
+     Appelé juste après la connexion (departs.js, intention « appel-<id> ») : on ouvre la conversation, puis
+     - l'appel sonne encore (ou la conférence continue) → l'écran « Répondre / Refuser » tout de suite ;
+     - il est fini → on reste dans la conversation, où la ligne de l'appel porte « Rappeler ». */
+  var suiviNotif = null;
+  window._apDepuisNotif = function(id, essai){
+    if(!essai){ try{ if(typeof window.depOuvrirEspaceDiscussion === 'function') window.depOuvrirEspaceDiscussion(); }catch(e){} }
+    var A = api();
+    if(!A || !A.pret() || !db() || !moi()){ if((essai || 0) < 40) setTimeout(function(){ window._apDepuisNotif(id, (essai || 0) + 1); }, 250); return; }
+    if(appel && appel.id === id){ ecranAppel(); return; }
+    db().ref('dct_appels/' + id).once('value').then(function(s){
+      var i = s.val(); if(!i || !i.conv) return;
+      try{ A.ouvrir(i.conv); }catch(e){}
+      var vivant = (i.etat === 'sonne' || i.etat === 'en_cours') && !(i.refus || {})[moi()] && !(i.participants || {})[moi()];
+      if(!i.groupe && i.etat !== 'sonne') vivant = false;
+      if(!vivant){
+        if(i.de !== moi() && i.etat !== 'fini') toast('📵 Appel manqué de ' + A.nomDe(i.de) + ' · touche « Rappeler »');
+        return;
+      }
+      if(appel || entrant) return;
+      entrant = { id: id, de: i.de, conv: i.conv, video: !!i.video, groupe: !!i.groupe, notif: true };
+      montrerEntrant();
+      // L'appelant raccroche pendant qu'on regarde l'écran : on le ferme.
+      suiviNotif = db().ref('dct_appels/' + id + '/etat');
+      suiviNotif.on('value', function(e){
+        var et = e.val();
+        if(entrant && entrant.id === id && et !== 'sonne' && et !== 'en_cours'){ var de = entrant.de; entrant = null; fermerEntrant(); toast('📵 Appel manqué de ' + A.nomDe(de) + ' · touche « Rappeler »'); try{ A.rendre(); }catch(x){} }
+      });
+    }).catch(function(e){ console.error('appel : notification', e); });
+  };
   function refuser(){
     var e = entrant; if(!e) return; entrant = null; fermerEntrant();
     var u = {}; u['dct_appel_sonne/' + moi() + '/' + e.id] = null;

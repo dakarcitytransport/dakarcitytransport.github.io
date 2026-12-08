@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.148';
+var DEP_VERSION = 'v2.22.149';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -30238,6 +30238,13 @@ function _depAppliquerIntentionOuverture(){
     _depIntentionApresLogin = '';
     if(typeof window.depOuvrirEspaceDiscussion === 'function') window.depOuvrirEspaceDiscussion();
   }
+  // 12/12/2026 : la notification d'un appel mène droit à l'appel (« Répondre ») ou, s'il est fini, à « Rappeler » (appels.js).
+  else if(_depIntentionApresLogin.indexOf('appel-') === 0){
+    var idAppel = _depIntentionApresLogin.slice(6);
+    _depIntentionApresLogin = '';
+    if(typeof window._apDepuisNotif === 'function') window._apDepuisNotif(idAppel);
+    else if(typeof window.depOuvrirEspaceDiscussion === 'function') window.depOuvrirEspaceDiscussion();
+  }
 }
 window._depAppliquerIntentionOuverture = _depAppliquerIntentionOuverture;
 
@@ -30250,6 +30257,7 @@ try{
      l'appliquer ici tout de suite. */
   if(/[?&]ouvrir=planning\b/.test(window.location.search)) _depIntentionApresLogin = 'planning';
   else if(/[?&]ouvrir=discussion\b/.test(window.location.search)) _depIntentionApresLogin = 'discussion';
+  else { var mApp = /[?&]ouvrir=(appel-[^&]+)/.exec(window.location.search); if(mApp) _depIntentionApresLogin = decodeURIComponent(mApp[1]); }
 }catch(e){}
 
 try{
@@ -30268,6 +30276,10 @@ try{
       else if(e && e.data && e.data.dct === 'ouvrir' && e.data.cible === 'discussion'){
         if(window.currentUser && window.currentUser.id && typeof window.depOuvrirEspaceDiscussion === 'function') window.depOuvrirEspaceDiscussion();
         else _depIntentionApresLogin = 'discussion';
+      }
+      else if(e && e.data && e.data.dct === 'ouvrir' && typeof e.data.cible === 'string' && e.data.cible.indexOf('appel-') === 0){
+        _depIntentionApresLogin = e.data.cible;
+        if(window.currentUser && window.currentUser.id) _depAppliquerIntentionOuverture();
       }
     });
   }

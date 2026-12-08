@@ -7677,3 +7677,12 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Limite : sur certains réseaux mobiles très fermés, l'appel peut ne pas se connecter (pas de relais) → essayer en Wi-Fi.
 - Worker v1.13.0 : ne garde que `POST /pousser` (notification d'appel envoyée tout de suite). Facultatif : sans le recoller, la notification arrive dans la minute.
 - Testé : vidéo 320×240 et son reçus, sonnerie, refus, annulation, appel manqué (2 notifications), conférence à 3 connectée, départ d'un participant, conférence pleine.
+
+## 12/12/2026 — v3.99.450 (departs.js v2.22.149) — La notification d'appel mène droit à l'appel
+> « Quand je reçois un appel, je clique sur la notification, il faut que je rentre le code et tout… pour accéder à l'appel. » — puis « 2 et 3 oui »
+- La notification d'appel porte `?ouvrir=appel-<id>`. Après la connexion (code ou Face ID), on arrive directement sur l'écran « Répondre / Refuser » (dans la bonne conversation), sans passer par la Discussion.
+- Si l'appel est fini entre-temps : on arrive dans la conversation, avec la ligne « Appel manqué · Rappeler » et un message « Appel manqué de X · touche Rappeler ». Même chose pour la notification « Appel manqué ».
+- Si l'appelant raccroche pendant que l'écran est affiché : l'écran se ferme tout seul.
+- La sonnerie dure maintenant 60 s (au lieu de 45 s), pour laisser le temps de se connecter.
+- Marche aussi quand l'appli était restée ouverte en arrière-plan (message du service worker).
+- Testé : appel qui sonne → écran Répondre + refus ; appel déjà manqué → conversation + message ; conférence terminée pendant l'affichage → écran fermé ; tappel, tdisc, tgroupe, balayage : aucune nouvelle erreur.
