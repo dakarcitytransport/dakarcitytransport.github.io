@@ -7707,3 +7707,8 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
   - Données : `dct_appels/<id>/ens` (effacé à l'arrêt et à la fin de l'appel).
 - Limites : les fenêtres qui s'ouvrent par-dessus (ex. « Ce client part pour… Sénégal / Mali ») ne sont pas recopiées : chacun touche la sienne (on voit le doigt de l'autre). Pas encore fait : la mention « avec Issyaka » sur le client enregistré.
 - Testé (faux collègue dans la page) : bulle (son conservé), Ensemble → invitation, bandeau, écran publié (collecte, nouveau client), frappe envoyée et reçue, doigt posé sur la bonne case + onde, suivre l'écran de l'autre (fiche, formulaire), écran non suivi, Enregistrer bloqué puis permis après « Prendre la main », Arrêter, raccrocher (tout effacé) ; tappel, tnotif, onglet Appels, tdisc, balayage : aucune nouvelle erreur. **Pas encore testé entre deux vrais téléphones.**
+
+## 12/12/2026 — v3.99.453 — Pendant que ça sonne : message + compte à rebours
+> « Quand on lance un appel ça sera bien de mettre un message du type "attends que Issyaka ouvre l'application pour décrocher", avec un compte à rebours de la sonnerie qui sonne »
+- Sur l'écran de celui qui appelle, tant que personne n'a décroché : « Attends qu'Issyaka ouvre l'appli pour décrocher » (s'il n'est pas dans l'appli) ou « Ça sonne chez Samba… » (s'il y est), en conférence « Attends que les autres ouvrent l'appli pour rejoindre », avec un grand compte à rebours (60 s) « avant pas de réponse ». Disparaît dès que l'autre décroche. La bulle d'appel montre aussi « ⏳ 0:57 ».
+- Testé : hors ligne / en ligne, bulle, disparition à la réponse ; tappel, tens : aucune erreur.

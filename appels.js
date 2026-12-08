@@ -114,6 +114,7 @@
       var info = { conv: c, de: moi(), video: !!video, groupe: !!groupe, debut: TS(), etat: 'sonne' };
       var a = { id: id, conv: c, video: !!video, groupe: !!groupe, appelant: true, invites: invites };
       ouvrirAppel(a, stream);
+      a.tickS = setInterval(majStatut, 500);
       ref.set(info).then(function(){
         var titre = (video ? '🎥 ' : '📞 ') + (groupe ? 'Conférence' : 'Appel') + (video ? ' vidéo' : '');
         return A.ecrire({ type: 'appel', texte: titre, appel: { id: id, video: !!video, groupe: !!groupe, etat: 'sonne' } }, titre, null, c);
@@ -126,6 +127,7 @@
         invites.forEach(function(m){ try{ db().ref('dct_appel_sonne/' + m + '/' + id).onDisconnect().remove(); }catch(e){} });
         notifierAppel(a, false);
         a.tSonne = setTimeout(function(){ finSonnerie(a); }, SONNE_MS);
+        a.finSonne = Date.now() + SONNE_MS; majStatut();   // compte à rebours affiché (12/12/2026)
         connecter(a);
       }).catch(function(e){ console.error('appel', e); toast('❌ Appel impossible : ' + ((e && e.message) || 'erreur')); raccrocher(); });
     }).catch(erreurMedia);
@@ -268,7 +270,7 @@
       if(a.tSonne && !a.groupe){ clearTimeout(a.tSonne); retirerSonneries(a); }
       db().ref('dct_appels/' + a.id + '/etat').set('en_cours');
       majMessage(a, { etat: 'en_cours' });
-      a.tick = setInterval(majStatut, 1000);
+      a.tick = setInterval(majStatut, 1000); clearInterval(a.tickS);
     }
     if(a.rejoint && !a.groupe && !ids.length){ raccrocher('fini'); return; }   // à deux : l'autre a raccroché
     majGrille(); majStatut();
@@ -284,7 +286,7 @@
   function raccrocher(etat){
     var a = appel; if(!a) return;
     appel = null; stopSon();
-    clearTimeout(a.tSonne); clearInterval(a.tick);
+    clearTimeout(a.tSonne); clearInterval(a.tick); clearInterval(a.tickS);
     try{ if(a.refParts) a.refParts.off(); }catch(e){}
     try{ if(a.refRefus) a.refRefus.off(); }catch(e){}
     try{ if(a.refSig) a.refSig.off(); }catch(e){}
@@ -425,6 +427,7 @@
     var a = appel, A = api(); if(!a) return;
     var d = document.createElement('div'); d.className = 'ap-ecran'; d.id = 'ap-ecran';
     d.innerHTML = '<div class="ap-top"><button type="button" class="ap-red" data-ap="reduire" aria-label="Réduire l’appel">' + ICO.reduire + '</button><div class="ap-top-t"><b>' + esc(A.nomConv(a.conv)) + '</b><small id="ap-statut"></small></div><span class="ap-badge">DCT</span></div>'
+      + '<div class="ap-attente" id="ap-attente" style="display:none"></div>'
       + '<div class="ap-grille" id="ap-grille"></div>'
       + '<div class="ap-barre">'
       + '<button type="button" class="ap-rond" data-ap="mic"><i class="gris">' + ICO.mic + '</i>Micro</button>'
@@ -487,7 +490,21 @@
     var liens = Object.keys(a.pcs || {}).map(function(id){ return a.pcs[id].pc.iceConnectionState; });
     if(a.rejoint && liens.length && liens.every(function(x){ return /checking|new/.test(x); })) t = 'Connexion…';
     if(e.textContent !== t) e.textContent = t;
-    var bt = $('ap-b-t'); if(bt){ var tb = a.rejoint ? duree((Date.now() - a.debut) / 1000) : '…'; if(bt.textContent !== tb) bt.textContent = tb; }
+    /* Pendant que ça sonne : « Attends qu'Issyaka ouvre l'appli pour décrocher » + compte à rebours (Cobey, 12/12/2026). */
+    var reste = a.appelant && !a.rejoint && a.finSonne ? Math.max(0, Math.ceil((a.finSonne - Date.now()) / 1000)) : -1;
+    var at = $('ap-attente');
+    if(at){
+      if(reste < 0){ if(at.style.display !== 'none') at.style.display = 'none'; }
+      else {
+        var A = api(), inv = a.invites || [], h;
+        if(a.groupe) h = 'Attends que les autres ouvrent l’appli pour rejoindre';
+        else { var p = String(A.nomDe(inv[0]) || '').split(' ')[0]; h = A.enLigne(inv[0]) ? 'Ça sonne chez ' + p + '…' : 'Attends ' + (/^[aeiouyhàâéèêîïôû]/i.test(p) ? 'qu’' : 'que ') + p + ' ouvre l’appli pour décrocher'; }
+        var ht = '<span>' + esc(h) + '</span><b>' + duree(reste) + '</b><small>avant « pas de réponse »</small>';
+        if(at.getAttribute('data-h') !== ht){ at.setAttribute('data-h', ht); at.innerHTML = ht; }
+        at.style.display = '';
+      }
+    }
+    var bt = $('ap-b-t'); if(bt){ var tb = a.rejoint ? duree((Date.now() - a.debut) / 1000) : (reste >= 0 ? '⏳ ' + duree(reste) : '…'); if(bt.textContent !== tb) bt.textContent = tb; }
   }
   function majGrille(){
     var a = appel, g = $('ap-grille'), A = api(); if(!a || !g || !A) return;
@@ -649,6 +666,8 @@
     + '.ap-barre{display:flex;justify-content:space-around;padding:14px 8px max(18px,env(safe-area-inset-bottom))}.ap-barre .ap-rond i{width:56px;height:56px}.ap-barre .ap-rond i svg{width:24px;height:24px}'
     + 'html.ap-en-appel body{overflow:hidden}'
     + '.ap-ecran.reduit{display:none}'
+    + '.ap-attente{position:absolute;left:50%;top:calc(max(14px,env(safe-area-inset-top)) + 64px);transform:translateX(-50%);z-index:3;width:min(calc(100% - 32px),360px);display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;padding:12px 14px;border-radius:18px;background:rgba(0,0,0,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}'
+    + '.ap-attente span{font-size:15px;font-weight:700;line-height:1.3}.ap-attente b{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:4px}.ap-attente small{font-size:12px;opacity:.7}'
     + '.ap-red{width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;margin-right:10px;cursor:pointer;flex:none}.ap-red svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}'
     + '.ap-top{justify-content:flex-start}.ap-top .ap-top-t{flex:1}'
     + '.ap-bulle{position:fixed;right:12px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px);z-index:99990;width:84px;padding:10px 0 8px;border-radius:20px;background:linear-gradient(160deg,#334155,#1e293b);box-shadow:0 8px 22px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;gap:5px;color:#fff;cursor:pointer}'
