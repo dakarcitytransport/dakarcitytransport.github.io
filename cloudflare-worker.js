@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════
    DCT — L'ENVOYEUR DE NOTIFICATIONS
-   v1.12.1 · 08/11/2026
+   v1.13.0 · 11/12/2026
 
    Ce fichier ne fait PAS partie du site. Il se colle chez Cloudflare, et
    il y tourne tout seul, une fois par minute. C'est lui qui envoie
@@ -54,6 +54,16 @@
      FIREBASE_PRIVATE_KEY  le « private_key » du compte de service — À
                             GARDER SECRÈTE, type « Secret » (voir v1.7.0
                             ci-dessous pour comment l'obtenir)
+
+   ── v1.13.0 (11/12/2026) : APPELS VIDÉO ET CONFÉRENCES ──
+   Deux variables de plus (Settings → Variables and Secrets), données par
+   Cloudflare dans « Realtime » → « Serverless SFU » → « Create » :
+     CALLS_APP_ID          l'« App ID » (Text)
+     CALLS_APP_TOKEN       l'« App Secret » — À GARDER SECRET, type « Secret »
+   Route POST /appel : l'appli (connectée, jeton Firebase de l'équipe) demande
+   ici d'ouvrir / régler sa liaison vidéo ; la clé ne quitte jamais le Worker.
+   Route POST /pousser : envoie TOUT DE SUITE une notification déjà mise dans
+   la file (un appel ne peut pas attendre la minute suivante).
    ═══════════════════════════════════════════════════════════ */
 
 const BASE = 'https://dakar-collecte-default-rtdb.europe-west1.firebasedatabase.app';
@@ -797,11 +807,20 @@ async function traiteClassement(env, io, maintenant){
 
 /* ─── Le travail, une fois par minute ─── */
 
-async function vider(env){
+async function vider(env, seulement){
   const journal = { traites:0, envois:0, echecs:0, oublies:0 };
 
-  const file = await lire('dct_file_push', env);
-  const aFaire = Object.keys(file).filter(k => file[k] && !file[k].envoye);
+  let file;
+  if(seulement){
+    // v1.13.0 : une seule notification, tout de suite (appel). On la marque
+    // « envoyée » AVANT de l'envoyer : le passage de chaque minute ne la
+    // renverra pas une deuxième fois.
+    const une = await lire('dct_file_push/' + seulement, env);
+    if(!une || une.envoye) return journal;
+    await ecrire('dct_file_push/' + seulement, { envoye:true, envoyeLe: Date.now() }, env);
+    file = { [seulement]: une };
+  } else file = await lire('dct_file_push', env);
+  const aFaire = Object.keys(file).filter(k => file[k] && (seulement || !file[k].envoye));
   if(!aFaire.length) return journal;
 
   const tels = await lire('dct_push', env);
@@ -847,6 +866,61 @@ async function vider(env){
     journal.traites++;
   }
   return journal;
+}
+
+/* ─── APPELS (v1.13.0 · 11/12/2026) ───
+   Cobey : « est-ce qu'on peut faire des appels vidéo et des appels en multiple, des conférences ? »
+   La vidéo passe par le service « Realtime SFU » de Cloudflare : chaque téléphone y envoie sa caméra / son micro
+   et y récupère ceux des autres. Ici, on vérifie que la demande vient bien d'un membre de l'équipe connecté
+   (son jeton Firebase ouvre la base), puis on transmet à Cloudflare avec la clé secrète. */
+const CALLS_API = 'https://rtc.live.cloudflare.com/v1/apps/';
+const _jetonsOk = new Map();
+async function jetonEquipeValide(jeton){
+  if(!jeton || typeof jeton !== 'string' || jeton.length > 4000) return false;
+  const deja = _jetonsOk.get(jeton);
+  if(deja && deja > Date.now()) return true;
+  const r = await fetch(BASE + '/dct_config/look.json?auth=' + encodeURIComponent(jeton));
+  if(r.status !== 200) return false;
+  if(_jetonsOk.size > 500) _jetonsOk.clear();
+  _jetonsOk.set(jeton, Date.now() + 10 * 60 * 1000);
+  return true;
+}
+const APPEL_OPS = {
+  nouvelle: { methode:'POST', chemin: () => '/sessions/new' },
+  pousser : { methode:'POST', chemin: sid => '/sessions/' + sid + '/tracks/new' },
+  tirer   : { methode:'POST', chemin: sid => '/sessions/' + sid + '/tracks/new' },
+  renego  : { methode:'PUT',  chemin: sid => '/sessions/' + sid + '/renegotiate' },
+  fermer  : { methode:'PUT',  chemin: sid => '/sessions/' + sid + '/tracks/close' }
+};
+async function traiterAppel(request, env, chemin){
+  if(request.method === 'OPTIONS') return new Response(null, { status:204, headers: enteteCors(request) });
+  if(request.method !== 'POST') return repJson({ erreur:'méthode' }, 405, request);
+  const origine = request.headers.get('Origin') || '';
+  if(origine && AUTH_ORIGINES.indexOf(origine) === -1) return repJson({ erreur:'origine' }, 403, request);
+  let corps;
+  try{ corps = await request.json(); }catch(e){ return repJson({ erreur:'invalide' }, 400, request); }
+  if(!corps || typeof corps !== 'object') return repJson({ erreur:'invalide' }, 400, request);
+  if(!(await jetonEquipeValide(corps.jeton))) return repJson({ erreur:'connexion' }, 401, request);
+
+  if(chemin === '/pousser'){
+    const id = String(corps.id || '');
+    if(!/^[A-Za-z0-9_-]{1,40}$/.test(id)) return repJson({ erreur:'invalide' }, 400, request);
+    return repJson(await vider(env, id), 200, request);
+  }
+
+  if(!env.CALLS_APP_ID || !env.CALLS_APP_TOKEN) return repJson({ erreur:'non_configure' }, 503, request);
+  const op = APPEL_OPS[corps.op];
+  if(!op) return repJson({ erreur:'invalide' }, 400, request);
+  const sid = String(corps.sid || '');
+  if(corps.op !== 'nouvelle' && !/^[A-Za-z0-9_-]{1,100}$/.test(sid)) return repJson({ erreur:'invalide' }, 400, request);
+  const r = await fetch(CALLS_API + env.CALLS_APP_ID + op.chemin(sid), {
+    method: op.methode,
+    headers: { 'Authorization': 'Bearer ' + env.CALLS_APP_TOKEN, 'Content-Type': 'application/json' },
+    body: corps.op === 'nouvelle' ? undefined : JSON.stringify(corps.corps || {})
+  });
+  const texte = await r.text();
+  return new Response(texte, { status: r.status,
+    headers: Object.assign({ 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'no-store' }, enteteCors(request)) });
 }
 
 /* ─── LAISSEZ-PASSER FIREBASE (v1.8.0, 03/11/2026) ───
@@ -1135,6 +1209,10 @@ export default {
   // attendre la minute suivante.
   async fetch(request, env){
     const chemin = new URL(request.url).pathname;
+    if(chemin === '/appel' || chemin === '/pousser'){
+      try{ return await traiterAppel(request, env, chemin); }
+      catch(e){ console.error('DCT appel :', e); return repJson({ erreur:'serveur' }, 500, request); }
+    }
     if(chemin === '/auth'){
       try{ return await traiterAuth(request, env); }
       catch(e){ console.error('DCT auth :', e); return repJson({ erreur:'serveur' }, 500, request); }
@@ -1159,4 +1237,5 @@ export default {
 export { chiffrer, jeton, b64urlVersOctets, octetsVersB64url, vider,
          plProchainsDimanches, plDatesCles, traitePlanning, jetonAuth,
          jetonPersonnalise, verifierIdentite, traiterAuth,
-         clMessagePerso, clMessageRecap, parisMaintenant, traiteClassement, CL_PHRASES, CL_MX_PERSO, CL_MX_DEB, clInfo };
+         clMessagePerso, clMessageRecap, parisMaintenant, traiteClassement, CL_PHRASES, CL_MX_PERSO, CL_MX_DEB, clInfo,
+         traiterAppel };

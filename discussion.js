@@ -367,7 +367,7 @@
     u['dct_chat_dernier/' + c + '/le'] = now;
     u['dct_chat_dernier/' + c + '/sys'] = m.type === 'sys' || m.type === 'appel' ? true : null;
     u['dct_chat_dernier/' + c + '/n'] = INC() || ((+(dernier[c] || {}).n || 0) + 1);
-    return db.ref().update(u).then(function(){ notifier(c, resume); })
+    return db.ref().update(u).then(function(){ if(m.type !== 'appel') notifier(c, resume); return k; })
       .catch(function(e){ toast('❌ Message non envoyé : ' + ((e && e.message) || 'refusé')); throw e; });
   }
 
@@ -991,4 +991,12 @@
     + '.dc-menu{background:var(--white,#fff);border-radius:16px;width:240px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.22)}'
     + '.dc-menu button{display:flex;justify-content:space-between;width:100%;border:0;border-bottom:1px solid var(--border,#eef1f5);background:transparent;color:var(--text,#111);padding:13px 15px;font:600 15px var(--font,inherit);cursor:pointer}.dc-menu button:last-child{border-bottom:0}.dc-menu button.rouge{color:#dc2626}';
   document.head.appendChild(st);
+
+  // Pour appels.js (appels vidéo / conférences) : ce dont il a besoin de la Discussion.
+  window._dcApi = {
+    moi: moi, conv: function(){ return conv; }, pret: pret, membres: membres, nomDe: nomDe, nomConv: nomConv, estGroupe: estGroupe,
+    avatar: avatar, avGroupe: avGroupe, collab: collab, enLigne: enLigne, esc: esc, toast: toast, maintenant: maintenant, TS: TS,
+    ecrire: ecrire, rendre: function(){ try{ rendre(true); }catch(e){} }, ouvrir: function(c){ window.depOuvrirEspaceDiscussion(c); },
+    convPrivee: convPrivee
+  };
 })();
