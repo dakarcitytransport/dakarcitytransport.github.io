@@ -7603,3 +7603,12 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Avant : seuls le détail d'un container et le Dépôt d'attente cherchaient le nom du destinataire.
 - Collecte (liste des clients), Dépôt Dakar et France & Europe cherchent maintenant aussi le nom et le téléphone du destinataire (numéro tapé avec ou sans espaces). Textes des champs de recherche mis à jour.
 - Testé (Playwright) : « fatou », « 77 555 », « 775556 », « ibou » retrouvent le bon client dans les 3 recherches ; un mot absent ne renvoie rien ; aucune erreur.
+## 08/12/2026 — v3.99.439 (departs.js v2.22.147) — Case « Discussion » : chat de l'équipe + qui est dans l'appli
+- Cobey : « C'est possible de créer un chat dans l'application et voir les personnes qui sont en ligne ou pas » ; « le point vert signifie qu'elle est dans l'appli maintenant […] qu'elle est joignable » ; « ok fais » (après l'aperçu).
+- Nouveau fichier `discussion.js`. Case DISCUSSION sur l'accueil (après France), visible par tout le monde : « ● N en ligne », non-lus, pastille rouge.
+- Liste : groupe « Toute l'équipe » en haut, puis « Dans l'appli maintenant » (point vert) et « Pas dans l'appli » (« vu il y a… »). Toucher une personne = message privé.
+- Point vert = appli ouverte à l'écran (signe de vie chaque minute ; écran éteint / appli en arrière-plan = plus vert).
+- Sous mon dernier message : « ✓ Envoyé », « ✓✓ Lu » (privé) ou « ✓✓ Lu par … » (groupe).
+- Notification téléphone à chaque message pour ceux qui n'ont pas l'appli ouverte (arrive en ~1 min, par le Worker) ; la toucher ouvre la Discussion. Ceux qui ont l'appli ouverte ont un bandeau dans l'appli.
+- Firebase : `dct_presence/<ID>`, `dct_chat/<conv>`, `dct_chat_dernier/<conv>`, `dct_chat_lu/<ID>/<conv>` (conv = `equipe` ou `p_<ID1>_<ID2>`).
+- Testé (Playwright, faux Firebase) : liste, groupe, privé, non-lus, « Lu par », notification (cibles = hors ligne seulement), bandeau, texte HTML affiché tel quel, utilisateur terrain (AB) ; balayage des écrans sans erreur.

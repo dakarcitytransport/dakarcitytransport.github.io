@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.146';
+var DEP_VERSION = 'v2.22.147';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -3227,6 +3227,14 @@ function injecterEcrans(){
   +         '<div class="dep-case-ico">&#127757;</div>'
   +         '<div class="dep-case-tit" style="color:#1a237e;">FRANCE</div>'
   +         '<div class="dep-case-sub" id="dep-case-sub-fr">—</div>'
+  +       '</div>'
+  // 08/12/2026 — Discussion (Cobey : « créer un chat dans l'application et voir les personnes qui sont en ligne »),
+  // ouverte à tout le monde, toujours visible (hors DEP_CASES), voir discussion.js.
+  +       '<div class="dep-case" id="dep-case-discussion" style="background:#DCF3E6;position:relative;" onclick="depOuvrirEspaceDiscussion()">'
+  +         '<span class="dep-case-pas" id="dep-case-pas-discussion" style="display:none"></span>'
+  +         '<div class="dep-case-ico">&#128172;</div>'
+  +         '<div class="dep-case-tit" style="color:#0A7A45;">DISCUSSION</div>'
+  +         '<div class="dep-case-sub" id="dep-case-sub-discussion">&mdash;</div>'
   +       '</div>'
   // v1.19.50 : carré à part, ouvert à tout le monde (retour de Cobey du
   // 28/08/2026) — remplace l'ancien bouton "Inscrire un client au dépôt"
@@ -6139,6 +6147,7 @@ window.depRenderEspaces = function(){
   // Case À RAPPELER (rappels.js)
   try{ if(typeof window._rappelsSousTitre === 'function') window._rappelsSousTitre(); }catch(e){}
   try{ if(typeof window._ramadanSousTitre === 'function') window._ramadanSousTitre(); }catch(e){}
+  try{ if(typeof window._discussionSousTitre === 'function') window._discussionSousTitre(); }catch(e){}
 
   // Case DEVIS (v1.19.85)
   var sdv = $('dep-case-sub-devis');
@@ -30223,6 +30232,11 @@ function _depAppliquerIntentionOuverture(){
     _depIntentionApresLogin = '';
     depOuvrirEspacePlanning();
   }
+  // 08/12/2026 : une notification de la Discussion mène droit à la Discussion.
+  else if(_depIntentionApresLogin === 'discussion'){
+    _depIntentionApresLogin = '';
+    if(typeof window.depOuvrirEspaceDiscussion === 'function') window.depOuvrirEspaceDiscussion();
+  }
 }
 window._depAppliquerIntentionOuverture = _depAppliquerIntentionOuverture;
 
@@ -30234,6 +30248,7 @@ try{
      on se contente donc de mettre l'intention de côté, jamais de
      l'appliquer ici tout de suite. */
   if(/[?&]ouvrir=planning\b/.test(window.location.search)) _depIntentionApresLogin = 'planning';
+  else if(/[?&]ouvrir=discussion\b/.test(window.location.search)) _depIntentionApresLogin = 'discussion';
 }catch(e){}
 
 try{
@@ -30248,6 +30263,10 @@ try{
       if(e && e.data && e.data.dct === 'ouvrir' && e.data.cible === 'planning'){
         if(window.currentUser && window.currentUser.id) depOuvrirEspacePlanning();
         else _depIntentionApresLogin = 'planning';
+      }
+      else if(e && e.data && e.data.dct === 'ouvrir' && e.data.cible === 'discussion'){
+        if(window.currentUser && window.currentUser.id && typeof window.depOuvrirEspaceDiscussion === 'function') window.depOuvrirEspaceDiscussion();
+        else _depIntentionApresLogin = 'discussion';
       }
     });
   }
