@@ -7751,3 +7751,9 @@ Cobey : « Dans les réglages, dans données, remets à jour tout ça parce que 
 Cobey : « quand on fait un appel […] en visio et qu'on passe en travaillant ensemble, l'écran d'appel se met en petit […] on voit l'icône de l'autre collaborateur. Est-ce que c'est possible de voir la visio de l'autre collaborateur mais en petit ? Comme ça, on puisse quand même le voir. »
 - appels.js `majBulleVideo` (appelée chaque seconde par `majStatut`) : en appel vidéo, la bulle montre la vidéo de l'autre (en groupe : le premier dont la caméra est allumée). Caméra coupée → sa photo, comme avant. Toucher la bulle ramène à l'appel.
 - Testé (tappel, fausse caméra) : vidéo 320x240 dans la bulle, bascule photo / vidéo quand l'autre coupe / rallume sa caméra.
+
+## 08/12/2026 — v3.99.460 — Les têtes des collègues en ligne, sur l'accueil
+Cobey : « sur l'écran d'accueil […] voir apparaître les têtes des photos de profil des personnes qui sont connectées […] du style comme les bitmojis qu'on voit sur Snapchat […] si on voit un bitmoji d'une personne dans l'accueil, ça veut dire qu'il est connecté. » — « moi tu peux me mettre aussi » — « il y aura une animation de levée et descente, comme les bitmojis de Snapchat, ou ça va juste être des ronds ? […] les ronds, on les a déjà dans la discussion. » — « ok vas-y ». Aperçu : https://claude.ai/artifact/SNTnxgFZ9Z7nuN6cDYLQtm
+- Nouveau `tetes.js` : sur l'accueil seulement, une tête par personne en ligne (présence de la Discussion), moi en premier. Photo de profil en ovale (sinon initiales) + épaules à sa couleur, prénom au-dessus avec point vert.
+- La tête MONTE de derrière la barre du bas avec un rebond quand la personne arrive, bouge doucement, REDESCEND quand elle part. Toucher une tête → la conversation avec cette personne (la mienne → la Discussion).
+- Testé : arrivée / départ, clic → conversation, cachée hors accueil, balayage des écrans sans erreur.
