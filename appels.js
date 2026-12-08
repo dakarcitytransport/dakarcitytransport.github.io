@@ -2,25 +2,31 @@
    APPELS — audio, vidéo et conférences dans la Discussion (11/12/2026)
    Cobey : « est-ce qu'on peut faire des appels vidéo et des appels en multiple, des conférences ? »
 
-   Comment ça marche :
-   - Le son et l'image passent par le service « Realtime SFU » de Cloudflare : chaque téléphone y envoie
-     son micro / sa caméra (« pousser ») et y récupère ceux des autres (« tirer »). La clé Cloudflare reste
-     dans le Worker (cloudflare-worker.js, route POST /appel) : l'appli lui envoie son jeton Firebase.
-   - Tout le reste passe par Firebase :
+   Comment ça marche (version SANS Cloudflare, 11/12/2026 — Cobey : « Je ne mets pas de carte, c'est bon ») :
+   - Le son et l'image passent DIRECTEMENT d'un téléphone à l'autre (WebRTC « pair à pair »). Firebase sert
+     seulement à se trouver : chaque téléphone y dépose ses « coordonnées » (offre / réponse / chemins réseau)
+     pour l'autre, dans dct_appels/<id>/sig/<destinataire>. Gratuit, sans compte. Limites : sur certains réseaux
+     mobiles très fermés la liaison peut échouer (pas de relais) ; une conférence = 4 personnes au plus
+     (chaque téléphone envoie son image à chacun des autres).
+   - Pour chaque paire, c'est l'ID le plus petit (ordre alphabétique) qui fait l'offre : jamais deux offres croisées.
+   - Données Firebase :
        dct_appels/<id>            = { conv, de, video, groupe, debut, etat:'sonne'|'en_cours'|'fini'|'manque'|'refuse',
                                       k (clé du message dans le fil), fin,
-                                      participants:{ <ID>:{ sid, a, v, cam, mic, le } }, refus:{ <ID>:true } }
+                                      participants:{ <ID>:{ cam, mic, le } }, refus:{ <ID>:true },
+                                      sig:{ <destinataire>:{ <clé>:{ de, type:'offer'|'answer'|'ice', sdp | c } } } }
        dct_appel_sonne/<ID>/<id>  = { de, conv, video, groupe, le }   « ça sonne chez <ID> » (retiré à la réponse / fin)
        dct_chat/<conv>/<k>        = { type:'appel', appel:{ id, video, groupe, etat, duree } }   la ligne dans le fil
    - Appli ouverte : l'appel s'affiche tout de suite (écoute de dct_appel_sonne/<moi>), avec sonnerie.
-     Appli fermée : notification envoyée tout de suite (file dct_file_push + POST /pousser au Worker).
+     Appli fermée : notification (file dct_file_push ; le Worker v1.13.0, route POST /pousser, l'envoie tout de suite,
+     sinon elle part au passage suivant du Worker, dans la minute).
    - Sans réponse au bout de 45 s : « Appel manqué ».
    ═══════════════════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
   var WORKER = 'https://dct-notifications.eric-koy77.workers.dev';
   var SONNE_MS = 45000;
-  var ICE = [{ urls: 'stun:stun.cloudflare.com:3478' }];
+  var ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+  var MAX_CONF = 4;
 
   function api(){ return window._dcApi || null; }
   function $(id){ return document.getElementById(id); }
@@ -37,16 +43,6 @@
   function jeton(){
     try{ var u = firebase.auth().currentUser; if(u && u.getIdToken) return u.getIdToken(); }catch(e){}
     return Promise.reject(new Error('pas connecté'));
-  }
-  function sfu(op, sid, corps){
-    return jeton().then(function(j){
-      return fetch(WORKER + '/appel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jeton: j, op: op, sid: sid || '', corps: corps || {} }) });
-    }).then(function(r){
-      return r.json().catch(function(){ return {}; }).then(function(d){
-        if(!r.ok || d.errorCode || d.erreur){ var e = new Error(d.errorDescription || d.erreur || ('HTTP ' + r.status)); e.code = d.erreur || d.errorCode; throw e; }
-        return d;
-      });
-    });
   }
   function pousserNotif(id){
     jeton().then(function(j){ return fetch(WORKER + '/pousser', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jeton: j, id: id }) }); }).catch(function(){});
@@ -162,7 +158,7 @@
   }
 
   function ouvrirAppel(a, stream){
-    a.stream = stream; a.tires = {}; a.parMid = {}; a.flux = {}; a.parts = {}; a.file = Promise.resolve();
+    a.stream = stream; a.flux = {}; a.parts = {}; a.pcs = {};
     a.facing = 'user'; a.mic = true; a.cam = !!a.video; a.rejoint = false;
     appel = a;
     if(a.appelant) sonnerie('sortant');
@@ -170,70 +166,100 @@
     try{ api().rendre(); }catch(x){}
   }
 
-  // Liaison avec Cloudflare : nouvelle session, on pousse micro (+ caméra), puis on s'inscrit dans participants.
+  // On s'inscrit dans l'appel, puis on écoute : les participants, et les messages de mise en relation qui nous sont adressés.
   function connecter(a){
-    var pc = new RTCPeerConnection({ iceServers: ICE, bundlePolicy: 'max-bundle' });
-    a.pc = pc;
+    a.pcs = {}; a.sigVus = {}; a.chaine = Promise.resolve();
+    var vi = a.stream.getVideoTracks()[0];
+    var r = db().ref('dct_appels/' + a.id + '/participants/' + moi());
+    try{ r.onDisconnect().remove(); }catch(e){}
+    r.set({ cam: !!vi, mic: true, le: TS() }).then(function(){
+      if(appel !== a) return;
+      a.refSig = db().ref('dct_appels/' + a.id + '/sig/' + moi());
+      a.refSig.on('value', function(s){ if(appel === a) recevoir(a, s.val() || {}); });
+      a.refParts = db().ref('dct_appels/' + a.id + '/participants');
+      a.refParts.on('value', function(s){ if(appel === a){ a.parts = s.val() || {}; majParticipants(a); } });
+      if(a.appelant && !a.groupe){
+        a.refRefus = db().ref('dct_appels/' + a.id + '/refus');
+        a.refRefus.on('value', function(s){
+          var rf = s.val(); if(appel !== a || !rf || a.rejoint) return;
+          var qui = Object.keys(rf)[0]; stopSon(); toast('📵 ' + api().nomDe(qui) + ' a refusé l’appel'); raccrocher('refuse');
+        });
+      }
+      majStatut();
+    }).catch(function(e){ console.error('appel : inscription', e); toast('❌ Appel impossible : ' + ((e && e.message) || 'erreur')); raccrocher(a.appelant ? 'manque' : null); });
+  }
+  // La liaison directe avec une personne (une par personne).
+  function lien(a, id){
+    if(a.pcs[id]) return a.pcs[id];
+    var pc = new RTCPeerConnection({ iceServers: ICE });
+    var x = { pc: pc, attente: [], pret: false, echec: false }; a.pcs[id] = x;
+    a.stream.getTracks().forEach(function(t){ pc.addTrack(t, a.stream); });
+    pc.onicecandidate = function(e){ if(e.candidate && appel === a) envoyerSig(a, id, { type: 'ice', c: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate }); };
     pc.ontrack = function(e){
       if(appel !== a) return;
-      var mid = e.transceiver && e.transceiver.mid, qui = a.parMid[mid]; if(!qui) return;
-      var f = a.flux[qui] || (a.flux[qui] = new MediaStream());
+      var f = a.flux[id] || (a.flux[id] = new MediaStream());
       f.getTracks().filter(function(t){ return t.kind === e.track.kind; }).forEach(function(t){ f.removeTrack(t); });
       f.addTrack(e.track);
       majGrille();
     };
     pc.oniceconnectionstatechange = function(){
       if(appel !== a) return;
-      if(pc.iceConnectionState === 'failed'){ toast('⚠️ Connexion perdue'); raccrocher(); }
-      majStatut();
+      var st = pc.iceConnectionState;
+      if(st === 'failed' && !x.echec){ x.echec = true; toast('⚠️ Liaison impossible avec ' + api().nomDe(id) + ' : réseau trop fermé. Essayez en Wi-Fi.'); }
+      if(st === 'connected' || st === 'completed') x.echec = false;
+      majGrille(); majStatut();
     };
-    var tx = [];
-    var au = a.stream.getAudioTracks()[0], vi = a.stream.getVideoTracks()[0];
-    if(au) tx.push({ t: pc.addTransceiver(au, { direction: 'sendonly' }), nom: 'a' });
-    if(vi) tx.push({ t: pc.addTransceiver(vi, { direction: 'sendonly' }), nom: 'v' });
-    a.envoi = {}; tx.forEach(function(x){ a.envoi[x.nom] = x.t.sender; });
-    sfu('nouvelle').then(function(d){
-      if(appel !== a) throw new Error('fini');
-      a.sid = d.sessionId;
-      return pc.createOffer();
-    }).then(function(o){ return pc.setLocalDescription(o).then(function(){ return o; }); })
-    .then(function(o){
-      return sfu('pousser', a.sid, { sessionDescription: { type: 'offer', sdp: o.sdp },
-        tracks: tx.map(function(x){ return { location: 'local', mid: x.t.mid, trackName: x.nom }; }) });
-    }).then(function(d){
-      if(appel !== a) throw new Error('fini');
-      return pc.setRemoteDescription(new RTCSessionDescription(d.sessionDescription));
-    }).then(function(){
-      if(appel !== a) throw new Error('fini');
-      var r = db().ref('dct_appels/' + a.id + '/participants/' + moi());
-      try{ r.onDisconnect().remove(); }catch(e){}
-      return r.set({ sid: a.sid, a: au ? 'a' : '', v: vi ? 'v' : '', cam: !!vi, mic: true, le: TS() });
-    }).then(function(){
-      if(appel !== a) return;
-      a.refParts = db().ref('dct_appels/' + a.id + '/participants');
-      a.refParts.on('value', function(s){ if(appel === a){ a.parts = s.val() || {}; majParticipants(a); } });
-      if(a.appelant && !a.groupe){
-        a.refRefus = db().ref('dct_appels/' + a.id + '/refus');
-        a.refRefus.on('value', function(s){
-          var r = s.val(); if(appel !== a || !r || a.rejoint) return;
-          var qui = Object.keys(r)[0]; stopSon(); toast('📵 ' + api().nomDe(qui) + ' a refusé l’appel'); raccrocher('refuse');
-        });
-      }
-      majStatut();
-    }).catch(function(e){
-      if(e && e.message === 'fini') return;
-      console.error('appel : connexion', e);
-      toast(e && e.code === 'non_configure' ? '⚠️ Les appels ne sont pas encore activés (réglage Cloudflare à faire).'
-        : e && e.code === 'connexion' ? '⚠️ Reconnecte-toi à l’appli, puis réessaie.'
-        : '❌ Connexion de l’appel impossible : ' + ((e && e.message) || 'erreur'));
-      raccrocher(a.appelant ? 'manque' : null);
+    return x;
+  }
+  function envoyerSig(a, dest, m){
+    m.de = moi();
+    try{ db().ref('dct_appels/' + a.id + '/sig/' + dest).push(m); }catch(e){}
+  }
+  function recevoir(a, msgs){
+    Object.keys(msgs).sort().forEach(function(k){
+      if(a.sigVus[k]) return; a.sigVus[k] = 1;
+      var m = msgs[k];
+      try{ db().ref('dct_appels/' + a.id + '/sig/' + moi() + '/' + k).remove(); }catch(e){}
+      if(m && m.de) traiter(a, m);
     });
+  }
+  function traiter(a, m){
+    var x = lien(a, m.de), pc = x.pc;
+    a.chaine = a.chaine.then(function(){
+      if(appel !== a) return;
+      if(m.type === 'offer'){
+        return pc.setRemoteDescription({ type: 'offer', sdp: m.sdp }).then(function(){ x.pret = true; return viderAttente(x); })
+          .then(function(){ return pc.createAnswer(); })
+          .then(function(r){ return pc.setLocalDescription(r).then(function(){ envoyerSig(a, m.de, { type: 'answer', sdp: r.sdp }); }); });
+      }
+      if(m.type === 'answer'){
+        if(pc.signalingState !== 'have-local-offer') return;
+        return pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }).then(function(){ x.pret = true; return viderAttente(x); });
+      }
+      if(m.type === 'ice' && m.c){
+        if(!x.pret){ x.attente.push(m.c); return; }
+        return pc.addIceCandidate(m.c).catch(function(){});
+      }
+    }).catch(function(e){ console.error('appel : mise en relation avec ' + m.de, e); });
+  }
+  function viderAttente(x){ var l = x.attente; x.attente = []; return Promise.all(l.map(function(c){ return x.pc.addIceCandidate(c).catch(function(){}); })); }
+  function proposer(a, id){
+    var x = lien(a, id), pc = x.pc;
+    a.chaine = a.chaine.then(function(){
+      if(appel !== a) return;
+      return pc.createOffer().then(function(o){ return pc.setLocalDescription(o).then(function(){ envoyerSig(a, id, { type: 'offer', sdp: o.sdp }); }); });
+    }).catch(function(e){ console.error('appel : offre à ' + id, e); });
+  }
+  function fermerLien(a, id){
+    var x = a.pcs[id]; if(x){ try{ x.pc.close(); }catch(e){} delete a.pcs[id]; }
+    delete a.flux[id];
   }
 
   function majParticipants(a){
-    var ids = Object.keys(a.parts).filter(function(id){ return id !== moi() && a.parts[id] && a.parts[id].sid; });
-    ids.forEach(function(id){ var p = a.parts[id]; if(a.tires[id] !== p.sid){ a.tires[id] = p.sid; tirer(a, id, p); } });
-    Object.keys(a.flux).forEach(function(id){ if(!a.parts[id]){ delete a.flux[id]; delete a.tires[id]; } });
+    var ids = Object.keys(a.parts).filter(function(id){ return id !== moi() && a.parts[id]; });
+    // pour chaque paire, l'ID le plus petit fait l'offre ; l'autre attend (sa liaison se crée à l'arrivée de l'offre)
+    ids.forEach(function(id){ if(!a.pcs[id] && moi() < id) proposer(a, id); });
+    Object.keys(a.pcs).forEach(function(id){ if(!a.parts[id]) fermerLien(a, id); });
     if(ids.length && !a.rejoint){
       a.rejoint = true; a.debut = Date.now(); stopSon();
       if(a.tSonne && !a.groupe){ clearTimeout(a.tSonne); retirerSonneries(a); }
@@ -243,29 +269,6 @@
     }
     if(a.rejoint && !a.groupe && !ids.length){ raccrocher('fini'); return; }   // à deux : l'autre a raccroché
     majGrille(); majStatut();
-  }
-
-  // Récupérer le micro / la caméra d'un participant (Cloudflare propose, on accepte).
-  function tirer(a, id, p){
-    a.file = a.file.then(function(){
-      if(appel !== a) return;
-      var tracks = [];
-      if(p.a) tracks.push({ location: 'remote', sessionId: p.sid, trackName: p.a });
-      if(p.v) tracks.push({ location: 'remote', sessionId: p.sid, trackName: p.v });
-      if(!tracks.length) return;
-      return sfu('tirer', a.sid, { tracks: tracks }).then(function(d){
-        if(appel !== a) return;
-        (d.tracks || []).forEach(function(t){ if(t && t.mid && !t.errorCode) a.parMid[t.mid] = id; });
-        if(!d.requiresImmediateRenegotiation) return;
-        return a.pc.setRemoteDescription(new RTCSessionDescription(d.sessionDescription))
-          .then(function(){ return a.pc.createAnswer(); })
-          .then(function(r){ return a.pc.setLocalDescription(r).then(function(){ return r; }); })
-          .then(function(r){ return sfu('renego', a.sid, { sessionDescription: { type: 'answer', sdp: r.sdp } }); });
-      });
-    }).catch(function(e){
-      console.error('appel : récupérer ' + id, e);
-      if(appel === a && a.tires[id] === p.sid){ delete a.tires[id]; setTimeout(function(){ if(appel === a) majParticipants(a); }, 2500); }
-    });
   }
 
   function majMessage(a, champs){
@@ -281,8 +284,9 @@
     clearTimeout(a.tSonne); clearInterval(a.tick);
     try{ if(a.refParts) a.refParts.off(); }catch(e){}
     try{ if(a.refRefus) a.refRefus.off(); }catch(e){}
+    try{ if(a.refSig) a.refSig.off(); }catch(e){}
+    Object.keys(a.pcs || {}).forEach(function(id){ fermerLien(a, id); });
     try{ (a.stream ? a.stream.getTracks() : []).forEach(function(t){ t.stop(); }); }catch(e){}
-    try{ if(a.pc) a.pc.close(); }catch(e){}
     try{ db().ref('dct_appels/' + a.id + '/participants/' + moi()).remove(); }catch(e){}
     retirerSonneries(a);
     var restants = Object.keys(a.parts || {}).filter(function(id){ return id !== moi(); });
@@ -292,7 +296,7 @@
       if(e === 'manque' && a.appelant && !a.manqueEnvoye){ a.manqueEnvoye = true; a.parts = {}; notifierAppel(a, true); }
       var champs = { etat: e };
       if(a.rejoint) champs.duree = Math.round((Date.now() - a.debut) / 1000);
-      try{ db().ref('dct_appels/' + a.id).update({ etat: e, fin: TS() }); }catch(x){}
+      try{ db().ref('dct_appels/' + a.id).update({ etat: e, fin: TS(), sig: null }); }catch(x){}
       majMessage(a, champs);
     }
     fermerEcran();
@@ -355,6 +359,8 @@
     db().ref('dct_appels/' + id).once('value').then(function(s){
       var i = s.val();
       if(!i || i.etat === 'fini' || i.etat === 'manque' || i.etat === 'refuse'){ toast('📵 Cet appel est terminé.'); return; }
+      var deja = Object.keys(i.participants || {}).filter(function(p){ return p !== moi(); }).length;
+      if(deja >= MAX_CONF){ toast('📵 Conférence complète (' + MAX_CONF + ' personnes au plus).'); return; }
       return media(!!i.video).then(function(stream){
         if(appel){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
         var a = { id: id, conv: i.conv, video: !!i.video, groupe: !!i.groupe, appelant: false, k: i.k, invites: [] };
@@ -406,7 +412,8 @@
     var n = Object.keys(a.parts || {}).filter(function(id){ return a.parts[id]; }).length;
     var t = !a.rejoint ? (a.appelant ? (a.groupe ? 'En attente des autres…' : 'Ça sonne…') : 'Connexion…')
       : (a.groupe ? n + ' personne' + (n > 1 ? 's' : '') + ' · ' : '') + duree((Date.now() - a.debut) / 1000);
-    if(a.pc && a.rejoint && /checking|new/.test(a.pc.iceConnectionState)) t = 'Connexion…';
+    var liens = Object.keys(a.pcs || {}).map(function(id){ return a.pcs[id].pc.iceConnectionState; });
+    if(a.rejoint && liens.length && liens.every(function(x){ return /checking|new/.test(x); })) t = 'Connexion…';
     if(e.textContent !== t) e.textContent = t;
   }
   function majGrille(){
@@ -451,7 +458,9 @@
       var nv = s.getVideoTracks()[0]; if(appel !== a){ nv.stop(); return; }
       nv.enabled = a.cam;
       a.stream.removeTrack(vieux); a.stream.addTrack(nv); a.facing = sens;
-      if(a.envoi && a.envoi.v) a.envoi.v.replaceTrack(nv);
+      Object.keys(a.pcs || {}).forEach(function(id){
+        a.pcs[id].pc.getSenders().forEach(function(sd){ if(sd.track === vieux || (sd.track && sd.track.kind === 'video')){ try{ sd.replaceTrack(nv); }catch(e){} } });
+      });
       var v = document.querySelector('[data-ap-t="' + moi() + '"] video'); if(v){ v.srcObject = null; }
       majGrille();
     }).catch(function(e){ erreurMedia(e); });
@@ -559,5 +568,5 @@
     + 'html.ap-en-appel body{overflow:hidden}';
   document.head.appendChild(st);
 
-  window._apEtat = function(){ return { appel: appel ? { id: appel.id, sid: appel.sid, rejoint: appel.rejoint, parts: Object.keys(appel.parts || {}), flux: Object.keys(appel.flux || {}), mic: appel.mic, cam: appel.cam } : null, entrant: entrant ? entrant.id : null }; };
+  window._apEtat = function(){ return { appel: appel ? { id: appel.id, liens: Object.keys(appel.pcs || {}).map(function(id){ return id + ':' + appel.pcs[id].pc.iceConnectionState; }), rejoint: appel.rejoint, parts: Object.keys(appel.parts || {}), flux: Object.keys(appel.flux || {}), mic: appel.mic, cam: appel.cam } : null, entrant: entrant ? entrant.id : null }; };
 })();

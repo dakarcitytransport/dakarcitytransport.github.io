@@ -7668,3 +7668,12 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Son et image : Cloudflare Realtime SFU. Le Worker v1.13.0 (route `POST /appel`) vérifie le jeton Firebase de l'équipe puis transmet à Cloudflare avec la clé secrète.
 - **À FAIRE PAR COBEY** (sinon message « Les appels ne sont pas encore activés ») : 1) Cloudflare › Realtime › Serverless SFU › créer une application « DCT » ; 2) dans le Worker `dct-notifications` › Settings › Variables and Secrets : `CALLS_APP_ID` (Text) et `CALLS_APP_TOKEN` (Secret) ; 3) recoller `cloudflare-worker.js` v1.13.0 et Deploy.
 - Testé : faux Cloudflare dans le navigateur qui fait vraiment passer image et son (vidéo reçue 320×240 + son) : appel vidéo à deux, micro/caméra coupés, fin quand l'autre raccroche (durée), appel entrant + réponse, refus, appel annulé, raccroché avant réponse → manqué + 2 notifications poussées tout de suite, conférence à 3 (grille, partir sans couper les autres, ligne « Rejoindre ») ; Worker (jeton refusé, sid piégé, opération inconnue, non configuré, CORS) ; tdisc, tpart, tclient, tgroupe, tlook, balayage : aucune erreur. **Pas encore testé avec de vrais téléphones** : premier essai réel à faire avec Issyaka.
+
+## 11/12/2026 — v3.99.449 (cloudflare-worker.js v1.13.0) — Appels de téléphone à téléphone, sans Cloudflare
+> « Je ne mets pas de carte, c'est bon »
+- **Annule les étapes Cloudflare de la v3.99.448** : plus de Cloudflare Realtime, plus de `CALLS_APP_ID` / `CALLS_APP_TOKEN`, aucune carte bancaire.
+- Les appels passent maintenant directement d'un téléphone à l'autre (WebRTC). La mise en relation passe par la base : `dct_appels/<id>/sig/<ID>` (offre / réponse / ICE) ; pour chaque paire, le plus petit ID fait l'offre. Tout est effacé (`sig:null`) à la fin de l'appel.
+- Conférence limitée à **4 personnes** (chaque téléphone envoie son image à chacun). La 5e personne voit « conférence complète ».
+- Limite : sur certains réseaux mobiles très fermés, l'appel peut ne pas se connecter (pas de relais) → essayer en Wi-Fi.
+- Worker v1.13.0 : ne garde que `POST /pousser` (notification d'appel envoyée tout de suite). Facultatif : sans le recoller, la notification arrive dans la minute.
+- Testé : vidéo 320×240 et son reçus, sonnerie, refus, annulation, appel manqué (2 notifications), conférence à 3 connectée, départ d'un participant, conférence pleine.
