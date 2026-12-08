@@ -7618,3 +7618,9 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Barre du bas (V2 et V1) : « Suivi » remplacé par « Discussion », avec pastille des non-lus. Elle se cache dans une conversation (place à la zone de saisie).
 - Suivi live : nouvel onglet « 📍 Suivi live » dans la Collecte (à côté de Clients / Dispatch), ouvre le suivi de cette collecte ; bouton « ← Collecte » pour revenir (il n'existait pas en Collecte avant).
 - Testé (Playwright, faux Firebase, micro simulé) : photo, vocal, zoom, notifications « 📷 Photo » / « 🎤 Message vocal », barre du bas, onglet Suivi live et retour ; balayage des écrans sans erreur.
+## 10/12/2026 — v3.99.441 (departs.js v2.22.148) — Discussion en bleu azur + bouton « Envoyer à… »
+- Cobey : « on pourra mettre une couleur pour le chat qui serait propre au chat […] une couleur qui n'est pas encore utilisée » → aperçu de 4 couleurs → « Bleu azur c pas mal » ; « Okok ».
+- Tout ce qui touche à la Discussion passe en bleu azur (#0A84FF) : case de l'accueil, bouton de la barre du bas, pastilles, bulles, envoi, micro, photo. Le point « dans l'appli » reste vert.
+- Bouton « 💬 Envoyer à… » (en haut à droite) sur : facture (collecte, dépôt, France), container (Départ), collecte, tournée d'un camion, devis ; et dans la fiche d'un client à rappeler et sur chaque inscrit Ramadan.
+- On choisit une personne ou toute l'équipe, on ajoute un mot : le message arrive avec une carte « Ouvrir » qui ouvre le même écran. Le bouton retour ramène alors à la conversation. Sans accès à l'écran : « 🔒 Réservé ».
+- Testé (Playwright, faux Firebase) : envoi depuis la facture, cartes collecte / tournée / Ramadan, ouverture depuis le chat et retour, carte réservée ; photos, vocaux, barre du bas ; balayage des écrans sans erreur.

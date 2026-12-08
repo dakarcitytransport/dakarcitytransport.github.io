@@ -109,7 +109,7 @@
   };
   function carteHtml(r, rang){
     var e = etapeDe(r), et = ETAPES[e], attente = rang > NB_FUTS;
-    return '<div class="rm-carte' + (attente ? ' att' : '') + '">'
+    return '<div class="rm-carte' + (attente ? ' att' : '') + '" data-rm-carte="' + esc(r.id) + '">'
       + '<div class="rm-l1"><span class="rm-rang">' + (attente ? '<small>ATTENTE</small><b>' + (rang - NB_FUTS) + '</b>' : '<small>FÛT</small><b>' + rang + '</b><small>/ ' + NB_FUTS + '</small>') + '</span><b class="rm-nom">' + esc(nomAff(r)) + '</b></div>'
       + '<div class="rm-tel">📞 ' + esc(r.tel || '—') + (r.ville ? ' · 📍 ' + esc(r.ville) : '') + '</div>'
       + '<div class="rm-etapes">' + ETAPES.map(function(x, i){ return '<span class="rm-st' + (i <= e ? ' on' : '') + '"><span class="rm-pt' + (i <= e ? ' on' : '') + '" title="' + esc(x.lib) + '">' + x.ico + '</span><small>' + MOTS[i] + '</small></span>'; }).join('<i></i>') + '</div>'
@@ -119,6 +119,7 @@
       + (e === 0 && !attente ? '<button type="button" class="rm-btn" data-rm-donner="' + esc(r.id) + '">🛢️ Donner le fût vide</button>' : '')
       + '<div class="rm-bts"><button type="button" class="rm-btn g" data-rm-etape="' + esc(r.id) + '">Changer l’étape</button>'
       + '<button type="button" class="rm-btn g" data-rm-suppr="' + esc(r.id) + '">🗑️ Désistement</button></div>'
+      + (typeof window.dcPartager === 'function' ? '<button type="button" class="dc-env-b large" data-rm-partage="' + esc(r.id) + '">💬 Envoyer à…</button>' : '')
       + '</div>';
   }
   var MOTS = ['Inscrit', 'Fût remis', 'Récupéré', 'Container'];
@@ -215,6 +216,16 @@
     try{ window.depSetRamadanFut(true); }catch(e){}
     try{ var bk = document.querySelector('#s-dep-fut-vente .btn-back'); if(bk){ bk.onclick = function(){ window.depOuvrirEspaceRamadan(); }; bk.innerHTML = '&larr; Ramadan'; } }catch(e){}
   }
+  // 10/12/2026 : « Envoyer à… » (discussion.js) — la carte reçue rouvre la case Ramadan sur ce client.
+  function partager(id){
+    var r = data[id]; if(!r || typeof window.dcPartager !== 'function') return;
+    var rang = liste().map(function(x){ return x.id; }).indexOf(id) + 1;
+    window.dcPartager({ k: 'ramadan', id: id, ico: '🌙', titre: 'Offre Ramadan · ' + nomAff(r), sous: (rang > NB_FUTS ? 'Liste d’attente' : 'Fût ' + rang + ' / ' + NB_FUTS) + ' · ' + MOTS[etapeDe(r)] });
+  }
+  window._ramadanOuvrir = function(id){
+    window.depOuvrirEspaceRamadan(); filtre = ''; rendre(true);
+    setTimeout(function(){ var c = document.querySelector('[data-rm-carte="' + id + '"]'); if(!c){ toast('⚠️ Ce client n’est plus dans la liste.'); return; } c.scrollIntoView({ block: 'center' }); c.classList.add('dc-flash'); setTimeout(function(){ c.classList.remove('dc-flash'); }, 2500); }, 150);
+  };
   function supprimer(id){
     var r = data[id]; if(!r || !pret()) return;
     if(!window.confirm('Désistement de ' + nomAff(r) + ' (' + (r.tel || '') + ') ? Il sort de la liste (Corbeille 30 jours) et le premier en attente prend sa place.')) return;
@@ -230,7 +241,8 @@
     if(e.target && e.target.id === 'rm-filtre'){ filtre = e.target.value; rendre(true); }
   });
   document.addEventListener('click', function(e){
-    var t = e.target.closest ? e.target.closest('#rm-nouveau,[data-rm-f],[data-rm-etape],[data-rm-suppr],[data-rm-donner]') : null; if(!t) return;
+    var t = e.target.closest ? e.target.closest('#rm-nouveau,[data-rm-f],[data-rm-etape],[data-rm-suppr],[data-rm-donner],[data-rm-partage]') : null; if(!t) return;
+    if(t.hasAttribute('data-rm-partage')) return partager(t.getAttribute('data-rm-partage'));
     if(t.hasAttribute('data-rm-donner')) return donner(t.getAttribute('data-rm-donner'));
     if(t.id === 'rm-nouveau') return ouvrirInscription();
     if(t.hasAttribute('data-rm-f')){ filtre = t.getAttribute('data-rm-f'); return rendre(true); }

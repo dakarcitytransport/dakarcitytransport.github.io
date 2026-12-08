@@ -32,7 +32,7 @@ def uri_duo(d, fill=".30", sw="2"):
     corps = ''.join(c if c.startswith('<') else "<path d='%s'/>" % c for c in chemins)
     svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white' fill-opacity='%s' stroke='white' stroke-width='%s' stroke-linecap='round' stroke-linejoin='round'>%s</svg>" % (fill, sw, corps)
     return 'url("data:image/svg+xml,%s")' % urllib.parse.quote(svg, safe="/:='() ,")
-COUL = {'g':'#2e8f6a','o':'#d9892b','v':'#7a5cf0','r':'#e0583f','b':'#4a63d6'}
+COUL = {'a':'#0A84FF','g':'#2e8f6a','o':'#d9892b','v':'#7a5cf0','r':'#e0583f','b':'#4a63d6'}
 # 4 icônes redessinées de l'écran de connexion (maquette validée par Cobey le 05/11/2026)
 LOGIN_ICO = [
  ["<rect x='3' y='8' width='18' height='12' rx='4'/>","<path d='M9 8V7a3 3 0 0 1 3-3 3 3 0 0 1 3 3v1'/>","<path d='M3 13.5h5m8 0h5'/>","<rect x='9.5' y='11.8' width='5' height='3.4' rx='1.4'/>"],
@@ -40,7 +40,7 @@ LOGIN_ICO = [
  ["<rect x='2' y='6' width='12' height='9.5' rx='2.4'/>","<path d='M14 9.5h3.6a2 2 0 0 1 1.6.8l1.9 2.5a2 2 0 0 1 .4 1.2v1.5a1.5 1.5 0 0 1-1.5 1.5H14'/>","<circle cx='7' cy='17.5' r='2.3'/>","<circle cx='17' cy='17.5' r='2.3'/>"],
  ["<path d='M12 2.8 4.5 5.6v5.7c0 4.7 3.1 8.2 7.5 9.9 4.4-1.7 7.5-5.2 7.5-9.9V5.6z'/>","<rect x='9' y='10.5' width='6' height='4.7' rx='1.4'/>","<path d='M10.2 10.5V9.3a1.8 1.8 0 0 1 3.6 0v1.2'/>"],
 ]
-TEINTE = {'departs':'g','stockage':'o','client':'v','planning':'r','collecte':'g','france':'b','depot':'o','futs':'b','devis':'b','fm':'v','fid':'o','pa':'r','qr':'g','arch':'g','rapfin':'b','stats':'o','reglages':'g','mamadou':'o','annonce':'r','rappel':'r','ramadan':'v','discussion':'g'}
+TEINTE = {'departs':'g','stockage':'o','client':'v','planning':'r','collecte':'g','france':'b','depot':'o','futs':'b','devis':'b','fm':'v','fid':'o','pa':'r','qr':'g','arch':'g','rapfin':'b','stats':'o','reglages':'g','mamadou':'o','annonce':'r','rappel':'r','ramadan':'v','discussion':'a'}
 def uri(d):
     chemins = d if isinstance(d, (list, tuple)) else [d]      # une icône peut avoir plusieurs tracés
     corps = ''.join("<path d='%s'/>" % c for c in chemins)
@@ -966,8 +966,9 @@ html.look-v2 #lk-dock button.on{background:linear-gradient(145deg,#2fb27c,#1a8a5
 html.look-v2 #lk-dock button.on .lk-ic{fill-opacity:.32;filter:drop-shadow(0 0 4px rgba(255,255,255,.5))}
 html.look-v2 #lk-dock .lk-ic{width:23px;height:23px;fill:currentColor;fill-opacity:.2;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 html.look-v2 #lk-dock button{position:relative}
-html.look-v2 #lk-dock .lk-dock-pas{display:block;position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#E0352B;color:#fff;font:800 10.5px/18px var(--font);font-style:normal;text-align:center}
+html.look-v2 #lk-dock .lk-dock-pas{display:block;position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#0A84FF;color:#fff;font:800 10.5px/18px var(--font);font-style:normal;text-align:center}
 html.look-v2.dc-conv #lk-dock{display:none !important}
+html.look-v2 #lk-dock button[data-t="discussion"].on{background:linear-gradient(145deg,#3A9DFF,#0062CC);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 14px rgba(10,100,220,.3)}
 html.look-v2.lk-dock-on .screen .content{padding-bottom:110px}
 html.look-v2 .lk-hero{position:relative}
 html.look-v2 .lk-solde{display:inline-block;margin-top:10px;padding:4px 12px;border-radius:99px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);font-size:12.5px;font-weight:800;letter-spacing:.01em}

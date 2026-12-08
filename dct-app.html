@@ -72,7 +72,7 @@ if(/[?&]facture=/.test(location.search)){
 (function(){ try{ var t=localStorage.getItem('dct_look_test'), c=localStorage.getItem('dct_look_cache'), v=(t==='v1'||t==='v2')?t:c;
   var h=document.documentElement; if(v==='v2') h.classList.add('look-v2'); h.setAttribute('data-mode', localStorage.getItem('dct_look_mode')||'auto'); }catch(e){} })();
 </script>
-<link rel="stylesheet" href="look-v2.css?v=3.99.440">
+<link rel="stylesheet" href="look-v2.css?v=3.99.441">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -192,7 +192,7 @@ html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--t
 .suivi-card{background:#fff;border-radius:14px;padding:13px;margin-bottom:10px;cursor:pointer;}
 .suivi-pulse{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;animation:suiviPulse 1.6s infinite;}
 .suivi-off{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,0.3);display:inline-block;}
-.dc-nav-pas{display:flex;position:absolute;top:-6px;right:-10px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#E31B23;color:#fff;font-size:10px;font-weight:800;align-items:center;justify-content:center;border:2px solid #fff;font-family:var(--font);}
+.dc-nav-pas{display:flex;position:absolute;top:-6px;right:-10px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#0A84FF;color:#fff;font-size:10px;font-weight:800;align-items:center;justify-content:center;border:2px solid #fff;font-family:var(--font);}
 .suivi-dot{display:none;position:absolute;top:-2px;right:-4px;width:8px;height:8px;border-radius:50%;background:#22c55e;border:2px solid #fff;}
 @keyframes suiviPulse{0%,100%{opacity:1;}50%{opacity:.35;}}
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);display:none;align-items:flex-end;justify-content:center;z-index:200;}
@@ -2300,7 +2300,7 @@ function _fusionnerListeCollectes(distant, local, supprimees){
 
 // ===== FIN FIREBASE =====
 
-var APP_VERSION = 'v3.99.440';
+var APP_VERSION = 'v3.99.441';
 var APP_UPDATE = '19/08/2026 à 13:40';
 var COLLABS = [
   {id:'IS',name:'Issyaka',   bg:'#FFE8CC',color:'#A04800'},

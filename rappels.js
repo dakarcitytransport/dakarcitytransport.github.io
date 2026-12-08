@@ -341,11 +341,16 @@
     if(t.hasAttribute('data-rp-res')){ choisirResultat(t.getAttribute('data-rp-res')); return; }
     if(t.classList.contains('rp-carte')){ var id = t.getAttribute('data-rp'), r = data[id]; if(r) ouvrirDetail(r); }
   });
+  window._rappelOuvrir = function(id){ window.depOuvrirEspaceRappels(); var r = data[id]; if(r) ouvrirDetail(r); else toast('⚠️ Cette fiche n’existe plus.'); };
   function ouvrirDetail(r){
     fenetre('<h2>' + esc(nomAff(r)) + '</h2><div class="rp-tel">📞 ' + esc(r.tel || '') + '</div><div class="rp-resume">' + (r.motif ? '<div>❓ ' + esc(MOTIFS[r.motif] || r.motif) + '</div>' : '') + (r.envoi ? '<div>📦 ' + esc(r.envoi) + '</div>' : '')
       + ((r.prixPropose || r.prixVoulu) ? '<div>💶 ' + (r.prixPropose ? 'proposé ' + esc(r.prixPropose) + ' €' : '') + (r.prixPropose && r.prixVoulu ? ' · ' : '') + (r.prixVoulu ? 'il voulait ' + esc(r.prixVoulu) + ' €' : '') + '</div>' : '')
-      + (r.note ? '<div>📝 ' + esc(r.note) + '</div>' : '') + '</div>' + histoHtml(r) + '<button type="button" class="rp-btn g" id="rp-ferme">Fermer</button>', false);
+      + (r.note ? '<div>📝 ' + esc(r.note) + '</div>' : '') + '</div>' + histoHtml(r)
+      + (typeof window.dcPartager === 'function' ? '<button type="button" class="dc-env-b large" id="rp-partage">💬 Envoyer à…</button>' : '')
+      + '<button type="button" class="rp-btn g" id="rp-ferme">Fermer</button>', false);
     $('rp-ferme').onclick = fermer;
+    // 10/12/2026 : « Envoyer à… » (discussion.js) — la carte reçue rouvre cette fiche.
+    if($('rp-partage')) $('rp-partage').onclick = function(){ fermer(); window.dcPartager({ k: 'rappel', id: r.id, ico: '📞', titre: 'À rappeler · ' + nomAff(r), sous: (r.tel || '') + (r.motif ? ' · ' + (MOTIFS[r.motif] || r.motif) : '') }); };
   }
 
   /* ---------- style ---------- */

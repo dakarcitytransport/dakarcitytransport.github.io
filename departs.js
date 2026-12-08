@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.147';
+var DEP_VERSION = 'v2.22.148';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -762,6 +762,7 @@ var _depMoveCollecteClient = null; // { collecteId, clientId, nom } — report �
 var _depPret = false;
 var _depDetachClient = null;    // { collecteId, clientId, nom, departId } — détachement d'UN client
 var _depFactureCtx = null;      // { collecteId, clientId, depot, france } — facture actuellement affichée
+window._depFactureCtxPublic = function(){ return _depFactureCtx; };   // 10/12/2026 : bouton « Envoyer à… » (discussion.js)
 // v1.19.68 : la fiche client France & Europe (écran natif s-france-client)
 // a un bouton "← Suivi" toujours codé en dur vers l'écran France & Europe
 // — quand on l'ouvre depuis un container (Départ ou carré Dépôt), "retour"
@@ -3230,10 +3231,10 @@ function injecterEcrans(){
   +       '</div>'
   // 08/12/2026 — Discussion (Cobey : « créer un chat dans l'application et voir les personnes qui sont en ligne »),
   // ouverte à tout le monde, toujours visible (hors DEP_CASES), voir discussion.js.
-  +       '<div class="dep-case" id="dep-case-discussion" style="background:#DCF3E6;position:relative;" onclick="depOuvrirEspaceDiscussion()">'
+  +       '<div class="dep-case" id="dep-case-discussion" style="background:#DDEBFF;position:relative;" onclick="depOuvrirEspaceDiscussion()">'
   +         '<span class="dep-case-pas" id="dep-case-pas-discussion" style="display:none"></span>'
   +         '<div class="dep-case-ico">&#128172;</div>'
-  +         '<div class="dep-case-tit" style="color:#0A7A45;">DISCUSSION</div>'
+  +         '<div class="dep-case-tit" style="color:#0062CC;">DISCUSSION</div>'
   +         '<div class="dep-case-sub" id="dep-case-sub-discussion">&mdash;</div>'
   +       '</div>'
   // v1.19.50 : carré à part, ouvert à tout le monde (retour de Cobey du

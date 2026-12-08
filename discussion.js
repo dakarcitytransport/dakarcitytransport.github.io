@@ -267,6 +267,7 @@
         + '<div class="dc-bul">'
         + (!mien && conv === 'equipe' && !suite ? '<b style="color:' + esc(c.color || '#333') + '">' + esc(nomDe(m.de)) + '</b>' : '')
         + (m.media ? '<div class="dc-media' + (m.type === 'vocal' ? ' voc' : '') + '" data-dc-media="' + esc(conv + '/' + k) + '" data-dc-type="' + esc(m.type) + '">' + (m.type === 'vocal' ? '🎤 Chargement du vocal…' : '📷 Chargement…') + '</div>' : '')
+        + (m.type === 'lien' && m.lien ? carteLien(m.lien, k) : '')
         + (m.texte ? '<span class="dc-txt">' + esc(m.texte) + '</span>' : '')
         + '<small>' + (m.type === 'vocal' && m.duree ? '🎤 ' + duree(m.duree) + ' · ' : '') + esc(heure(m.le || maintenant())) + '</small></div></div>';
       if(k === monDernier) h += '<div class="dc-lu">' + luPar(m) + '</div>';
@@ -308,8 +309,8 @@
   }
   // Écrit un message (texte, photo ou vocal) + le résumé de la conversation, d'un seul coup.
   // Une photo / un vocal va à part (dct_chat_media) : la liste des messages reste légère.
-  function ecrire(m, resume, media){
-    var db = window.db, id = moi(), c = conv, k = db.ref('dct_chat/' + c).push().key, now = TS();
+  function ecrire(m, resume, media, versConv){
+    var db = window.db, id = moi(), c = versConv || conv, k = db.ref('dct_chat/' + c).push().key, now = TS();
     var u = {};
     m.de = id; m.le = now; if(media) m.media = 1;
     u['dct_chat/' + c + '/' + k] = m;
@@ -436,12 +437,158 @@
   // Quitter l'écran (barre du bas, notification…) ferme la conversation ouverte.
   if(typeof window.goTo === 'function'){
     var origGoTo = window.goTo;
-    window.goTo = function(id){ var r = origGoTo.apply(this, arguments); if(id !== 's-discussion' && conv){ try{ fermerConv(); }catch(e){} } return r; };
+    window.goTo = function(id){
+      if(retourDc && id !== retourDc.ecran){ try{ finRetour(); }catch(e){} }
+      var r = origGoTo.apply(this, arguments);
+      if(id !== 's-discussion' && conv){ try{ fermerConv(); }catch(e){} }
+      try{ poserBoutons(); }catch(e){}
+      return r;
+    };
   }
   document.addEventListener('click', function(e){
     var b = e.target.closest ? e.target.closest('[data-dc-conv]') : null;
     if(b) ouvrirConv(b.getAttribute('data-dc-conv'));
+    var l = e.target.closest ? e.target.closest('[data-dc-lien]') : null;
+    if(l){ var m = msgs[l.getAttribute('data-dc-lien')]; if(m && m.lien) ouvrirLien(m.lien, conv); }
+    var p = e.target.closest ? e.target.closest('[data-dc-partage]') : null;
+    if(p){ var f = ECRANS[p.getAttribute('data-dc-partage')]; var x = f && f(); if(x) window.dcPartager(x); else toast('⚠️ Rien à envoyer sur cet écran.'); }
   });
+  // Retour : depuis un écran ouvert par une carte, « ← » ramène à la conversation (sans toucher au bouton pour les autres fois).
+  document.addEventListener('click', function(e){
+    if(!retourDc) return;
+    var bk = e.target.closest ? e.target.closest('.btn-back') : null; if(!bk) return;
+    var a = document.querySelector('.screen.active');
+    if(!a || a.id !== retourDc.ecran || !a.contains(bk) || bk !== premierRetour(a)) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    var c = retourDc.conv; finRetour(); window.depOuvrirEspaceDiscussion(c);
+  }, true);
+
+  /* ═════ « Envoyer à… » : montrer un écran de l'appli à un collègue (10/12/2026) ═════
+     Cobey : « si j'ai besoin de montrer quelque chose à un autre collaborateur […] un bouton qui permet de rediriger vers un endroit ».
+     Le message porte une carte { k, ico, titre, sous, + identifiants } ; la toucher rouvre le même écran (si on y a accès). */
+  function txt(id){ var e = $(id); return e ? String(e.textContent || '').trim() : ''; }
+  function nomClient(c){ var n = ''; try{ n = _composeNom(c.civilite, c.prenom, c.nom); }catch(e){} return (n || ((c.prenom || '') + ' ' + (c.nom || '')).trim() || c.name || 'Client').trim(); }
+  var ECRANS = {
+    's-facture': function(){
+      var x = typeof window._depFactureCtxPublic === 'function' ? window._depFactureCtxPublic() : null; if(!x || !x.clientId) return null;
+      var c = x.france ? (((window.franceData || {}).clients) || {})[x.clientId] : x.depot ? (window.depotClients || {})[x.clientId] : (((window.clientsParCollecte || {})[x.collecteId]) || {})[x.clientId];
+      if(!c) return null;
+      var col = (window.collectes || []).filter(function(o){ return o.id === x.collecteId; })[0];
+      return { k: 'facture', ico: '🧾', titre: 'Facture · ' + nomClient(c), sous: x.france ? 'France & Europe' : x.depot ? 'Dépôt' : ('Collecte' + (col && col.date ? ' du ' + col.date : '')),
+        collecteId: x.collecteId || '', clientId: x.clientId, depot: !!x.depot, france: !!x.france };
+    },
+    's-depart-detail': function(){
+      var id = typeof window._depDetailIdPublic === 'function' ? window._depDetailIdPublic() : null; if(!id) return null;
+      return { k: 'depart', ico: '🚢', titre: 'Container · ' + (txt('dep-d-nom') || 'Départ'), sous: txt('dep-d-sub'), departId: id };
+    },
+    's-collecte': function(){
+      var id = window.currentCollecteId; if(!id) return null;
+      return { k: 'collecte', ico: '🚚', titre: 'Collecte · ' + (txt('col-date') || ''), sous: txt('col-statut'), collecteId: id };
+    },
+    's-camion': function(){
+      var id = window.currentCollecteId, k = window.currentCamion; if(!id || !k) return null;
+      return { k: 'tournee', ico: '🗺️', titre: 'Tournée · ' + (txt('camion-title') || 'Camion'), sous: 'Collecte ' + (txt('col-date') || ''), collecteId: id, camion: String(k) };
+    },
+    's-devis-doc': function(){
+      var id = window._depDevisDocId, d = (window.devisData || {})[id]; if(!d) return null;
+      return { k: 'devis', ico: '📋', titre: 'Devis · ' + nomClient(d), sous: (parseFloat(d.montant) ? d.montant + ' €' : ''), devisId: id };
+    }
+  };
+  // Le bouton en haut à droite des écrans ci-dessus (à côté du bouton déjà présent, s'il y en a un).
+  function poserBoutons(){
+    if(!moi()) return;
+    Object.keys(ECRANS).forEach(function(sid){
+      var sc = $(sid), h = sc && sc.querySelector('.header'); if(!h || h.querySelector('[data-dc-partage]')) return;
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'dc-env-b'; b.setAttribute('data-dc-partage', sid);
+      b.setAttribute('aria-label', 'Envoyer à un collègue dans la Discussion');
+      var ic = '<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
+      var der = h.lastElementChild;
+      if(der && der.tagName === 'DIV' && !der.textContent.trim() && !der.children.length && !der.id){ b.innerHTML = ic + 'Envoyer à…'; der.style.width = 'auto'; der.style.display = 'flex'; der.style.justifyContent = 'flex-end'; der.appendChild(b); }
+      else { b.innerHTML = ic; b.classList.add('ico'); var w = document.createElement('div'); w.className = 'dc-env-w'; h.insertBefore(w, der); w.appendChild(b); if(der) w.appendChild(der); }
+    });
+  }
+  setInterval(poserBoutons, 3000);
+
+  var retourDc = null;
+  function premierRetour(sc){ return sc.querySelector('.header .btn-back'); }
+  function finRetour(){
+    if(!retourDc) return;
+    var sc = $(retourDc.ecran), bk = sc && premierRetour(sc);
+    if(bk && retourDc.html != null && bk.getAttribute('data-dc-ret')){ bk.innerHTML = retourDc.html; bk.removeAttribute('data-dc-ret'); }
+    retourDc = null;
+  }
+  var CASES = { facture: function(l){ return l.france ? ['france'] : l.depot ? ['depot', 'departs'] : ['collecte', 'departs']; },
+    depart: function(){ return ['departs']; }, collecte: function(){ return ['collecte']; }, tournee: function(){ return ['collecte']; },
+    devis: function(){ return ['devis']; }, rappel: function(){ return ['rappel']; }, ramadan: function(){ return ['ramadan']; } };
+  function permis(l){
+    var f = CASES[l.k]; if(!f) return false;
+    if(typeof window._depPeutCase !== 'function') return true;
+    return f(l).some(function(c){ return window._depPeutCase(c); });
+  }
+  function ouvrirLien(l, depuisConv){
+    if(!permis(l)){ toast('⛔ Réservé : tu n’as pas accès à cet écran.'); return; }
+    var S = function(v){ return String(v == null ? '' : v); };
+    try{
+      if(l.k === 'facture'){ if(l.france) window.depOuvrirFactureFrance(S(l.clientId)); else window.depOuvrirFacture(S(l.collecteId), S(l.clientId), !!l.depot); }
+      else if(l.k === 'depart') window.depDetail(S(l.departId));
+      else if(l.k === 'collecte') ouvrirCollecte(S(l.collecteId));
+      else if(l.k === 'tournee'){ ouvrirCollecte(S(l.collecteId)); openCamion(S(l.camion)); }
+      else if(l.k === 'devis') window.depOuvrirDevisDoc(S(l.devisId));
+      else if(l.k === 'rappel') window._rappelOuvrir(S(l.id));
+      else if(l.k === 'ramadan') window._ramadanOuvrir(S(l.id));
+    }catch(e){ console.error('discussion : ouvrir', e); toast('⚠️ Impossible d’ouvrir : la fiche a peut-être été supprimée.'); return; }
+    setTimeout(function(){
+      var a = document.querySelector('.screen.active'); if(!a || a.id === 's-discussion') return;
+      var bk = premierRetour(a); if(!bk) return;
+      retourDc = { ecran: a.id, conv: depuisConv, html: bk.innerHTML };
+      bk.innerHTML = '&larr; Discussion'; bk.setAttribute('data-dc-ret', '1');
+    }, 60);
+  }
+  function carteLien(l, k){
+    var ok = permis(l);
+    return '<button type="button" class="dc-carte' + (ok ? '' : ' ferme') + '" data-dc-lien="' + esc(k) + '"><span class="dc-carte-h"><span class="dc-carte-i">' + esc(l.ico || '🔗') + '</span><span class="dc-carte-t"><b>' + esc(l.titre || '') + '</b>'
+      + (l.sous ? '<small>' + esc(l.sous) + '</small>' : '') + '</span></span><span class="dc-carte-o">' + (ok ? 'Ouvrir' : '🔒 Réservé') + '</span></button>';
+  }
+
+  // La feuille « Envoyer dans la Discussion » : à qui (une personne ou toute l'équipe) + un mot.
+  var feuille = null;
+  window.dcPartager = function(l){
+    if(!l || !pret()){ toast('⚠️ Pas de connexion à la base, réessaie.'); return; }
+    demarrer();
+    if(feuille) feuille.remove();
+    var autres = equipe().filter(function(c){ return c.id !== moi(); });
+    autres.sort(function(a, b){ return (enLigne(b.id) ? 1 : 0) - (enLigne(a.id) ? 1 : 0); });
+    var choix = '';
+    feuille = document.createElement('div'); feuille.className = 'dc-voile';
+    feuille.innerHTML = '<div class="dc-feuille" role="dialog" aria-label="Envoyer dans la Discussion"><h3>Envoyer dans la Discussion</h3>'
+      + '<div class="dc-carte apercu"><span class="dc-carte-h"><span class="dc-carte-i">' + esc(l.ico || '🔗') + '</span><span class="dc-carte-t"><b>' + esc(l.titre || '') + '</b>' + (l.sous ? '<small>' + esc(l.sous) + '</small>' : '') + '</span></span></div>'
+      + '<div class="dc-qui">'
+      + '<button type="button" class="dc-choix" data-dc-qui="equipe"><span class="dc-grp" style="width:36px;height:36px"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>Toute l’équipe<span class="dc-rad"></span></button>'
+      + autres.map(function(c){ return '<button type="button" class="dc-choix" data-dc-qui="' + esc(c.id) + '">' + avatar(c.id, 36) + esc(nomDe(c.id)) + '<span class="dc-rad"></span></button>'; }).join('')
+      + '</div><textarea id="dc-mot" rows="2" maxlength="500" placeholder="Ajouter un mot (facultatif)"></textarea>'
+      + '<button type="button" class="dc-ok" id="dc-part-ok" disabled>Choisis à qui l’envoyer</button><button type="button" class="dc-annul" id="dc-part-annul">Annuler</button></div>';
+    document.body.appendChild(feuille);
+    var fermer = function(){ if(feuille){ feuille.remove(); feuille = null; } };
+    feuille.addEventListener('click', function(e){
+      if(e.target === feuille) return fermer();
+      var q = e.target.closest('[data-dc-qui]');
+      if(q){
+        choix = q.getAttribute('data-dc-qui');
+        [].forEach.call(feuille.querySelectorAll('[data-dc-qui]'), function(x){ x.classList.toggle('sel', x === q); });
+        var ok = $('dc-part-ok'); ok.disabled = false; ok.textContent = 'Envoyer à ' + (choix === 'equipe' ? 'toute l’équipe' : nomDe(choix));
+      }
+    });
+    $('dc-part-annul').onclick = fermer;
+    $('dc-part-ok').onclick = function(){
+      if(!choix) return;
+      var c = choix === 'equipe' ? 'equipe' : convPrivee(moi(), choix), mot = String(($('dc-mot') || {}).value || '').trim();
+      var lien = {}; Object.keys(l).forEach(function(k){ var v = l[k]; if(v != null && typeof v !== 'object') lien[k] = typeof v === 'string' ? v.slice(0, 200) : v; });
+      this.disabled = true; this.textContent = 'Envoi…';
+      ecrire({ type: 'lien', lien: lien, texte: mot }, (l.ico || '🔗') + ' ' + (l.titre || '') + (mot ? ' : ' + mot : ''), null, c)
+        .then(function(){ fermer(); toast('✅ Envoyé à ' + (choix === 'equipe' ? 'toute l’équipe' : nomDe(choix))); })
+        .catch(function(){ var b = $('dc-part-ok'); if(b){ b.disabled = false; b.textContent = 'Réessayer'; } });
+    };
+  };
 
   /* ---------- styles (variables du thème : marche en V1, V2 clair et sombre) ---------- */
   var st = document.createElement('style');
@@ -449,15 +596,15 @@
     + '#s-discussion .content{padding-bottom:96px}'
     + '.dc-sec{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text3,#777);margin:16px 4px 8px;display:flex;align-items:center;gap:6px}'
     + '.dc-ligne{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--white,#fff);color:var(--text,#111);border:1px solid var(--border,#e5e5e5);border-radius:18px;padding:11px 12px;margin-bottom:8px;font:inherit;cursor:pointer}'
-    + '.dc-ligne.nl{border-color:#0E9F5B;box-shadow:0 0 0 1px #0E9F5B inset}'
+    + '.dc-ligne.nl{border-color:#0A84FF;box-shadow:0 0 0 1px #0A84FF inset}'
     + '.dc-mil{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.dc-mil b{font-size:15.5px}.dc-mil small{font-size:13px;color:var(--text3,#777);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dc-mil em{font-style:normal}'
     + '.dc-ligne.nl .dc-mil small{color:var(--text,#111);font-weight:700}'
     + '.dc-dr{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}.dc-dr small{font-size:11.5px;color:var(--text3,#888)}'
-    + '.dc-nb{font-style:normal;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:10px;background:#0E9F5B;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center}'
+    + '.dc-nb{font-style:normal;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:10px;background:#0A84FF;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center}'
     + '.dc-av-w{position:relative;display:inline-block;flex:none}.dc-av{display:flex;align-items:center;justify-content:center;border-radius:50%;font-weight:800;box-sizing:border-box}'
     + '.dc-pt{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:#22C55E;border:2.5px solid var(--white,#fff);box-sizing:content-box}'
     + '.dc-pt.dc-pt-l{position:static;display:inline-block;width:9px;height:9px;border:0;vertical-align:middle}'
-    + '.dc-grp{width:44px;height:44px;border-radius:50%;background:linear-gradient(145deg,#0E9F5B,#0A7A45);display:flex;align-items:center;justify-content:center;flex:none}'
+    + '.dc-grp{width:44px;height:44px;border-radius:50%;background:linear-gradient(145deg,#3A9DFF,#0062CC);display:flex;align-items:center;justify-content:center;flex:none}'
     + '.dc-grp svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}'
     + '.dc-vide{text-align:center;color:var(--text3,#888);padding:18px 10px;font-size:14px}'
     + '.dc-aide{font-size:12.5px;color:var(--text3,#777);margin:16px 6px 0;line-height:1.4}'
@@ -470,14 +617,14 @@
     + '.dc-bul{max-width:78%;background:var(--white,#fff);color:var(--text,#111);border:1px solid var(--border,#e5e5e5);border-radius:18px 18px 18px 6px;padding:7px 11px 5px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(0,0,0,.05)}'
     + '.dc-bul b{font-size:12.5px;margin-bottom:1px}.dc-txt{font-size:15px;line-height:1.35;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}'
     + '.dc-bul small{align-self:flex-end;font-size:10.5px;color:var(--text3,#888);margin-top:2px}'
-    + '.dc-msg.mien .dc-bul{background:#0E9F5B;color:#fff;border-color:#0E9F5B;border-radius:18px 18px 6px 18px}.dc-msg.mien .dc-bul small{color:rgba(255,255,255,.8)}'
+    + '.dc-msg.mien .dc-bul{background:#0A84FF;color:#fff;border-color:#0A84FF;border-radius:18px 18px 6px 18px}.dc-msg.mien .dc-bul small{color:rgba(255,255,255,.8)}'
     + '.dc-lu{align-self:flex-end;text-align:right;font-size:11.5px;color:var(--text3,#777);margin:3px 4px 0;font-weight:600}'
     + '.dc-saisie{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;gap:8px;align-items:flex-end;padding:10px 12px max(10px,env(safe-area-inset-bottom,0px));background:var(--white,#fff);border-top:1px solid var(--border,#e5e5e5);max-width:480px;margin:0 auto;box-sizing:border-box}'
     + '#s-discussion:not(.active) .dc-saisie{display:none !important}'
     + '.dc-saisie textarea{flex:1;resize:none;border:1.5px solid var(--border,#ddd);border-radius:20px;padding:10px 14px;font:500 16px var(--font,inherit);background:var(--bg,#f6f6f6);color:var(--text,#111);max-height:130px;box-sizing:border-box}'
-    + '.dc-saisie button{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#0E9F5B;display:flex;align-items:center;justify-content:center;cursor:pointer}'
+    + '.dc-saisie button{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#0A84FF;display:flex;align-items:center;justify-content:center;cursor:pointer}'
     + '.dc-saisie button svg{width:21px;height:21px;fill:#fff}'
-    + '.dc-saisie .dc-photo-b,.dc-saisie #dc-micro{background:transparent}.dc-saisie .dc-photo-b svg,.dc-saisie #dc-micro svg{width:25px;height:25px;fill:none;stroke:#0E9F5B;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}'
+    + '.dc-saisie .dc-photo-b,.dc-saisie #dc-micro{background:transparent}.dc-saisie .dc-photo-b svg,.dc-saisie #dc-micro svg{width:25px;height:25px;fill:none;stroke:#0A84FF;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}'
     + '.dc-rec{position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:10px 12px max(10px,env(safe-area-inset-bottom,0px));background:var(--white,#fff)}'
     + '.dc-rec b{font-size:17px;font-variant-numeric:tabular-nums}.dc-rec-l{flex:1;color:var(--text3,#777);font-size:13.5px}'
     + '.dc-rec-pt{width:12px;height:12px;border-radius:50%;background:#E0352B;animation:dcbat 1s infinite}@keyframes dcbat{50%{opacity:.25}}'
@@ -486,6 +633,25 @@
     + '.dc-media.voc audio{display:block;width:230px;max-width:100%;height:40px}'
     + '.dc-zoom{position:fixed;inset:0;z-index:100002;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center}.dc-zoom img{max-width:100%;max-height:100%;object-fit:contain}'
     + '.dc-zoom button{position:absolute;top:max(14px,env(safe-area-inset-top,0px));right:14px;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:20px}'
-    + '.dep-case-pas{position:absolute;top:8px;right:8px;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;background:#E0352B;color:#fff;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(224,53,43,.4)}';
+    + '.dc-env-b{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:13px;background:#0A84FF;color:#fff;font:800 13px var(--font,inherit);padding:8px 11px;cursor:pointer;white-space:nowrap;box-shadow:0 3px 10px rgba(10,132,255,.3)}'
+    + '.dc-env-b svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}'
+    + '.dc-env-b.ico{padding:8px;border-radius:50%}.dc-env-b.large{display:flex;width:100%;justify-content:center;margin-top:10px;padding:12px;font-size:14.5px}'
+    + '.dc-env-w{display:flex;align-items:center;gap:6px}'
+    + '.dc-flash{box-shadow:0 0 0 3px #0A84FF !important;transition:box-shadow .3s}'
+    + '.dc-carte{display:flex;flex-direction:column;gap:7px;width:100%;min-width:200px;text-align:left;background:var(--white,#fff);color:var(--text,#111);border:1px solid var(--border,#e2e2e2);border-radius:14px;padding:9px;margin:2px 0 4px;font:inherit;cursor:pointer}'
+    + '.dc-carte-h{display:flex;gap:9px;align-items:center}.dc-carte-i{width:36px;height:36px;border-radius:10px;background:#DDEBFF;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none}'
+    + '.dc-carte-t{display:flex;flex-direction:column;min-width:0}.dc-carte-t b{font-size:14px;line-height:1.25}.dc-carte-t small{font-size:12px;color:var(--text3,#777);align-self:auto !important;margin:0 !important}'
+    + '.dc-carte-o{background:#0A84FF;color:#fff;font-weight:800;font-size:13px;text-align:center;border-radius:10px;padding:8px}.dc-carte.ferme .dc-carte-o{background:var(--bg,#eee);color:var(--text3,#777)}'
+    + '.dc-msg.mien .dc-carte{border-color:rgba(255,255,255,.5)}'
+    + '.dc-msg.mien .dc-carte small{color:var(--text3,#777) !important}'
+    + '.dc-voile{position:fixed;inset:0;z-index:100003;background:rgba(8,18,30,.45);display:flex;align-items:flex-end;justify-content:center}'
+    + '.dc-feuille{width:100%;max-width:480px;max-height:88vh;overflow:auto;box-sizing:border-box;background:var(--white,#fff);color:var(--text,#111);border-radius:24px 24px 0 0;padding:16px 16px max(18px,env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}'
+    + '.dc-feuille h3{margin:0 0 2px;font-size:17px}.dc-carte.apercu{cursor:default;background:var(--bg,#f4f6f8)}'
+    + '.dc-qui{display:flex;flex-direction:column;gap:2px}.dc-choix{display:flex;align-items:center;gap:11px;border:0;background:transparent;color:inherit;font:700 15px var(--font,inherit);padding:7px 6px;border-radius:12px;cursor:pointer;text-align:left}'
+    + '.dc-choix .dc-rad{margin-left:auto;width:20px;height:20px;border-radius:50%;border:2px solid var(--border,#ccc);flex:none}.dc-choix.sel{background:#E5F0FF}.dc-choix.sel .dc-rad{background:#0A84FF;border-color:#0A84FF;box-shadow:inset 0 0 0 4px #fff}'
+    + '#dc-mot{width:100%;box-sizing:border-box;border:1.5px solid var(--border,#ddd);border-radius:14px;padding:10px 12px;font:500 16px var(--font,inherit);background:var(--white,#fff);color:inherit;resize:none}'
+    + '.dc-ok{border:0;border-radius:14px;background:#0A84FF;color:#fff;font:800 15px var(--font,inherit);padding:13px;cursor:pointer}.dc-ok:disabled{opacity:.5}'
+    + '.dc-annul{border:0;background:transparent;color:var(--text3,#777);font:700 14px var(--font,inherit);padding:8px;cursor:pointer}'
+    + '.dep-case-pas{position:absolute;top:8px;right:8px;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;background:#0A84FF;color:#fff;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(10,132,255,.4)}';
   document.head.appendChild(st);
 })();
