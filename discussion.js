@@ -265,7 +265,7 @@
     var r = $('dc-retour'); if(r) r.innerHTML = '&larr; Discussion';
     try{
       refMsgs = window.db.ref('dct_chat/' + c).limitToLast(150);
-      refMsgs.on('value', function(sn){ msgs = sn.val() || {}; rendre(true, true); marquerLu(); });
+      refMsgs.on('value', function(sn){ msgs = sn.val() || {}; rendre(false, true); marquerLu(); });
       refEcrit = window.db.ref('dct_chat_ecrit/' + c);
       refEcrit.on('value', function(sn){ ecrits = sn.val() || {}; majEcrit(); });
     }catch(e){ console.error('discussion', e); }
@@ -354,8 +354,16 @@
 
   /* ---------- affichage ---------- */
   function maj(){ sousTitre(); try{ rendre(false); }catch(e){} }
+  /* Pas de redessin pendant qu'un doigt est posé sur la Discussion (sinon la touche se perd : Issyaka, 12/12/2026,
+     « touché non fonctionnel de temps en temps ») ; on redessine juste après. */
+  var doigtBas = false, enAttente = null, tLeve = null;
+  document.addEventListener('pointerdown', function(e){ if(e.target.closest && e.target.closest('#s-discussion')){ doigtBas = true; clearTimeout(tLeve); } }, true);
+  function lever(){ if(!doigtBas) return; clearTimeout(tLeve); tLeve = setTimeout(function(){ doigtBas = false; if(enAttente){ var x = enAttente; enAttente = null; rendre(x[0], x[1]); } }, 350); }
+  document.addEventListener('pointerup', lever, true);
+  document.addEventListener('pointercancel', lever, true);
   function rendre(force, basEnBas){
     if(!ecranOuvert()) return;
+    if(doigtBas && !force){ enAttente = [enAttente ? enAttente[0] : false, basEnBas || (enAttente && enAttente[1])]; return; }
     var z = $('dc-page'), box = $('dc-contenu'); if(!z || !box) return;
     majBarre();
     var appels = !conv && onglet === 'appels' && typeof window._apHistoriqueHtml === 'function';
@@ -1037,7 +1045,7 @@
   window._dcApi = {
     moi: moi, conv: function(){ return conv; }, pret: pret, membres: membres, nomDe: nomDe, nomConv: nomConv, estGroupe: estGroupe,
     avatar: avatar, avGroupe: avGroupe, collab: collab, enLigne: enLigne, esc: esc, toast: toast, maintenant: maintenant, TS: TS,
-    ecrire: ecrire, rendre: function(){ try{ rendre(true); }catch(e){} }, ouvrir: function(c){ window.depOuvrirEspaceDiscussion(c); },
+    ecrire: ecrire, rendre: function(){ try{ rendre(true); }catch(e){} }, majDoux: function(){ try{ rendre(false); }catch(e){} }, ouvrir: function(c){ window.depOuvrirEspaceDiscussion(c); },
     convPrivee: convPrivee, equipe: equipe, onglet: function(){ return onglet; },
     // pour ensemble.js (« Travailler ensemble ») : l'écran où je suis, et l'ouvrir chez l'autre
     lienEcran: function(sid){ var f = ECRANS[sid]; try{ return f ? f() : null; }catch(e){ return null; } },

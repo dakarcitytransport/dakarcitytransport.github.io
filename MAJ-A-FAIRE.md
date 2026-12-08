@@ -7712,3 +7712,10 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 > « Quand on lance un appel ça sera bien de mettre un message du type "attends que Issyaka ouvre l'application pour décrocher", avec un compte à rebours de la sonnerie qui sonne »
 - Sur l'écran de celui qui appelle, tant que personne n'a décroché : « Attends qu'Issyaka ouvre l'appli pour décrocher » (s'il n'est pas dans l'appli) ou « Ça sonne chez Samba… » (s'il y est), en conférence « Attends que les autres ouvrent l'appli pour rejoindre », avec un grand compte à rebours (60 s) « avant pas de réponse ». Disparaît dès que l'autre décroche. La bulle d'appel montre aussi « ⏳ 0:57 ».
 - Testé : hors ligne / en ligne, bulle, disparition à la réponse ; tappel, tens : aucune erreur.
+
+## 12/12/2026 — v3.99.454 — Discussion : touches qui ne répondaient pas « de temps en temps »
+> Retour d'Issyaka (capture envoyée par Cobey) : « Le bouton discussion beug et quand tu veux appeler aussi » ; « Touché non fonctionnel de temps en temps »
+- Cause : depuis l'onglet Appels (v3.99.451), chaque petit échange de connexion d'un appel (`dct_appels`, plusieurs par seconde) redessinait TOUTE la Discussion ; et toute modification d'un message (réaction, appel…) reconstruisait la conversation entière. Un doigt posé pendant le redessin = touche perdue (et lecteur vocal remis à zéro).
+- Corrigé : l'historique des appels ne redessine que s'il a vraiment changé, et sans forcer ; la conversation n'est reconstruite que si son contenu change ; et rien n'est redessiné tant qu'un doigt est posé sur la Discussion (on redessine juste après).
+- Mesuré (test « iPhone » tactile) : 20 changements de la base + 1 message → 1 seule reconstruction du fil (avant : 21).
+- Base (lecture seule) du 12/12 : les 3 appels d'Eric à Issyaka (11:02, 11:22, 11:24) n'ont jamais été pris de son côté ; l'appel d'Issyaka à Eric (11:23) a marché 37 s. Issyaka était au téléphone avec une cliente : pendant un appel téléphonique normal, l'iPhone ne laisse pas l'appli prendre le micro.

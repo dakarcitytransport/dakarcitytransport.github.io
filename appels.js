@@ -690,8 +690,16 @@
     var A = api(); if(ecouteH || !A || !A.pret() || !db()) return;
     ecouteH = true;
     try{
-      db().ref('dct_appels').limitToLast(80).on('value', function(s){ hist = s.val() || {}; try{ A.rendre(); }catch(e){} });
-      db().ref('dct_appels_vu/' + moi()).on('value', function(s){ vuLe = +s.val() || 0; try{ A.rendre(); }catch(e){} });
+      /* 12/12/2026 — Issyaka : « touché non fonctionnel de temps en temps ». dct_appels change plusieurs fois par seconde pendant
+         un appel (mise en relation) : on ne redessine que si l'historique a vraiment changé, et sans tout reconstruire. */
+      var sigH = '';
+      db().ref('dct_appels').limitToLast(80).on('value', function(s){
+        hist = s.val() || {};
+        var sg = JSON.stringify(Object.keys(hist).map(function(k){ var a = hist[k] || {}; return [k, a.etat, a.duree, a.debut, a.vus, a.refus]; }));
+        if(sg === sigH) return; sigH = sg;
+        try{ A.majDoux(); }catch(e){}
+      });
+      db().ref('dct_appels_vu/' + moi()).on('value', function(s){ vuLe = +s.val() || 0; try{ A.majDoux(); }catch(e){} });
     }catch(e){ ecouteH = false; }
   }
   setInterval(ecouterHistorique, 3000);
