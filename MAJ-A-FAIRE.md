@@ -7635,3 +7635,10 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 ## 11/12/2026 — v3.99.443 — Discussion : coches « lu » dans chaque bulle (comme WhatsApp)
 - Cobey : « Je vois pas la mention quand il a lu ou pas lu, avec des traits et tout là, comme dans WhatsApp. »
 - Chaque message à soi porte, à côté de l'heure : ✓ = envoyé, pas encore lu ; ✓✓ = lu (vert menthe quand tout le monde l'a lu ; dans le groupe, ✓✓ pâle = lu par une partie). Calculé avec `dct_chat_lu`, mis à jour en direct. « Lu par » + têtes reste sous le dernier message du groupe.
+
+## 11/12/2026 — v3.99.444 — Discussion : envoyer une fiche client + mention « En ligne »
+- Cobey : « Ça serait bien aussi qu'on puisse envoyer des fiches clients […] Isaka me dise "tu peux imprimer l'étiquette de Monsieur Intel ?" […] il m'envoie directement le client » → proposition → « Ok vas-y, fais les deux ».
+- 1) Bouton « 💬 Envoyer à… » sur les fiches client (collecte `s-client` / `s-dep-fiche-lecture`, Dépôt, France `s-france-client`). Carte `{k:'client', collecteId, clientId, depot, france}` ; « Ouvrir » ouvre la fiche (depOuvrirFicheClient / depOuvrirFicheDepot / ouvrirFicheFrance), d'où Facture et Étiquette ; « ← Discussion » ramène au chat. Accès : mêmes cases que la facture.
+- 2) Bouton 📎 dans la conversation : recherche d'un client (nom, ville, téléphone ; collectes, Dépôt, France) → la fiche part dans la conversation, avec le texte déjà tapé comme mot. Les objets client ne sont jamais modifiés.
+- Cobey : « les gens qui sont en ligne […] il n'y a pas de mention en ligne » → titre « ● EN LIGNE · n » au-dessus des photos ; « dans l'appli » devient « En ligne » partout (liste, en-tête).
+- Testé : tclient (bouton fiche, 📎 + recherche « inte », ouverture Dépôt et collecte + retour Discussion), tdisc, tpart, tlook, balayage : aucune erreur.
