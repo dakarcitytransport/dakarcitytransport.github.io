@@ -160,7 +160,6 @@
       + '<div class="dc-saisie" id="dc-saisie" style="display:none">'
       +   '<div class="dc-rep-bar" id="dc-rep-bar" style="display:none"><div><b id="dc-rep-qui"></b><span id="dc-rep-txt"></span></div><button type="button" id="dc-rep-x" aria-label="Annuler la réponse">✕</button></div>'
       +   '<button type="button" class="dc-photo-b" id="dc-photo" aria-label="Envoyer une photo"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>'
-      +   '<button type="button" class="dc-photo-b" id="dc-client" aria-label="Envoyer une fiche client"><svg viewBox="0 0 24 24"><path d="M21.4 11.6 12.2 20.8a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button>'
       +   '<input type="file" id="dc-fichier" accept="image/*" style="display:none">'
       +   '<textarea id="dc-texte" rows="1" maxlength="2000" placeholder="Écrire un message…"></textarea>'
       +   '<button type="button" id="dc-micro" aria-label="Message vocal"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>'
@@ -179,7 +178,6 @@
     $('dc-cherche').addEventListener('input', filtrer);
     $('dc-rep-x').onclick = function(){ repondreA(null); };
     $('dc-photo').onclick = function(){ var f = $('dc-fichier'); f.value = ''; f.click(); };
-    $('dc-client').onclick = choisirClient;
     $('dc-fichier').onchange = function(){ var f = this.files && this.files[0]; if(f) envoyerPhoto(f); };
     $('dc-micro').onclick = demarrerVocal;
     $('dc-rec-annul').onclick = function(){ arreterVocal(false); };
@@ -734,54 +732,6 @@
     };
   };
 
-  /* 📎 dans la conversation : chercher un client (collectes, Dépôt, France) et envoyer sa fiche ici. */
-  function tousClients(){
-    // ne jamais toucher aux objets client (ils peuvent être réenregistrés tels quels) : on garde l'identifiant à côté
-    var r = [], rang = 0;
-    var ajoute = function(c, id, colId, depot, france){
-      if(!c || typeof c !== 'object') return;
-      var n = nomClient(c); r.push({ n: n, q: (n + ' ' + (c.ville || '') + ' ' + String(c.tel || '').replace(/\D/g, '')).toLowerCase(), id: id, colId: colId, depot: depot, france: france, rang: rang++ });
-    };
-    (window.collectes || []).forEach(function(col){   // les collectes sont rangées de la plus récente à la plus ancienne
-      var cls = (window.clientsParCollecte || {})[col.id] || {};
-      Object.keys(cls).forEach(function(id){ ajoute(cls[id], id, col.id, false, false); });
-    });
-    var dp = window.depotClients || {}; Object.keys(dp).forEach(function(id){ ajoute(dp[id], id, '', true, false); });
-    var fr = ((window.franceData || {}).clients) || {}; Object.keys(fr).forEach(function(id){ ajoute(fr[id], id, '', false, true); });
-    return r;
-  }
-  function choisirClient(){
-    if(!conv) return;
-    var v = document.createElement('div'); v.className = 'dc-voile';
-    v.innerHTML = '<div class="dc-feuille dc-feuille-cl" role="dialog" aria-label="Envoyer une fiche client"><h3>Envoyer une fiche client</h3>'
-      + '<input id="dc-cl-q" type="search" placeholder="🔍 Nom, ville ou téléphone…" autocomplete="off"><div class="dc-cl-liste" id="dc-cl-liste"></div>'
-      + '<button type="button" class="dc-annul" id="dc-cl-annul">Annuler</button></div>';
-    document.body.appendChild(v);
-    var tous = tousClients(), vus = [];
-    var fermer = function(){ v.remove(); };
-    var lister = function(){
-      var q = String($('dc-cl-q').value || '').toLowerCase().trim(), qn = q.replace(/\D/g, '');
-      vus = (q ? tous.filter(function(x){ return q.split(/\s+/).every(function(m){ return x.q.indexOf(m) >= 0; }) || (qn.length >= 4 && x.q.indexOf(qn) >= 0); }) : tous.slice())
-        .sort(function(a, b){ return q ? (a.n.localeCompare(b.n) || a.rang - b.rang) : a.rang - b.rang; }).slice(0, 40);
-      $('dc-cl-liste').innerHTML = vus.length ? vus.map(function(x, i){ var l = lienClient(x.colId, x.id, x.depot, x.france) || {};
-        return '<button type="button" class="dc-cl" data-dc-cl="' + i + '"><span class="dc-carte-i">👤</span><span class="dc-carte-t"><b>' + esc(l.titre || x.n) + '</b><small>' + esc(l.sous || '') + '</small></span></button>'; }).join('')
-        : '<div class="dc-ons-vide" style="padding:14px 4px">Aucun client trouvé.</div>';
-    };
-    lister();
-    $('dc-cl-q').addEventListener('input', lister);
-    $('dc-cl-annul').onclick = fermer;
-    v.addEventListener('click', function(e){
-      if(e.target === v) return fermer();
-      var b = e.target.closest('[data-dc-cl]'); if(!b) return;
-      var x = vus[+b.getAttribute('data-dc-cl')], l = x && lienClient(x.colId, x.id, x.depot, x.france); if(!l) return;
-      var t = $('dc-texte'), mot = String((t && t.value) || '').trim();
-      fermer();
-      ecrire({ type: 'lien', lien: l, texte: mot }, '👤 ' + l.titre + (mot ? ' : ' + mot : ''), null, conv)
-        .then(function(){ if(t && mot){ t.value = ''; taille(); } });
-    });
-    setTimeout(function(){ try{ $('dc-cl-q').focus(); }catch(e){} }, 50);
-  }
-
   /* ---------- styles (variables du thème : marche en V1, V2 clair et sombre) ---------- */
   var st = document.createElement('style');
   st.textContent = ''
@@ -871,8 +821,7 @@
     + '.dc-rea{position:absolute;bottom:-14px;right:10px;display:flex;align-items:center;gap:1px;border:0;background:var(--white,#fff);border-radius:12px;padding:2px 6px;font-size:13px;line-height:1.2;box-shadow:0 1px 4px rgba(15,27,42,.2);cursor:pointer;white-space:nowrap}'
     + '.dc-rea small{font-size:11px !important;font-weight:800;color:var(--text3,#777) !important;margin:0 0 0 3px !important}.dc-rea.moi{box-shadow:0 0 0 1.5px #0A84FF,0 1px 4px rgba(15,27,42,.2)}'
     + '.dc-msg:not(.mien) .dc-rea{right:auto;left:10px}'
-    + '.dc-sec-on{margin:4px 4px 6px;color:#16a34a}.dc-feuille-cl input{width:100%;box-sizing:border-box;border:1px solid var(--border,#dde3ea);border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;background:var(--white,#fff);color:var(--text,#111);margin-bottom:8px}'
-    + '.dc-cl-liste{max-height:52vh;overflow-y:auto;margin-bottom:6px}.dc-cl{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--border,#eee);background:transparent;color:var(--text,#111);padding:10px 4px;font:inherit;cursor:pointer}'
+    + '.dc-sec-on{margin:4px 4px 6px;color:#16a34a}'
     + '.dc-coche{width:18px;height:16px;margin-left:3px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.75}.dc-coche.part{opacity:.9}.dc-coche.lu{opacity:1;stroke:#7DF9C4;stroke-width:2.2}'
     + '.dc-lu{display:flex;align-items:center;justify-content:flex-end;gap:4px}.dc-lu-av{display:inline-flex;padding-left:5px}.dc-lu-av .dc-av-w{margin-left:-5px}.dc-lu-av .dc-av{border:1.5px solid var(--white,#fff);font-size:7px !important}.dc-lu-av .dc-pt{display:none}'
     + '.dc-flash-m .dc-bul{box-shadow:0 0 0 3px #0A84FF !important;transition:box-shadow .3s}'

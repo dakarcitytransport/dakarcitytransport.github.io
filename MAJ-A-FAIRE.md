@@ -7642,3 +7642,7 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - 2) Bouton 📎 dans la conversation : recherche d'un client (nom, ville, téléphone ; collectes, Dépôt, France) → la fiche part dans la conversation, avec le texte déjà tapé comme mot. Les objets client ne sont jamais modifiés.
 - Cobey : « les gens qui sont en ligne […] il n'y a pas de mention en ligne » → titre « ● EN LIGNE · n » au-dessus des photos ; « dans l'appli » devient « En ligne » partout (liste, en-tête).
 - Testé : tclient (bouton fiche, 📎 + recherche « inte », ouverture Dépôt et collecte + retour Discussion), tdisc, tpart, tlook, balayage : aucune erreur.
+
+## 11/12/2026 — v3.99.445 — Discussion : bouton 📎 (envoyer un client depuis le chat) retiré
+- Cobey : « envoyer un client depuis la discussion, je pense que c'est pas pratique. C'est mieux que le collaborateur […] aille à l'endroit où il souhaite l'information du client et à partir de cet endroit-là, il envoie ça dans la discussion » → « Ok vas-y ».
+- Le 📎 et sa recherche de clients sont retirés ; on garde « 💬 Envoyer à… » sur les fiches client. Testé (tclient, tdisc, tlook, balayage) : aucune erreur.
