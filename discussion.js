@@ -733,6 +733,24 @@
   };
 
   /* ---------- styles (variables du thème : marche en V1, V2 clair et sombre) ---------- */
+  /* Fond des conversations « à la WhatsApp » avec des petits dessins DCT au trait (Cobey, 11/12/2026) :
+     camion, fût, étoile, colis, container, bateau, repère, « DCT ». */
+  function fondDct(c, op){
+    var star = 'M10 0l2.9 6.2 6.6.8-4.9 4.6 1.3 6.6L10 15l-5.9 3.2 1.3-6.6L.5 7l6.6-.8z';
+    var t = '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260" viewBox="0 0 260 260"><g fill="none" stroke="' + c + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="' + op + '">'
+      + '<g transform="translate(16,22) rotate(-6)"><rect x="0" y="6" width="46" height="24" rx="2"/><path d="M8 10v16M16 10v16M24 10v16M32 10v16M40 10v16"/><path d="M46 13h12l8 9v8H46z"/><path d="M51 16v6h10"/><circle cx="12" cy="34" r="4"/><circle cx="56" cy="34" r="4"/></g>'
+      + '<g transform="translate(178,16) rotate(8)"><path d="M4 2h22c3 9 3 27 0 36H4C1 29 1 11 4 2z"/><path d="M2 13h26M2 27h26"/></g>'
+      + '<g transform="translate(104,30) rotate(12)"><path d="' + star + '"/></g>'
+      + '<g transform="translate(110,96) rotate(-8)"><path d="M2 10 18 2l16 8v18l-16 8-16-8z"/><path d="M2 10l16 8 16-8M18 18v18M10 6l16 8"/></g>'
+      + '<g transform="translate(14,124) rotate(5)"><rect x="0" y="0" width="58" height="26" rx="2"/><path d="M8 5v16M16 5v16M24 5v16M32 5v16M40 5v16M48 5v16"/></g>'
+      + '<g transform="translate(176,112) rotate(-4)"><path d="M0 24h62l-8 12H8z"/><rect x="12" y="14" width="12" height="10"/><rect x="26" y="14" width="12" height="10"/><rect x="19" y="4" width="12" height="10"/><path d="M-2 44c6-4 10 4 16 0s10 4 16 0 10 4 16 0 10 4 16 0"/></g>'
+      + '<g transform="translate(40,196) rotate(-10)"><path d="M10 0a9 9 0 0 1 9 9c0 7-9 16-9 16S1 16 1 9a9 9 0 0 1 9-9z"/><circle cx="10" cy="9" r="3"/></g>'
+      + '<text x="108" y="214" transform="rotate(-8 130 205)" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="22" letter-spacing="2" stroke-width="1.4">DCT</text>'
+      + '<g transform="translate(212,206) rotate(-14) scale(.75)"><path d="' + star + '"/></g>'
+      + '<circle cx="86" cy="84" r="2.5"/><circle cx="160" cy="70" r="2"/><circle cx="92" cy="160" r="2"/><circle cx="240" cy="96" r="2.5"/><circle cx="160" cy="244" r="2"/><circle cx="16" cy="96" r="2"/>'
+      + '</g></svg>';
+    return 'url("data:image/svg+xml,' + encodeURIComponent(t) + '")';
+  }
   var st = document.createElement('style');
   st.textContent = ''
     + '#s-discussion .content{padding-bottom:96px}'
@@ -797,8 +815,8 @@
     + '.dep-case-pas{position:absolute;top:8px;right:8px;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;background:#0A84FF;color:#fff;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(10,132,255,.4)}';
   // 11/12/2026 — nouveau look (aperçu validé par Cobey) : fond à motif, en-tête compact, bulles en dégradé, réactions, citations.
   st.textContent += ''
-    + '#s-discussion.dc-en-conv .content{background:var(--dc-fond,#f3f7fc) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27120%27 height=%27120%27 viewBox=%270 0 120 120%27%3E%3Cg fill=%27none%27 stroke=%27%230A84FF%27 stroke-opacity=%27.07%27 stroke-width=%272%27%3E%3Cpath d=%27M20 30h22v16H20z%27/%3E%3Ccircle cx=%2788%27 cy=%2728%27 r=%279%27/%3E%3Cpath d=%27M70 86l10-10 10 10M80 76v22%27/%3E%3Cpath d=%27M14 90c6-8 18-8 24 0%27/%3E%3C/g%3E%3C/svg%3E");padding-bottom:110px}'
-    + '@media (prefers-color-scheme:dark){html.look-v2:not([data-mode="light"]) #s-discussion{--dc-fond:#0c1422}}html.look-v2[data-mode="dark"] #s-discussion{--dc-fond:#0c1422}'
+    + '#s-discussion.dc-en-conv .content{background-color:var(--dc-fond,#f3f7fc);background-image:' + fondDct('#0A84FF', .16) + ';background-size:260px 260px;background-repeat:repeat;padding-bottom:110px}'
+    + '@media (prefers-color-scheme:dark){html.look-v2:not([data-mode="light"]) #s-discussion{--dc-fond:#0c1422}html.look-v2:not([data-mode="light"]) #s-discussion.dc-en-conv .content{background-image:' + fondDct('#5b8fd6', .22) + '}}html.look-v2[data-mode="dark"] #s-discussion{--dc-fond:#0c1422}html.look-v2[data-mode="dark"] #s-discussion.dc-en-conv .content{background-image:' + fondDct('#5b8fd6', .22) + '}'
     + '.dc-ht{display:inline-flex;align-items:center;gap:9px;text-align:left;max-width:100%}.dc-ht-t{display:flex;flex-direction:column;min-width:0;line-height:1.15}'
     + '.dc-ht-t b{font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dc-ht-t small{font-size:12px;font-weight:600;color:var(--text3,#777);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}.dc-ht-t small.on{color:#16a34a}'
     + '.dc-cherche{margin:0 0 10px}.dc-cherche input{width:100%;box-sizing:border-box;border:0;border-radius:12px;background:var(--white,#fff);color:var(--text,#111);padding:10px 14px;font:500 16px var(--font,inherit);box-shadow:inset 0 0 0 1px var(--border,#e3e8ee)}'
@@ -814,7 +832,7 @@
     + '.dc-msg.suite .dc-bul{border-radius:20px 20px 20px 6px}.dc-msg{margin-top:8px}.dc-msg.suite{margin-top:2px}.dc-msg.a-rea{margin-bottom:12px}'
     + '.dc-msg.mien .dc-bul{background:linear-gradient(160deg,#3A9DFF,#0A84FF 60%,#0070E8) !important;border-radius:20px 20px 6px 20px}'
     + '.dc-bul .dc-nom{font-size:12px;font-weight:800;margin-bottom:1px}'
-    + '.dc-bul.supp,.dc-msg.mien .dc-bul.supp{background:transparent !important;box-shadow:inset 0 0 0 1px var(--border,#dde3ea) !important;color:var(--text3,#888) !important;font-style:italic}.dc-bul.supp small,.dc-msg.mien .dc-bul.supp small{color:var(--text3,#999) !important}'
+    + '.dc-bul.supp,.dc-msg.mien .dc-bul.supp{background:var(--dc-fond,#f3f7fc) !important;box-shadow:inset 0 0 0 1px var(--border,#dde3ea) !important;color:var(--text3,#888) !important;font-style:italic}.dc-bul.supp small,.dc-msg.mien .dc-bul.supp small{color:var(--text3,#999) !important}'
     + '.dc-cite{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:0;border-left:3px solid #0A84FF;background:#E3EFFF;color:var(--text,#111);border-radius:8px;padding:4px 8px;margin:2px 0 5px;font:500 12.5px var(--font,inherit);cursor:pointer;max-width:100%}'
     + '.dc-cite b{font-size:11.5px;color:#0062CC;margin:0}.dc-cite span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}'
     + '.dc-msg.mien .dc-cite{background:rgba(255,255,255,.2);border-color:#fff;color:#fff}.dc-msg.mien .dc-cite b{color:#fff}'

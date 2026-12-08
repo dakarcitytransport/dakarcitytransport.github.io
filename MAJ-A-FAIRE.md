@@ -7646,3 +7646,7 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 ## 11/12/2026 — v3.99.445 — Discussion : bouton 📎 (envoyer un client depuis le chat) retiré
 - Cobey : « envoyer un client depuis la discussion, je pense que c'est pas pratique. C'est mieux que le collaborateur […] aille à l'endroit où il souhaite l'information du client et à partir de cet endroit-là, il envoie ça dans la discussion » → « Ok vas-y ».
 - Le 📎 et sa recherche de clients sont retirés ; on garde « 💬 Envoyer à… » sur les fiches client. Testé (tclient, tdisc, tlook, balayage) : aucune erreur.
+
+## 11/12/2026 — v3.99.446 — Discussion : fond « à la WhatsApp » avec des dessins DCT
+- Cobey : « rester dans cette idée de ressembler à l'arrière-plan des discussions de WhatsApp, mais avec le logo DCT » → aperçu (camion, fût, colis, container, bateau, étoile du Sénégal, repère, « DCT », au trait très pâle) → « Ok ».
+- `fondDct(couleur, opacité)` dans discussion.js : tuile SVG 260 px ; bleu #0A84FF à 16 % en clair, #5b8fd6 à 22 % en sombre. Le message supprimé prend la couleur du fond. Testé (tlook, tdisc, balayage) : aucune erreur.
