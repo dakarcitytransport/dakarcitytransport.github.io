@@ -7763,3 +7763,9 @@ Cobey : « Franchement, le design des têtes là, c'est très très moche. » �
 - tetes.js : plus d'ovale ni d'épaules ; photo ronde entière au-dessus de la barre du bas, contour blanc, point vert, léger balancement. Quand quelqu'un arrive, une petite bulle « Prénom » au-dessus de sa tête pendant 3 s.
 - discussion.js : signe de vie toutes les 15 s (avant 60 s), « en ligne » = signe de vie de moins de 40 s (avant 2 min 30). Fermer l'appli → la tête redescend tout de suite ; réseau perdu → 40 s au plus. La présence prévient tetes.js directement (plus d'attente de 2 s).
 - En discussion (pas encore fait) : têtes sur tous les écrans, et vrai style Bitmoji.
+
+## 08/12/2026 — v3.99.462 — Avatars dessinés + annonce « X est là » sur tous les écrans
+Cobey : « Et comment faire pour avoir les têtes sur tous les écrans ? Parce que l'écran d'accueil, on n'y est pas souvent […] des ronds comme ça […] c'est pas non plus très très beau. » — proposition 1 (annonce sur tous les écrans) + 2 (avatars dessinés) : « Ok les deux ». Sur le style : « La première version était mieux » (style autocollant fidèle à la photo, pas le dessin animé exagéré).
+- `avatars/<ID>.png` (AD, AB, AM, BO, IB, IS, MN, SA) : avatars style autocollant, tête + épaules, fond transparent, contour blanc, faits le 08/12/2026 à partir des photos de profil (service d'images Higgsfield, modèle GPT Image). Table `AVATARS` en haut de tetes.js (`AV_V` pour forcer le rechargement). Une personne sans avatar garde sa photo ronde.
+- tetes.js : sur les autres écrans que l'accueil, quand quelqu'un arrive, son avatar monte du bas avec « Prénom est là », reste 4 s, redescend ; le toucher ouvre sa conversation. Rien pendant un appel ou dans la visionneuse de photos. Au démarrage de l'appli, pas d'annonce pour ceux déjà là.
+- Nouveau collègue : générer son avatar de la même façon et l'ajouter à `AVATARS`.

@@ -14,6 +14,15 @@
   'use strict';
   function A(){ return window._dcApi || null; }
   function $(id){ return document.getElementById(id); }
+  /* Avatars dessinés (style Bitmoji), faits le 08/12/2026 à partir des photos de profil : avatars/<ID>.png
+     (fond transparent, tête + épaules). Sans avatar : la photo ronde, ou les initiales. */
+  var AVATARS = { AD:1, AB:1, AM:1, BO:1, IB:1, IS:1, MN:1, SA:1 };
+  var AV_V = 1;
+  function teteHtml(id){
+    var a = A(), c = a.collab(id) || (window.currentUser && window.currentUser.id === id ? window.currentUser : {}) || {};
+    if(AVATARS[id]) return '<img class="tt-av" alt="" draggable="false" src="avatars/' + id + '.png?v=' + AV_V + '">';
+    return '<span class="tt-t" data-ph="' + a.esc(id) + '" style="background:' + a.esc(c.bg || '#e2e8f0') + ';color:' + a.esc(c.color || '#333') + '">' + a.esc(id) + '</span>';
+  }
   var affiches = {};          // id → élément
   var boite = null, dejaVu = 0;   // dejaVu : depuis quand l'accueil est affiché ; la bulle « Prénom » seulement pour une vraie arrivée
 
@@ -33,9 +42,7 @@
     var el = document.createElement('button');
     el.type = 'button'; el.className = 'tt-b'; el.setAttribute('data-tt', id);
     el.setAttribute('aria-label', nom + ' est en ligne' + (id === a.moi() ? '' : ' — ouvrir la conversation'));
-    el.innerHTML = '<span class="tt-in">'
-      + '<span class="tt-t" data-ph="' + a.esc(id) + '" style="background:' + a.esc(c.bg || '#e2e8f0') + ';color:' + a.esc(c.color || '#333') + '">' + a.esc(id) + '</span>'
-      + '<i class="tt-pt"></i></span>'
+    el.innerHTML = '<span class="tt-in' + (AVATARS[id] ? ' av' : '') + '">' + teteHtml(id) + '<i class="tt-pt"></i></span>'
       + '<span class="tt-bul">' + a.esc(id === a.moi() ? 'Toi' : a.nomDe(id)) + '</span>';
     el.style.animationDelay = '';
     el.querySelector('.tt-in').style.animationDelay = (-Math.random() * 2.6).toFixed(2) + 's';
@@ -78,6 +85,35 @@
     boite.classList.toggle('serre', ids.length > 6);
     if(!dejaVu) dejaVu = Date.now();
   }
+  /* Sur tous les autres écrans (Cobey : « l'écran d'accueil, on n'y est pas souvent ») : quand quelqu'un arrive,
+     sa tête monte du bas de l'écran avec « Prénom est là », reste 4 s, puis redescend. Toucher : sa conversation. */
+  var precedents = null, tDebut = Date.now(), file = [];
+  function arrivees(){
+    var a = A(); if(!a || !window.currentUser) return;
+    var ids = quiEnLigne().filter(function(id){ return id !== a.moi(); });
+    if(precedents === null || Date.now() - tDebut < 4000){ precedents = ids; return; }   // au démarrage : pas d'annonce
+    var nouveaux = ids.filter(function(id){ return precedents.indexOf(id) < 0; });
+    precedents = ids;
+    if(surAccueil()) return;          // sur l'accueil, la rangée s'en charge
+    nouveaux.forEach(annoncer);
+  }
+  function annoncer(id){
+    var h = document.documentElement;
+    if(h.classList.contains('ap-en-appel') || $('zp')) return;
+    var a = A(), nom = a.nomDe(id);
+    var el = document.createElement('button');
+    el.type = 'button'; el.className = 'tt-pop'; el.setAttribute('aria-label', nom + ' est là — ouvrir la conversation');
+    el.innerHTML = '<span class="tt-in' + (AVATARS[id] ? ' av' : '') + '">' + teteHtml(id) + '<i class="tt-pt"></i></span><span class="tt-pop-t"><b>' + a.esc(nom) + '</b> est là</span>';
+    el.style.left = '14px'; el.style.bottom = 'calc(max(14px, env(safe-area-inset-bottom)) + ' + (64 + file.length * 70) + 'px)';
+    file.push(el);
+    document.body.appendChild(el);
+    void el.offsetWidth; el.classList.add('la');
+    function partir(){ if(!el.parentNode) return; el.classList.remove('la'); el.classList.add('part'); setTimeout(function(){ el.remove(); file = file.filter(function(x){ return x !== el; }); }, 450); }
+    var t = setTimeout(partir, 4200);
+    el.addEventListener('click', function(){ clearTimeout(t); partir(); var api = A(); if(api) api.ouvrir(api.convPrivee(api.moi(), id)); });
+  }
+  var majAccueil = maj;
+  maj = function(){ try{ arrivees(); }catch(e){} majAccueil(); };
   window._ttMaj = maj;
 
   if(typeof window.goTo === 'function'){
@@ -108,6 +144,14 @@
     + '.tt-b.dit .tt-bul{opacity:1;transform:translate(-50%,0) scale(1)}'
     + '#tt{padding-top:30px;height:116px}'
     + '#tt.serre .tt-b{margin-right:-6px}'
+    // avatar dessiné : pas de rond, la silhouette avec son contour blanc
+    + '.tt-in.av{width:62px;height:62px;left:-6px}.tt-av{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(15,23,42,.3));-webkit-user-drag:none;user-select:none}'
+    + '.tt-in.av .tt-pt{right:4px;top:6px}'
+    // l'annonce sur les autres écrans
+    + '.tt-pop{position:fixed;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 70px);z-index:100005;border:0;background:none;padding:0;width:62px;height:62px;cursor:pointer;transform:translateY(160px);transition:transform .6s cubic-bezier(.34,1.56,.64,1);-webkit-tap-highlight-color:transparent}'
+    + '.tt-pop.la{transform:translateY(0)}.tt-pop.part{transform:translateY(160px);transition:transform .4s ease-in}'
+    + '.tt-pop .tt-in{width:62px;height:62px;left:0}.tt-pop .tt-in:not(.av) .tt-t{inset:4px}'
+    + '.tt-pop-t{position:absolute;left:58px;bottom:14px;background:#111827;color:#fff;font:600 13px var(--font,system-ui);padding:6px 11px;border-radius:14px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.25)}.tt-pop-t b{font-weight:800}'
     + '@media (prefers-reduced-motion:reduce){.tt-b,.tt-in{transition:none;animation:none}}';
   document.head.appendChild(st);
 })();
