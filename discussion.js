@@ -717,7 +717,7 @@
     if(typeof window._depPeutCase !== 'function') return true;
     return f(l).some(function(c){ return window._depPeutCase(c); });
   }
-  function ouvrirLien(l, depuisConv){
+  function ouvrirLien(l, depuisConv, sansRetour){
     if(!permis(l)){ toast('⛔ Réservé : tu n’as pas accès à cet écran.'); return; }
     var S = function(v){ return String(v == null ? '' : v); };
     try{
@@ -734,6 +734,7 @@
       else if(l.k === 'rappel') window._rappelOuvrir(S(l.id));
       else if(l.k === 'ramadan') window._ramadanOuvrir(S(l.id));
     }catch(e){ console.error('discussion : ouvrir', e); toast('⚠️ Impossible d’ouvrir : la fiche a peut-être été supprimée.'); return; }
+    if(sansRetour) return;
     setTimeout(function(){
       var a = document.querySelector('.screen.active'); if(!a || a.id === 's-discussion') return;
       var bk = premierRetour(a); if(!bk) return;
@@ -1037,6 +1038,9 @@
     moi: moi, conv: function(){ return conv; }, pret: pret, membres: membres, nomDe: nomDe, nomConv: nomConv, estGroupe: estGroupe,
     avatar: avatar, avGroupe: avGroupe, collab: collab, enLigne: enLigne, esc: esc, toast: toast, maintenant: maintenant, TS: TS,
     ecrire: ecrire, rendre: function(){ try{ rendre(true); }catch(e){} }, ouvrir: function(c){ window.depOuvrirEspaceDiscussion(c); },
-    convPrivee: convPrivee, equipe: equipe, onglet: function(){ return onglet; }
+    convPrivee: convPrivee, equipe: equipe, onglet: function(){ return onglet; },
+    // pour ensemble.js (« Travailler ensemble ») : l'écran où je suis, et l'ouvrir chez l'autre
+    lienEcran: function(sid){ var f = ECRANS[sid]; try{ return f ? f() : null; }catch(e){ return null; } },
+    ouvrirLien: function(l){ ouvrirLien(l, null, true); }, permis: permis
   };
 })();

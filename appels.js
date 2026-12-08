@@ -299,7 +299,7 @@
       if(e === 'manque' && a.appelant && !a.manqueEnvoye){ a.manqueEnvoye = true; a.parts = {}; notifierAppel(a, true); }
       var champs = { etat: e };
       if(a.rejoint) champs.duree = Math.round((Date.now() - a.debut) / 1000);
-      var fin = { etat: e, fin: TS(), sig: null }; if(champs.duree) fin.duree = champs.duree;
+      var fin = { etat: e, fin: TS(), sig: null, ens: null }; if(champs.duree) fin.duree = champs.duree;
       try{ db().ref('dct_appels/' + a.id).update(fin); }catch(x){}
       majMessage(a, champs);
     }
@@ -414,18 +414,23 @@
     micOff: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18"/></svg>',
     cam: '<svg viewBox="0 0 24 24"><path d="M15 10l5-3v10l-5-3z"/><rect x="3" y="6" width="12" height="12" rx="2"/></svg>',
     camOff: '<svg viewBox="0 0 24 24"><path d="M15 10l5-3v10l-5-3z"/><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M2 2l20 20"/></svg>',
+    reduire: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+    ensemble: '<svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V11m0-.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.8-2.4L4.3 15.3a1.5 1.5 0 0 1 2.3-2L9 15.5"/></svg>',
     tourner: '<svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><path d="M9 13a3 3 0 0 1 5-2M15 13a3 3 0 0 1-5 2"/></svg>'
   };
   function ecranAppel(){
+    var ex = $('ap-ecran');
+    if(ex && appel){ ex.classList.remove('reduit'); document.documentElement.classList.add('ap-en-appel'); cacherBulle(); majGrille(); majStatut(); return; }
     fermerEcran(true);
     var a = appel, A = api(); if(!a) return;
     var d = document.createElement('div'); d.className = 'ap-ecran'; d.id = 'ap-ecran';
-    d.innerHTML = '<div class="ap-top"><div class="ap-top-t"><b>' + esc(A.nomConv(a.conv)) + '</b><small id="ap-statut"></small></div><span class="ap-badge">DCT</span></div>'
+    d.innerHTML = '<div class="ap-top"><button type="button" class="ap-red" data-ap="reduire" aria-label="Réduire l’appel">' + ICO.reduire + '</button><div class="ap-top-t"><b>' + esc(A.nomConv(a.conv)) + '</b><small id="ap-statut"></small></div><span class="ap-badge">DCT</span></div>'
       + '<div class="ap-grille" id="ap-grille"></div>'
       + '<div class="ap-barre">'
       + '<button type="button" class="ap-rond" data-ap="mic"><i class="gris">' + ICO.mic + '</i>Micro</button>'
       + (a.video ? '<button type="button" class="ap-rond" data-ap="cam"><i class="gris">' + ICO.cam + '</i>Caméra</button>'
         + '<button type="button" class="ap-rond" data-ap="tourner"><i class="gris">' + ICO.tourner + '</i>Tourner</button>' : '')
+      + '<button type="button" class="ap-rond" data-ap="ensemble"><i class="gris">' + ICO.ensemble + '</i>Ensemble</button>'
       + '<button type="button" class="ap-rond" data-ap="fin"><i class="rouge rac">' + ICO.tel + '</i>Raccrocher</button></div>';
     document.body.appendChild(d);
     document.documentElement.classList.add('ap-en-appel');
@@ -436,21 +441,53 @@
       else if(q === 'mic') basculer('mic');
       else if(q === 'cam') basculer('cam');
       else if(q === 'tourner') tourner();
+      else if(q === 'reduire') reduire();
+      else if(q === 'ensemble'){
+        if(!a.rejoint){ toast('Attends que l’autre ait répondu.'); return; }
+        if(typeof window._ensDemarrer === 'function') window._ensDemarrer();
+        reduire();
+      }
     });
     majGrille(); majStatut();
   }
   function fermerEcran(garder){
     var d = $('ap-ecran'); if(d) d.remove();
-    if(!garder) document.documentElement.classList.remove('ap-en-appel');
+    if(!garder){ document.documentElement.classList.remove('ap-en-appel'); cacherBulle(); var so = $('ap-sons'); if(so) so.remove(); }
   }
+  /* ═════ La bulle d'appel (12/12/2026) : l'appel continue en petit, on utilise l'appli ═════ */
+  function reduire(){
+    var d = $('ap-ecran'); if(!d || !appel) return;
+    d.classList.add('reduit'); document.documentElement.classList.remove('ap-en-appel');
+    montrerBulle();
+  }
+  function montrerBulle(){
+    var a = appel, A = api(); if(!a || !A) return;
+    var b = $('ap-bulle');
+    if(!b){
+      b = document.createElement('div'); b.id = 'ap-bulle'; b.className = 'ap-bulle'; b.setAttribute('role', 'button'); b.setAttribute('aria-label', 'Revenir à l’appel');
+      var autres = Object.keys(a.parts || {}).filter(function(id){ return id !== moi(); });
+      var qui = a.groupe ? A.avGroupe(a.conv, 46) : A.avatar(autres[0] || (a.invites || [])[0] || '', 46);
+      b.innerHTML = '<span class="ap-b-av">' + qui + '</span><small id="ap-b-t"></small><button type="button" class="ap-b-fin" aria-label="Raccrocher">' + ICO.tel + '</button>';
+      document.body.appendChild(b);
+      b.addEventListener('click', function(ev){
+        if(ev.target.closest('.ap-b-fin')){ ev.stopPropagation(); raccrocher(); return; }
+        ecranAppel();
+      });
+    }
+    majStatut();
+  }
+  function cacherBulle(){ var b = $('ap-bulle'); if(b) b.remove(); }
+  window._apReduire = reduire;
+  window._apAppel = function(){ var a = appel; return a ? { id: a.id, conv: a.conv, groupe: a.groupe, rejoint: a.rejoint, parts: Object.keys(a.parts || {}).filter(function(id){ return a.parts[id]; }) } : null; };
   function majStatut(){
-    var a = appel, e = $('ap-statut'); if(!a || !e) return;
+    var a = appel, e = $('ap-statut') || { textContent: '' }; if(!a) return;
     var n = Object.keys(a.parts || {}).filter(function(id){ return a.parts[id]; }).length;
     var t = !a.rejoint ? (a.appelant ? (a.groupe ? 'En attente des autres…' : 'Ça sonne…') : 'Connexion…')
       : (a.groupe ? n + ' personne' + (n > 1 ? 's' : '') + ' · ' : '') + duree((Date.now() - a.debut) / 1000);
     var liens = Object.keys(a.pcs || {}).map(function(id){ return a.pcs[id].pc.iceConnectionState; });
     if(a.rejoint && liens.length && liens.every(function(x){ return /checking|new/.test(x); })) t = 'Connexion…';
     if(e.textContent !== t) e.textContent = t;
+    var bt = $('ap-b-t'); if(bt){ var tb = a.rejoint ? duree((Date.now() - a.debut) / 1000) : '…'; if(bt.textContent !== tb) bt.textContent = tb; }
   }
   function majGrille(){
     var a = appel, g = $('ap-grille'), A = api(); if(!a || !g || !A) return;
@@ -459,6 +496,7 @@
     g.className = 'ap-grille n' + Math.min(ids.length, 5) + (!a.groupe && ids.length === 2 ? ' duo' : '');
     // retirer les tuiles des partis
     [].forEach.call(g.querySelectorAll('[data-ap-t]'), function(t){ if(ids.indexOf(t.getAttribute('data-ap-t')) < 0) t.remove(); });
+    [].forEach.call(document.querySelectorAll('#ap-sons [data-ap-s]'), function(x){ if(ids.indexOf(x.getAttribute('data-ap-s')) < 0) x.remove(); });
     ids.forEach(function(id){
       var t = g.querySelector('[data-ap-t="' + id + '"]');
       if(!t){
@@ -468,7 +506,9 @@
       }
       var p = (a.parts || {})[id] || {}, v = t.querySelector('video');
       var flux = id === moi() ? a.stream : a.flux[id];
+      if(id !== moi()) v.muted = true;   // le son passe par #ap-sons (continue quand l'appel est réduit en bulle)
       if(flux && v.srcObject !== flux){ v.srcObject = flux; try{ var pr = v.play(); if(pr && pr.catch) pr.catch(function(){}); }catch(e){} }
+      if(id !== moi() && flux) son(id, flux);
       var cam = id === moi() ? a.cam : (p.cam !== false && !!(flux && flux.getVideoTracks().length));
       t.classList.toggle('cam', !!(a.video && cam && flux));
       t.classList.toggle('miroir', id === moi() && a.facing === 'user');
@@ -477,6 +517,12 @@
     });
     var bm = document.querySelector('[data-ap="mic"] i'); if(bm){ bm.innerHTML = a.mic ? ICO.mic : ICO.micOff; bm.classList.toggle('blanc', !a.mic); }
     var bc = document.querySelector('[data-ap="cam"] i'); if(bc){ bc.innerHTML = a.cam ? ICO.cam : ICO.camOff; bc.classList.toggle('blanc', !a.cam); }
+  }
+  function son(id, flux){
+    var so = $('ap-sons'); if(!so){ so = document.createElement('div'); so.id = 'ap-sons'; so.style.display = 'none'; document.body.appendChild(so); }
+    var el = so.querySelector('[data-ap-s="' + id + '"]');
+    if(!el){ el = document.createElement('audio'); el.autoplay = true; el.setAttribute('playsinline', ''); el.setAttribute('data-ap-s', id); so.appendChild(el); }
+    if(el.srcObject !== flux){ el.srcObject = flux; try{ var pr = el.play(); if(pr && pr.catch) pr.catch(function(){}); }catch(e){} }
   }
   function basculer(q){
     var a = appel; if(!a) return;
@@ -602,6 +648,12 @@
     + '.ap-grille.duo .ap-tuile.moi .ap-av .dc-av-w,.ap-grille.duo .ap-tuile.moi .ap-av .dc-av{width:54px !important;height:54px !important;font-size:18px !important}.ap-grille.duo .ap-tuile.moi .ap-n{font-size:11px}'
     + '.ap-barre{display:flex;justify-content:space-around;padding:14px 8px max(18px,env(safe-area-inset-bottom))}.ap-barre .ap-rond i{width:56px;height:56px}.ap-barre .ap-rond i svg{width:24px;height:24px}'
     + 'html.ap-en-appel body{overflow:hidden}'
+    + '.ap-ecran.reduit{display:none}'
+    + '.ap-red{width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;margin-right:10px;cursor:pointer;flex:none}.ap-red svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}'
+    + '.ap-top{justify-content:flex-start}.ap-top .ap-top-t{flex:1}'
+    + '.ap-bulle{position:fixed;right:12px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px);z-index:99990;width:84px;padding:10px 0 8px;border-radius:20px;background:linear-gradient(160deg,#334155,#1e293b);box-shadow:0 8px 22px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;gap:5px;color:#fff;cursor:pointer}'
+    + '.ap-bulle small{font:700 12px var(--font,inherit);font-variant-numeric:tabular-nums}'
+    + '.ap-b-fin{width:32px;height:32px;border:0;border-radius:50%;background:#EF4444;display:flex;align-items:center;justify-content:center;cursor:pointer}.ap-b-fin svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transform:rotate(135deg)}'
     + '.ap-h{cursor:pointer}.ap-h.rate .dc-l1 b{color:#EF4444}.ap-h .dc-l2{align-items:center}'
     + '.ap-h-b{width:38px;height:38px;flex:none;border:0;border-radius:50%;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;margin-left:6px}'
     + '.ap-h-b svg{width:22px;height:22px;fill:none;stroke:#0A84FF;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ap-h-b.vert{background:#22C55E}.ap-h-b.vert svg{stroke:#fff}'
