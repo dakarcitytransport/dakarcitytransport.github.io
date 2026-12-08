@@ -7650,3 +7650,10 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 ## 11/12/2026 — v3.99.446 — Discussion : fond « à la WhatsApp » avec des dessins DCT
 - Cobey : « rester dans cette idée de ressembler à l'arrière-plan des discussions de WhatsApp, mais avec le logo DCT » → aperçu (camion, fût, colis, container, bateau, étoile du Sénégal, repère, « DCT », au trait très pâle) → « Ok ».
 - `fondDct(couleur, opacité)` dans discussion.js : tuile SVG 260 px ; bleu #0A84FF à 16 % en clair, #5b8fd6 à 22 % en sombre. Le message supprimé prend la couleur du fond. Testé (tlook, tdisc, balayage) : aucune erreur.
+
+## 11/12/2026 — v3.99.447 — Discussion : groupes au choix
+- Cobey : « Ok, fais ça [les appels] et en même temps il faut aussi pouvoir faire des groupes de discussion au choix avec qui on veut. »
+- « ＋ Nouveau groupe » en haut de la liste : un nom + les personnes (cases à cocher). Conv `g_<clé>`, fiche `dct_chat_groupes/<clé>` = {nom, membres:{ID:true}, par, le}.
+- Toucher le titre du groupe : renommer, ajouter des personnes, retirer (créateur ou direction), quitter. Chaque changement laisse une ligne dans le fil (message `type:'sys'`, `dct_chat_dernier/<conv>/sys`).
+- Les groupes apparaissent dans la liste (triés avec les conversations), dans « Envoyer à… », avec le nom de l'auteur sur les bulles, les têtes « Lu par » et les notifications « 💬 Eric · <groupe> ».
+- Testé (tgroupe : création, message, renommer, ajouter, retirer, quitter, partage vers un groupe ; tdisc, tlook, tpart, tclient, balayage) : aucune erreur.

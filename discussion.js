@@ -16,7 +16,7 @@
 (function(){
   'use strict';
   var EN_LIGNE_MS = 150000;                 // sans signe de vie depuis 2 min 30 : plus « en ligne »
-  var presence = {}, dernier = {}, lu = {}, msgs = {}, decalage = 0;
+  var presence = {}, dernier = {}, lu = {}, msgs = {}, decalage = 0, groupes = {};
   var ecoute = false, conv = '', refMsgs = null, premier = true, vuDernier = {}, etaitConnecte = false;
 
   function $(id){ return document.getElementById(id); }
@@ -50,7 +50,20 @@
   }
   function enLigne(id){ var p = presence[id]; return !!(p && p.en && (maintenant() - (+p.vu || 0)) < EN_LIGNE_MS); }
   function convPrivee(a, b){ return 'p_' + [a, b].sort().join('_'); }
-  function membres(c){ if(c === 'equipe') return equipe().map(function(x){ return x.id; }); return c.indexOf('p_') === 0 ? c.slice(2).split('_') : []; }
+  /* Groupes au choix (11/12/2026) : conv = 'g_<clé>', fiche dans dct_chat_groupes/<clé> = { nom, membres:{ID:true}, par, le }. */
+  function estGroupe(c){ return c === 'equipe' || String(c || '').indexOf('g_') === 0; }
+  function groupe(c){ return String(c || '').indexOf('g_') === 0 ? (groupes[c.slice(2)] || null) : null; }
+  function nomConv(c){ if(c === 'equipe') return 'Toute l’équipe'; var g = groupe(c); if(g) return String(g.nom || 'Groupe'); return nomDe(autre(c)); }
+  function membres(c){
+    if(c === 'equipe') return equipe().map(function(x){ return x.id; });
+    if(String(c || '').indexOf('g_') === 0){ var g = groupe(c), m = (g && g.membres) || {}; return Object.keys(m).filter(function(id){ return m[id] && collab(id) && !collab(id).desactive; }); }
+    return String(c || '').indexOf('p_') === 0 ? c.slice(2).split('_') : [];
+  }
+  function avGroupe(c, t){
+    var n = String((groupe(c) || {}).nom || 'G').trim(), mots = n.split(/\s+/).filter(Boolean);
+    var ini = (mots.length > 1 ? mots[0][0] + mots[1][0] : n.slice(0, 2)).toUpperCase();
+    return '<span class="dc-grp dc-grp-g" style="width:' + t + 'px;height:' + t + 'px;font-size:' + Math.round(t * .36) + 'px">' + esc(ini) + '</span>';
+  }
   function autre(c){ var m = membres(c).filter(function(x){ return x !== moi(); }); return m[0] || ''; }
   function estAMoi(c){ return c === 'equipe' || membres(c).indexOf(moi()) >= 0; }
   function nonLus(c){
@@ -104,6 +117,7 @@
       });
       db.ref('dct_presence').on('value', function(s){ presence = s.val() || {}; maj(); });
       db.ref('dct_chat_lu').on('value', function(s){ lu = s.val() || {}; maj(); });
+      db.ref('dct_chat_groupes').on('value', function(s){ groupes = s.val() || {}; if(conv && !estAMoi(conv)){ fermerConv(); } maj(); });
       db.ref('dct_chat_dernier').on('value', function(s){ dernier = s.val() || {}; bandeau(); premier = false; marquerLu(); maj(); });
       signal(!document.hidden);
     }catch(e){ console.error('discussion', e); ecoute = false; }
@@ -116,7 +130,7 @@
       vuDernier[c] = sig;
       if(premier || !neuf || d.de === moi() || !estAMoi(c)) return;
       if(conv === c && ecranOuvert() && !document.hidden) return;
-      toast('💬 ' + nomDe(d.de) + (c === 'equipe' ? ' (équipe)' : '') + ' : ' + String(d.texte || '').slice(0, 70));
+      toast('💬 ' + nomDe(d.de) + (estGroupe(c) ? ' (' + nomConv(c) + ')' : '') + ' : ' + String(d.texte || '').slice(0, 70));
     });
   }
   if(typeof window._demarrerEcoutesApresPin === 'function'){
@@ -197,7 +211,7 @@
 
   function ligneConv(c, titre, sousT, avat, nom){
     var d = dernier[c], n = nonLus(c);
-    var apercu = d ? (d.de === moi() ? 'Toi : ' : (c === 'equipe' ? nomDe(d.de) + ' : ' : '')) + String(d.texte || '') : sousT;
+    var apercu = d ? (d.sys ? '' : d.de === moi() ? 'Toi : ' : (estGroupe(c) && d.de ? nomDe(d.de) + ' : ' : '')) + String(d.texte || '') : sousT;
     return '<button type="button" class="dc-ligne' + (n ? ' nl' : '') + '" data-dc-conv="' + esc(c) + '" data-dc-nom="' + esc(String(nom || titre).toLowerCase()) + '">' + avat
       + '<span class="dc-mil"><span class="dc-l1"><b>' + esc(titre) + '</b>' + (d ? '<small' + (n ? ' class="az"' : '') + '>' + esc(quandCourt(d.le)) + '</small>' : '') + '</span>'
       + '<span class="dc-l2"><small>' + esc(apercu) + '</small>' + (n ? '<i class="dc-nb">' + n + '</i>' : '') + '</span></span></button>';
@@ -210,9 +224,14 @@
       : '<span class="dc-ons-vide">Personne d’autre en ligne en ce moment</span>') + '</div>';
     // les conversations : la plus récente en premier ; sans message, les personnes dans l'appli d'abord
     var lignes = autres.map(function(c){ var k = convPrivee(moi(), c.id); return { c: c, k: k, le: +((dernier[k] || {}).le) || 0 }; });
-    lignes.sort(function(a, b){ return (b.le - a.le) || ((enLigne(b.c.id) ? 1 : 0) - (enLigne(a.c.id) ? 1 : 0)) || (((presence[b.c.id] || {}).vu || 0) - ((presence[a.c.id] || {}).vu || 0)); });
+    Object.keys(groupes).forEach(function(g){ var k = 'g_' + g; if(estAMoi(k)) lignes.push({ g: true, k: k, le: +((dernier[k] || {}).le) || +((groupes[g] || {}).le) || 0 }); });
+    var vuDe = function(x){ return x.g ? 0 : (+((presence[x.c.id] || {}).vu) || 0); }, onDe = function(x){ return x.g ? 0 : (enLigne(x.c.id) ? 1 : 0); };
+    lignes.sort(function(a, b){ return (b.le - a.le) || (onDe(b) - onDe(a)) || (vuDe(b) - vuDe(a)); });
+    h += '<button type="button" class="dc-nv-grp" id="dc-nv-grp"><span class="dc-grp" style="width:34px;height:34px"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>Nouveau groupe</button>';
     h += '<div class="dc-liste">' + ligneConv('equipe', 'Toute l’équipe', eq.length + ' personnes', '<span class="dc-grp" style="width:50px;height:50px">' + '<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>' + '</span>', 'toute l’équipe groupe');
-    h += lignes.map(function(x){ return ligneConv(x.k, nomDe(x.c.id), enLigne(x.c.id) ? 'En ligne' : depuis((presence[x.c.id] || {}).vu), avatar(x.c.id, 50)); }).join('') + '</div>';
+    h += lignes.map(function(x){
+      if(x.g){ var mb = membres(x.k); return ligneConv(x.k, nomConv(x.k), mb.length + ' membre' + (mb.length > 1 ? 's' : ''), avGroupe(x.k, 50)); }
+      return ligneConv(x.k, nomDe(x.c.id), enLigne(x.c.id) ? 'En ligne' : depuis((presence[x.c.id] || {}).vu), avatar(x.c.id, 50)); }).join('') + '</div>';
     return h;
   }
   function filtrer(){
@@ -257,7 +276,7 @@
   }
   function luPar(m){
     var qui = membres(conv).filter(function(id){ return id !== moi() && (+(((lu[id] || {})[conv] || {}).le) || 0) >= (+m.le || 0); });
-    if(conv !== 'equipe') return qui.length ? '✓✓ Lu' : '✓ Envoyé';
+    if(!estGroupe(conv)) return qui.length ? '✓✓ Lu' : '✓ Envoyé';
     if(!qui.length) return '✓ Envoyé';
     return 'Lu par <span class="dc-lu-av">' + qui.slice(0, 6).map(function(id){ return avatar(id, 18); }).join('') + '</span>' + (qui.length > 6 ? ' +' + (qui.length - 6) : '');
   }
@@ -270,18 +289,20 @@
   }
   function convHtml(){
     var cles = Object.keys(msgs).sort(), h = '', jr = '', prec = '';
-    var monDernier = ''; cles.forEach(function(k){ if((msgs[k] || {}).de === moi()) monDernier = k; });
+    var monDernier = ''; cles.forEach(function(k){ var x = msgs[k] || {}; if(x.de === moi() && x.type !== 'sys' && x.type !== 'appel') monDernier = k; });
     if(!cles.length) h = '<div class="dc-vide">Aucun message pour l’instant. Écris le premier !</div>';
     cles.forEach(function(k){
       var m = msgs[k] || {}, mien = m.de === moi(), j = jour(m.le || maintenant());
       if(j !== jr){ h += '<div class="dc-jour"><span>' + esc(j) + '</span></div>'; jr = j; prec = ''; }
+      if(m.type === 'sys'){ h += '<div class="dc-sys"><span>' + esc(m.texte || '') + '</span></div>'; prec = ''; return; }
+      if(m.type === 'appel' && typeof window._dcAppelHtml === 'function'){ h += window._dcAppelHtml(m, k, conv); prec = ''; return; }
       var suite = prec === m.de; prec = m.de;
       var c = collab(m.de) || {};
       var rea = reactionsHtml(m, k);
       h += '<div class="dc-msg' + (mien ? ' mien' : '') + (suite ? ' suite' : '') + (rea ? ' a-rea' : '') + '" data-k="' + esc(k) + '">'
-        + (!mien && conv === 'equipe' ? (suite ? '<span class="dc-av-vide"></span>' : avatar(m.de, 30)) : '')
+        + (!mien && estGroupe(conv) ? (suite ? '<span class="dc-av-vide"></span>' : avatar(m.de, 30)) : '')
         + '<div class="dc-bul' + (m.supprime ? ' supp' : '') + '" data-dc-bul="' + esc(k) + '">'
-        + (!mien && conv === 'equipe' && !suite ? '<b class="dc-nom" style="color:' + esc(c.color || '#333') + '">' + esc(nomDe(m.de)) + '</b>' : '');
+        + (!mien && estGroupe(conv) && !suite ? '<b class="dc-nom" style="color:' + esc(c.color || '#333') + '">' + esc(nomDe(m.de)) + '</b>' : '');
       if(m.supprime){ h += '<span class="dc-txt">🚫 Message supprimé</span><small>' + esc(heure(m.le || maintenant())) + '</small></div></div>'; if(k === monDernier) h += '<div class="dc-lu">' + luPar(m) + '</div>'; return; }
       h += (m.rep && m.rep.k ? '<button type="button" class="dc-cite" data-dc-cite="' + esc(m.rep.k) + '"><b>' + esc(m.rep.de === moi() ? 'Toi' : nomDe(m.rep.de)) + '</b><span>' + esc(m.rep.t || '') + '</span></button>' : '')
         + (m.media ? '<div class="dc-media' + (m.type === 'vocal' ? ' voc' : '') + '" data-dc-media="' + esc(conv + '/' + k) + '" data-dc-type="' + esc(m.type) + '">' + (m.type === 'vocal' ? '🎤 Chargement du vocal…' : '📷 Chargement…') + '</div>' : '')
@@ -297,6 +318,10 @@
       var on = equipe().filter(function(c){ return enLigne(c.id) && c.id !== moi(); });
       return '<span class="dc-ht"><span class="dc-grp" style="width:34px;height:34px">' + '<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>'
         + '<span class="dc-ht-t"><b>Toute l’équipe</b><small' + (on.length ? ' class="on"' : '') + '>' + (on.length ? '● ' + on.map(function(c){ return esc(nomDe(c.id)); }).join(', ') : 'personne d’autre en ligne') + '</small></span></span>';
+    }
+    if(groupe(conv)){
+      var mb = membres(conv), onG = mb.filter(function(id){ return id !== moi() && enLigne(id); });
+      return '<span class="dc-ht dc-ht-g" data-dc-infos="1">' + avGroupe(conv, 34) + '<span class="dc-ht-t"><b>' + esc(nomConv(conv)) + '</b><small' + (onG.length ? ' class="on">● ' + esc(onG.map(nomDe).join(', ')) : '>' + esc(mb.map(function(id){ return id === moi() ? 'Toi' : nomDe(id); }).join(', '))) + '</small></span></span>';
     }
     var a = autre(conv);
     return '<span class="dc-ht">' + avatar(a, 34) + '<span class="dc-ht-t"><b>' + esc(nomDe(a)) + '</b><small' + (enLigne(a) ? ' class="on">● En ligne' : '>' + esc(depuis((presence[a] || {}).vu))) + '</small></span></span>';
@@ -340,6 +365,7 @@
     u['dct_chat_dernier/' + c + '/de'] = id;
     u['dct_chat_dernier/' + c + '/texte'] = String(resume).slice(0, 200);
     u['dct_chat_dernier/' + c + '/le'] = now;
+    u['dct_chat_dernier/' + c + '/sys'] = m.type === 'sys' || m.type === 'appel' ? true : null;
     u['dct_chat_dernier/' + c + '/n'] = INC() || ((+(dernier[c] || {}).n || 0) + 1);
     return db.ref().update(u).then(function(){ notifier(c, resume); })
       .catch(function(e){ toast('❌ Message non envoyé : ' + ((e && e.message) || 'refusé')); throw e; });
@@ -388,7 +414,7 @@
   function vieuxCopier(t){ try{ var a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); }catch(e){} }
   function fermerMenu(){ if(menu){ menu.remove(); menu = null; } }
   function ouvrirMenu(k){
-    var m = msgs[k]; if(!m || m.supprime) return;
+    var m = msgs[k]; if(!m || m.supprime || m.type === 'sys' || m.type === 'appel') return;
     fermerMenu();
     try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){}
     var mien = m.de === moi(), r = (m.rea || {})[moi()];
@@ -544,7 +570,7 @@
       if(!cibles.length) return;
       var nom = nomDe(moi());
       window.db.ref('dct_file_push').push({
-        titre: '💬 ' + nom + (c === 'equipe' ? ' · Équipe' : ''),
+        titre: '💬 ' + nom + (c === 'equipe' ? ' · Équipe' : groupe(c) ? ' · ' + nomConv(c) : ''),
         corps: texte.length > 140 ? texte.slice(0, 137) + '…' : texte,
         sujet: 'chat-' + c,
         url: './dct-app.html?ouvrir=discussion',
@@ -567,6 +593,8 @@
   document.addEventListener('click', function(e){
     var b = e.target.closest ? e.target.closest('[data-dc-conv]') : null;
     if(b) ouvrirConv(b.getAttribute('data-dc-conv'));
+    if(e.target.closest && e.target.closest('#dc-nv-grp')){ feuilleGroupe(null); return; }
+    if(e.target.closest && e.target.closest('[data-dc-infos]') && groupe(conv)){ infosGroupe(); return; }
     var ra = e.target.closest ? e.target.closest('[data-dc-rea]') : null;
     if(ra){ var mr = msgs[ra.getAttribute('data-dc-rea')], mine = mr && (mr.rea || {})[moi()]; if(mine) reagir(ra.getAttribute('data-dc-rea'), mine); else ouvrirMenu(ra.getAttribute('data-dc-rea')); return; }
     var ci = e.target.closest ? e.target.closest('[data-dc-cite]') : null;
@@ -706,6 +734,7 @@
       + '<div class="dc-carte apercu"><span class="dc-carte-h"><span class="dc-carte-i">' + esc(l.ico || '🔗') + '</span><span class="dc-carte-t"><b>' + esc(l.titre || '') + '</b>' + (l.sous ? '<small>' + esc(l.sous) + '</small>' : '') + '</span></span></div>'
       + '<div class="dc-qui">'
       + '<button type="button" class="dc-choix" data-dc-qui="equipe"><span class="dc-grp" style="width:36px;height:36px"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>Toute l’équipe<span class="dc-rad"></span></button>'
+      + Object.keys(groupes).filter(function(g){ return estAMoi('g_' + g); }).map(function(g){ return '<button type="button" class="dc-choix" data-dc-qui="g_' + esc(g) + '">' + avGroupe('g_' + g, 36) + esc(nomConv('g_' + g)) + '<span class="dc-rad"></span></button>'; }).join('')
       + autres.map(function(c){ return '<button type="button" class="dc-choix" data-dc-qui="' + esc(c.id) + '">' + avatar(c.id, 36) + esc(nomDe(c.id)) + '<span class="dc-rad"></span></button>'; }).join('')
       + '</div><textarea id="dc-mot" rows="2" maxlength="500" placeholder="Ajouter un mot (facultatif)"></textarea>'
       + '<button type="button" class="dc-ok" id="dc-part-ok" disabled>Choisis à qui l’envoyer</button><button type="button" class="dc-annul" id="dc-part-annul">Annuler</button></div>';
@@ -717,20 +746,113 @@
       if(q){
         choix = q.getAttribute('data-dc-qui');
         [].forEach.call(feuille.querySelectorAll('[data-dc-qui]'), function(x){ x.classList.toggle('sel', x === q); });
-        var ok = $('dc-part-ok'); ok.disabled = false; ok.textContent = 'Envoyer à ' + (choix === 'equipe' ? 'toute l’équipe' : nomDe(choix));
+        var ok = $('dc-part-ok'); ok.disabled = false; ok.textContent = 'Envoyer à ' + (choix === 'equipe' ? 'toute l’équipe' : choix.indexOf('g_') === 0 ? nomConv(choix) : nomDe(choix));
       }
     });
     $('dc-part-annul').onclick = fermer;
     $('dc-part-ok').onclick = function(){
       if(!choix) return;
-      var c = choix === 'equipe' ? 'equipe' : convPrivee(moi(), choix), mot = String(($('dc-mot') || {}).value || '').trim();
+      var c = choix === 'equipe' || choix.indexOf('g_') === 0 ? choix : convPrivee(moi(), choix), mot = String(($('dc-mot') || {}).value || '').trim();
       var lien = {}; Object.keys(l).forEach(function(k){ var v = l[k]; if(v != null && typeof v !== 'object') lien[k] = typeof v === 'string' ? v.slice(0, 200) : v; });
       this.disabled = true; this.textContent = 'Envoi…';
       ecrire({ type: 'lien', lien: lien, texte: mot }, (l.ico || '🔗') + ' ' + (l.titre || '') + (mot ? ' : ' + mot : ''), null, c)
-        .then(function(){ fermer(); toast('✅ Envoyé à ' + (choix === 'equipe' ? 'toute l’équipe' : nomDe(choix))); })
+        .then(function(){ fermer(); toast('✅ Envoyé à ' + (choix === 'equipe' ? 'toute l’équipe' : choix.indexOf('g_') === 0 ? nomConv(choix) : nomDe(choix))); })
         .catch(function(){ var b = $('dc-part-ok'); if(b){ b.disabled = false; b.textContent = 'Réessayer'; } });
     };
   };
+
+  /* ═════ Groupes au choix (Cobey, 11/12/2026 : « faire des groupes de discussion au choix avec qui on veut ») ═════
+     Créer : un nom + les personnes. Dans le groupe, toucher le titre : renommer, ajouter, retirer (créateur ou direction), quitter.
+     Les changements laissent une petite ligne dans le fil (« Eric a ajouté Samba »). */
+  function sysMsg(c, texte){ return ecrire({ type: 'sys', texte: texte }, texte, null, c); }
+  function feuilleGroupe(c){
+    if(!pret()){ toast('⚠️ Pas de connexion à la base, réessaie.'); return; }
+    var g = c ? groupe(c) : null, deja = g ? membres(c) : [];
+    var autres = equipe().filter(function(x){ return x.id !== moi() && deja.indexOf(x.id) < 0; });
+    var choisis = {};
+    var v = document.createElement('div'); v.className = 'dc-voile';
+    v.innerHTML = '<div class="dc-feuille" role="dialog"><h3>' + (g ? 'Ajouter au groupe' : 'Nouveau groupe') + '</h3>'
+      + (g ? '' : '<input id="dc-g-nom" class="dc-champ" maxlength="40" placeholder="Nom du groupe (ex. Équipe Dakar)" autocomplete="off">')
+      + '<div class="dc-sec" style="margin:6px 2px">' + (g ? 'Qui ajouter ?' : 'Avec qui ?') + '</div>'
+      + '<div class="dc-qui">' + (autres.length ? autres.map(function(x){ return '<button type="button" class="dc-choix" data-dc-m="' + esc(x.id) + '">' + avatar(x.id, 36) + esc(nomDe(x.id)) + '<span class="dc-rad dc-coc"></span></button>'; }).join('') : '<div class="dc-ons-vide">Tout le monde est déjà dans le groupe.</div>') + '</div>'
+      + '<button type="button" class="dc-ok" id="dc-g-ok" disabled>' + (g ? 'Choisis qui ajouter' : 'Donne un nom et choisis les personnes') + '</button><button type="button" class="dc-annul" id="dc-g-annul">Annuler</button></div>';
+    document.body.appendChild(v);
+    var fermer = function(){ v.remove(); };
+    var etat = function(){
+      var n = Object.keys(choisis).length, nom = g ? 'x' : String(($('dc-g-nom') || {}).value || '').trim(), ok = $('dc-g-ok');
+      ok.disabled = !n || !nom;
+      ok.textContent = !n || !nom ? (g ? 'Choisis qui ajouter' : 'Donne un nom et choisis les personnes') : (g ? 'Ajouter (' + n + ')' : 'Créer le groupe (' + (n + 1) + ' personnes)');
+    };
+    if(!g) $('dc-g-nom').addEventListener('input', etat);
+    v.addEventListener('click', function(e){
+      if(e.target === v) return fermer();
+      var q = e.target.closest('[data-dc-m]'); if(!q) return;
+      var id = q.getAttribute('data-dc-m'); if(choisis[id]) delete choisis[id]; else choisis[id] = true;
+      q.classList.toggle('sel', !!choisis[id]); etat();
+    });
+    $('dc-g-annul').onclick = fermer;
+    $('dc-g-ok').onclick = function(){
+      var ids = Object.keys(choisis); if(!ids.length) return;
+      this.disabled = true;
+      var noms = ids.map(nomDe).join(', ');
+      if(g){
+        var u = {}; ids.forEach(function(id){ u['dct_chat_groupes/' + c.slice(2) + '/membres/' + id] = true; });
+        window.db.ref().update(u).then(function(){ fermer(); sysMsg(c, nomDe(moi()) + ' a ajouté ' + noms); toast('✅ Ajouté au groupe'); })
+          .catch(function(e2){ toast('❌ ' + ((e2 && e2.message) || 'refusé')); fermer(); });
+        return;
+      }
+      var nom = String($('dc-g-nom').value || '').trim().slice(0, 40), k = window.db.ref('dct_chat_groupes').push().key, mb = {};
+      mb[moi()] = true; ids.forEach(function(id){ mb[id] = true; });
+      var fiche = { nom: nom, membres: mb, par: moi(), le: TS() };
+      window.db.ref('dct_chat_groupes/' + k).set(fiche).then(function(){
+        groupes[k] = { nom: nom, membres: mb, par: moi(), le: maintenant() };
+        fermer(); sysMsg('g_' + k, nomDe(moi()) + ' a créé le groupe « ' + nom + ' » avec ' + noms);
+        window.depOuvrirEspaceDiscussion('g_' + k);
+      }).catch(function(e2){ toast('❌ Groupe non créé : ' + ((e2 && e2.message) || 'refusé')); fermer(); });
+    };
+    setTimeout(function(){ try{ if(!g) $('dc-g-nom').focus(); }catch(e){} }, 60);
+  }
+  function peutRetirer(c){ var g = groupe(c), me = collab(moi()) || {}; return !!(g && (g.par === moi() || me.admin)); }
+  function infosGroupe(){
+    var c = conv, g = groupe(c); if(!g) return;
+    var mb = membres(c), retirer = peutRetirer(c);
+    var v = document.createElement('div'); v.className = 'dc-voile';
+    v.innerHTML = '<div class="dc-feuille" role="dialog"><div class="dc-g-tete">' + avGroupe(c, 64) + '<b id="dc-g-titre">' + esc(nomConv(c)) + '</b><small>Groupe · ' + mb.length + ' membres · créé par ' + esc(g.par === moi() ? 'toi' : nomDe(g.par)) + '</small></div>'
+      + '<button type="button" class="dc-g-act" data-dc-g="renommer">✏️ Renommer le groupe</button>'
+      + '<button type="button" class="dc-g-act" data-dc-g="ajouter">➕ Ajouter des personnes</button>'
+      + '<div class="dc-sec" style="margin:12px 2px 6px">Membres</div><div class="dc-qui">'
+      + mb.map(function(id){ return '<div class="dc-choix dc-g-m">' + avatar(id, 36) + '<span class="dc-g-n">' + esc(id === moi() ? 'Toi' : nomDe(id)) + (id === g.par ? ' <em>créateur</em>' : '') + '</span>'
+          + (retirer && id !== moi() ? '<button type="button" class="dc-g-x" data-dc-retirer="' + esc(id) + '">Retirer</button>' : '') + '</div>'; }).join('')
+      + '</div><button type="button" class="dc-g-act rouge" data-dc-g="quitter">🚪 Quitter le groupe</button><button type="button" class="dc-annul" data-dc-g="fermer">Fermer</button></div>';
+    document.body.appendChild(v);
+    var fermer = function(){ v.remove(); };
+    var base = 'dct_chat_groupes/' + c.slice(2);
+    v.addEventListener('click', function(e){
+      if(e.target === v) return fermer();
+      var x = e.target.closest('[data-dc-retirer]');
+      if(x){
+        var id = x.getAttribute('data-dc-retirer');
+        if(!window.confirm('Retirer ' + nomDe(id) + ' du groupe ?')) return;
+        window.db.ref(base + '/membres/' + id).remove().then(function(){ sysMsg(c, nomDe(moi()) + ' a retiré ' + nomDe(id)); fermer(); infosGroupe(); });
+        return;
+      }
+      var a = e.target.closest('[data-dc-g]'); if(!a) return;
+      var act = a.getAttribute('data-dc-g');
+      if(act === 'fermer') return fermer();
+      if(act === 'ajouter'){ fermer(); feuilleGroupe(c); return; }
+      if(act === 'renommer'){
+        var n = window.prompt('Nouveau nom du groupe', nomConv(c)); n = String(n || '').trim().slice(0, 40);
+        if(!n || n === nomConv(c)) return;
+        window.db.ref(base + '/nom').set(n).then(function(){ sysMsg(c, nomDe(moi()) + ' a renommé le groupe « ' + n + ' »'); fermer(); });
+        return;
+      }
+      if(act === 'quitter'){
+        if(!window.confirm('Quitter le groupe « ' + nomConv(c) + ' » ? Tu ne verras plus ses messages.')) return;
+        sysMsg(c, nomDe(moi()) + ' a quitté le groupe').then(function(){ return window.db.ref(base + '/membres/' + moi()).remove(); })
+          .then(function(){ fermer(); fermerConv(); rendre(true); toast('🚪 Tu as quitté le groupe'); });
+      }
+    });
+  }
 
   /* ---------- styles (variables du thème : marche en V1, V2 clair et sombre) ---------- */
   /* Fond des conversations « à la WhatsApp » avec des petits dessins DCT au trait (Cobey, 11/12/2026) :
@@ -840,6 +962,14 @@
     + '.dc-rea small{font-size:11px !important;font-weight:800;color:var(--text3,#777) !important;margin:0 0 0 3px !important}.dc-rea.moi{box-shadow:0 0 0 1.5px #0A84FF,0 1px 4px rgba(15,27,42,.2)}'
     + '.dc-msg:not(.mien) .dc-rea{right:auto;left:10px}'
     + '.dc-sec-on{margin:4px 4px 6px;color:#16a34a}'
+    + '.dc-grp-g{color:#fff;font-weight:800;background:linear-gradient(145deg,#2DD4BF,#0F766E)}'
+    + '.dc-nv-grp{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;color:#0A84FF;font:800 15px var(--font,inherit);padding:4px 6px 12px;cursor:pointer}.dc-nv-grp svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round}'
+    + '.dc-sys{align-self:center;text-align:center;margin:6px auto;max-width:86%}.dc-sys span{display:inline-block;font-size:12px;font-weight:700;color:var(--text3,#666);background:var(--white,#fff);border-radius:10px;padding:4px 10px;box-shadow:0 1px 1px rgba(0,0,0,.06)}'
+    + '.dc-ht-g{cursor:pointer}.dc-champ{width:100%;box-sizing:border-box;border:1px solid var(--border,#dde3ea);border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;background:var(--white,#fff);color:var(--text,#111);margin-bottom:6px}'
+    + '.dc-rad.dc-coc{border-radius:6px}.dc-choix.sel .dc-rad.dc-coc{box-shadow:none}.dc-choix.sel .dc-rad.dc-coc::after{content:"✓";color:#fff;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;width:100%;height:100%}'
+    + '.dc-g-tete{display:flex;flex-direction:column;align-items:center;gap:6px;margin:4px 0 12px}.dc-g-tete b{font-size:19px}.dc-g-tete small{color:var(--text3,#777);font-size:13px}'
+    + '.dc-g-act{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--border,#eee);background:transparent;color:#0A84FF;font:700 15.5px var(--font,inherit);padding:12px 4px;cursor:pointer}.dc-g-act.rouge{color:#dc2626;border-bottom:0;margin-top:8px}'
+    + '.dc-g-m{cursor:default}.dc-g-n{flex:1}.dc-g-n em{font-style:normal;font-size:11.5px;color:var(--text3,#888);font-weight:700}.dc-g-x{border:1px solid #fecaca;background:#fff1f2;color:#dc2626;border-radius:10px;padding:5px 10px;font:700 12.5px var(--font,inherit);cursor:pointer}'
     + '.dc-coche{width:18px;height:16px;margin-left:3px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.75}.dc-coche.part{opacity:.9}.dc-coche.lu{opacity:1;stroke:#7DF9C4;stroke-width:2.2}'
     + '.dc-lu{display:flex;align-items:center;justify-content:flex-end;gap:4px}.dc-lu-av{display:inline-flex;padding-left:5px}.dc-lu-av .dc-av-w{margin-left:-5px}.dc-lu-av .dc-av{border:1.5px solid var(--white,#fff);font-size:7px !important}.dc-lu-av .dc-pt{display:none}'
     + '.dc-flash-m .dc-bul{box-shadow:0 0 0 3px #0A84FF !important;transition:box-shadow .3s}'
