@@ -32,7 +32,7 @@
   function couleur(id){ var c = (api() && api().collab(id)) || {}; return c.color || '#0A84FF'; }
   function prenom(id){ var a = api(); return a ? String(a.nomDe(id) || id).split(' ')[0] : id; }
 
-  var appelId = null, ref = null, ens = null, refuse = {}, applique = '', dernierEcran = '', defilVu = 0;
+  var appelId = null, ref = null, ens = null, refuse = {}, applique = '', dernierEcran = '', defilVu = 0, dernierMeneur = null;
   function actif(){ return !!(ens && ens.actif && appelId && (ens.ok || {})[moi()]); }
   function meneur(){ return actif() && ens.meneur === moi(); }
   function chemin(){ return 'dct_appels/' + appelId + '/ens'; }
@@ -70,6 +70,7 @@
       return;
     }
     var inv = $('ens-invit'); if(inv) inv.remove();
+    if(ens.meneur !== dernierMeneur){ dernierMeneur = ens.meneur; applique = ''; dernierEcran = ''; suiviEtat = ''; }
     bandeau();
     if(!meneur()) suivreEcran();
     doigts();
@@ -120,29 +121,64 @@
   function ecranActif(){ var a = document.querySelector('.screen.active'); return a ? a.id : ''; }
   function etatEcran(){
     var A = api(), sid = ecranActif(); if(!A || !sid) return null;
+    var e;
     var l = A.lienEcran(sid);
-    if(l) return { sid: sid, l: l };
-    if(sid === 's-add' && window.currentCollecteId) return { sid: sid, col: String(window.currentCollecteId) };
-    if(sid === 's-espaces') return { sid: sid };
-    return { sid: sid, nonSuivi: true };
+    if(l) e = { sid: sid, l: l };
+    else if(sid === 's-add' && window.currentCollecteId) e = { sid: sid, col: String(window.currentCollecteId), pays: window._depClientPaysChoisi || '' };
+    else if(sid === 's-espaces') e = { sid: sid };
+    else if(dernierEspace && dernierEspace.sid === sid) e = { sid: sid, fn: dernierEspace.fn, arg: dernierEspace.arg };
+    else e = { sid: sid, nonSuivi: true };
+    if(sid === 's-discussion') e = { sid: sid, nonSuivi: true };
+    // les fenêtres ouvertes par-dessus (ex. « Ce client part pour… ») : l'autre ferme celles que le meneur n'a pas
+    e.m = [].map.call(document.querySelectorAll('.modal-overlay.show[id]'), function(x){ return x.id; }).sort();
+    return e;
   }
+  /* Les espaces de l'accueil (Collecte, Clients, Stats, Containers…) : on retient lequel a ouvert l'écran, pour le rouvrir chez l'autre. */
+  var dernierEspace = null;
+  function envelopperEspaces(){
+    Object.keys(window).forEach(function(k){
+      if(!/^depOuvrirEspace/.test(k) || k === 'depOuvrirEspaceDiscussion') return;
+      var f = window[k]; if(typeof f !== 'function' || f._ensW) return;
+      var g = function(){
+        var r = f.apply(this, arguments), arg = arguments[0];
+        try{ var d = dernierEspace = { fn: k, arg: (typeof arg === 'string' || typeof arg === 'number') ? arg : null, sid: ecranActif() }; setTimeout(function(){ if(dernierEspace === d) d.sid = ecranActif(); }, 400); }catch(e){}
+        return r;
+      };
+      g._ensW = true; window[k] = g;
+    });
+  }
+  envelopperEspaces(); setInterval(envelopperEspaces, 3000);
   function publierEcran(){
+    if(actif() && !meneur()){ peutEtrePrendreMain(); return; }
     if(!meneur()) return;
     var e = etatEcran(); if(!e) return;
     var sig = JSON.stringify(e); if(sig === dernierEcran) return;
     var ancien = dernierEcran ? JSON.parse(dernierEcran) : null;
     dernierEcran = sig; e.sig = sig + '@' + Date.now();
     var u = { ecran: e };
-    if(!ancien || ancien.sid !== e.sid) u.champs = null;   // nouvel écran : on repart de cases vides
+    if(!ancien || ancien.sid !== e.sid || JSON.stringify(ancien.l || ancien.col || '') !== JSON.stringify(e.l || e.col || '')) u.champs = null;   // nouvel écran : cases vides
     db().ref(chemin()).update(u);
   }
-  setInterval(publierEcran, 600);
+  setInterval(publierEcran, 400);
+  /* Celui qui suit et qui se déplace lui-même (il touche l'écran et change de page) prend la main tout seul :
+     Cobey, 12/12/2026 : « il me disait qu'il était dans Collecte, bah moi je le voyais pas, il était encore dans l'écran d'accueil ». */
+  var suiviEtat = '', tSuivi = 0, tToucher = 0;
+  document.addEventListener('pointerdown', function(e){ if(!dansNous(e.target)) tToucher = Date.now(); }, true);
+  function cle(e){ if(!e) return ''; var c = Object.assign({}, e); delete c.m; delete c.pays; delete c.sig; return JSON.stringify(c); }
+  function peutEtrePrendreMain(){
+    var n = Date.now(); if(!suiviEtat || n - tSuivi < 1500 || n - tToucher > 4000) return;
+    var e = etatEcran(); if(!e || e.nonSuivi && e.sid === 's-discussion') return;
+    if(cle(e) !== suiviEtat){ suiviEtat = ''; prendreMain(); toast('👆 Tu mènes maintenant : ' + prenom(ens.meneur) + ' suit ton écran.'); }
+  }
   function suivreEcran(){
     var A = api(), e = ens && ens.ecran; if(!A || !e) return;
     if(e.nonSuivi){ noteNonSuivi(true); return; }
     noteNonSuivi(false);
-    if(applique === e.sig) return;
-    applique = e.sig;
+    fenetres(e);
+    if(e.sid === 's-add' && e.pays && window._depClientPaysChoisi !== e.pays && typeof window.depChoisirPaysClient === 'function'){ try{ window.depChoisirPaysClient(e.pays); }catch(x){} }
+    if(applique === cle(e)) return;   // même écran (seule une fenêtre ou le pays a changé) : on ne rouvre pas
+    applique = cle(e);
+    setTimeout(function(){ suiviEtat = cle(etatEcran()); tSuivi = Date.now(); }, 900);
     try{
       if(e.l){ if(!A.permis(e.l)){ toast('⛔ ' + prenom(ens.meneur) + ' est sur un écran réservé.'); return; } A.ouvrirLien(e.l); }
       else if(e.sid === 's-add'){
@@ -151,7 +187,13 @@
         setTimeout(champs, 50);
       }
       else if(e.sid === 's-espaces'){ goTo('s-espaces'); try{ depRenderEspaces(); }catch(x){} }
+      else if(e.fn && typeof window[e.fn] === 'function'){ if(e.arg != null) window[e.fn](e.arg); else window[e.fn](); }
+      setTimeout(function(){ fenetres(e); if(e.pays && typeof window.depChoisirPaysClient === 'function') try{ window.depChoisirPaysClient(e.pays); }catch(x){} }, 250);
     }catch(x){ console.error('ensemble : suivre', x); }
+  }
+  function fenetres(e){
+    var garder = e.m ? Object.keys(e.m).map(function(k){ return e.m[k]; }) : [];   // Firebase peut rendre la liste en objet
+    [].forEach.call(document.querySelectorAll('.modal-overlay.show[id]'), function(x){ if(garder.indexOf(x.id) < 0) x.classList.remove('show'); });
   }
   function noteNonSuivi(on){
     var b = $('ens-band'), t = b && b.querySelector('.ens-t'); if(!t) return;
@@ -291,5 +333,10 @@
     + '@media (prefers-reduced-motion:reduce){.ens-onde{display:none}.ens-doigt{transition:opacity .2s}}';
   document.head.appendChild(st);
 
+  setInterval(function(){
+    var f = window.depChoisirPaysClient; if(typeof f !== 'function' || f._ensW) return;
+    var g = function(p){ var r = f.apply(this, arguments); if(meneur()) setTimeout(publierEcran, 30); return r; };
+    g._ensW = true; window.depChoisirPaysClient = g;
+  }, 2000);
   window._ensEtat = function(){ return { appelId: appelId, actif: actif(), meneur: ens && ens.meneur, ecran: ens && ens.ecran && ens.ecran.sid }; };
 })();

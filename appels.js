@@ -181,6 +181,19 @@
       if(appel !== a) return;
       a.refSig = db().ref('dct_appels/' + a.id + '/sig/' + moi());
       a.refSig.on('value', function(s){ if(appel === a) recevoir(a, s.val() || {}); });
+      a.inscrit = true;
+      // l'autre a vraiment raccroché (appel à deux) : il écrit etat='fini'
+      a.refEtat = db().ref('dct_appels/' + a.id + '/etat');
+      a.cbEtat = function(s){ var v = s.val(); if(appel === a && a.rejoint && !a.groupe && /^(fini|manque|refuse)$/.test(v || '')) raccrocher(v); };
+      a.refEtat.on('value', a.cbEtat);
+      // la connexion à la base revient : on se réinscrit (l'onDisconnect a pu nous retirer)
+      a.refCo = db().ref('.info/connected');
+      a.cbCo = function(s){
+        if(s.val() !== true || appel !== a || !a.inscrit) return;
+        try{ r.onDisconnect().remove(); }catch(e){}
+        r.update({ cam: !!a.cam, mic: !!a.mic, le: TS() });
+      };
+      a.refCo.on('value', a.cbCo);
       a.refParts = db().ref('dct_appels/' + a.id + '/participants');
       a.refParts.on('value', function(s){ if(appel === a){ a.parts = s.val() || {}; majParticipants(a); } });
       if(a.appelant && !a.groupe){
@@ -264,7 +277,21 @@
     var ids = Object.keys(a.parts).filter(function(id){ return id !== moi() && a.parts[id]; });
     // pour chaque paire, l'ID le plus petit fait l'offre ; l'autre attend (sa liaison se crée à l'arrivée de l'offre)
     ids.forEach(function(id){ if(!a.pcs[id] && moi() < id) proposer(a, id); });
-    Object.keys(a.pcs).forEach(function(id){ if(!a.parts[id]) fermerLien(a, id); });
+    /* 12/12/2026 (Cobey : « l'appel a coupé […] pendant le partage ») : quand la connexion à la BASE saute une seconde chez
+       quelqu'un, son entrée « participants » disparaît (onDisconnect) alors que le son et l'image passent encore en direct.
+       On ne coupe donc plus tout de suite : on attend 12 s, et seulement si la liaison directe est elle aussi coupée. */
+    a.absents = a.absents || {};
+    Object.keys(a.pcs).forEach(function(id){
+      if(a.parts[id]){ if(a.absents[id]){ clearTimeout(a.absents[id]); delete a.absents[id]; } return; }
+      if(a.absents[id]) return;
+      a.absents[id] = setTimeout(function verif(){
+        if(appel !== a){ return; }
+        if(a.parts[id]){ delete a.absents[id]; return; }
+        var x = a.pcs[id];
+        if(x && /connected|completed/.test(x.pc.iceConnectionState)){ a.absents[id] = setTimeout(verif, 5000); return; }
+        delete a.absents[id]; fermerLien(a, id); majParticipants(a);
+      }, 12000);
+    });
     if(ids.length && !a.rejoint){
       a.rejoint = true; a.debut = Date.now(); stopSon();
       if(a.tSonne && !a.groupe){ clearTimeout(a.tSonne); retirerSonneries(a); }
@@ -272,7 +299,8 @@
       majMessage(a, { etat: 'en_cours' });
       a.tick = setInterval(majStatut, 1000); clearInterval(a.tickS);
     }
-    if(a.rejoint && !a.groupe && !ids.length){ raccrocher('fini'); return; }   // à deux : l'autre a raccroché
+    // à deux : l'autre est parti (sa fin d'appel est aussi signalée par etat='fini', voir connecter) ; sinon on attend la fin de la liaison
+    if(a.rejoint && !a.groupe && !ids.length && !Object.keys(a.pcs).length){ raccrocher('fini'); return; }
     majGrille(); majStatut();
   }
 
@@ -290,6 +318,9 @@
     try{ if(a.refParts) a.refParts.off(); }catch(e){}
     try{ if(a.refRefus) a.refRefus.off(); }catch(e){}
     try{ if(a.refSig) a.refSig.off(); }catch(e){}
+    try{ if(a.refEtat) a.refEtat.off('value', a.cbEtat); }catch(e){}
+    try{ if(a.refCo) a.refCo.off('value', a.cbCo); }catch(e){}
+    a.inscrit = false; Object.keys(a.absents || {}).forEach(function(id){ clearTimeout(a.absents[id]); });
     Object.keys(a.pcs || {}).forEach(function(id){ fermerLien(a, id); });
     try{ (a.stream ? a.stream.getTracks() : []).forEach(function(t){ t.stop(); }); }catch(e){}
     try{ db().ref('dct_appels/' + a.id + '/participants/' + moi()).remove(); }catch(e){}
