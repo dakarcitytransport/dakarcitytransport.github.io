@@ -7769,3 +7769,7 @@ Cobey : « Et comment faire pour avoir les têtes sur tous les écrans ? Parce q
 - `avatars/<ID>.png` (AD, AB, AM, BO, IB, IS, MN, SA) : avatars style autocollant, tête + épaules, fond transparent, contour blanc, faits le 08/12/2026 à partir des photos de profil (service d'images Higgsfield, modèle GPT Image). Table `AVATARS` en haut de tetes.js (`AV_V` pour forcer le rechargement). Une personne sans avatar garde sa photo ronde.
 - tetes.js : sur les autres écrans que l'accueil, quand quelqu'un arrive, son avatar monte du bas avec « Prénom est là », reste 4 s, redescend ; le toucher ouvre sa conversation. Rien pendant un appel ou dans la visionneuse de photos. Au démarrage de l'appli, pas d'annonce pour ceux déjà là.
 - Nouveau collègue : générer son avatar de la même façon et l'ajouter à `AVATARS`.
+
+## 08/12/2026 — v3.99.463 — On ne voit plus sa propre tête
+Cobey : « Je vois mon propre avatar qui me dit que je suis en ligne. C'est logique de se voir soi-même ? » — « ok enlève-moi, pareil pour les autres sur chacun son profil ».
+- tetes.js `quiEnLigne` : seulement les autres. Sur chaque téléphone, on voit uniquement les collègues en ligne, jamais soi-même.

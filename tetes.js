@@ -34,7 +34,7 @@
     var a = A(); if(!a) return [];
     var moi = a.moi();
     var l = a.equipe().filter(function(c){ return c.id !== moi && a.enLigne(c.id); }).map(function(c){ return c.id; });
-    return moi ? [moi].concat(l) : l;
+    return l;   // 08/12/2026 — Cobey : « enlève-moi » ; chacun voit seulement les AUTRES (pas sa propre tête)
   }
   function creer(id){
     var a = A(), c = a.collab(id) || (window.currentUser && window.currentUser.id === id ? window.currentUser : {}) || {};
