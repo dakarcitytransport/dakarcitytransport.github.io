@@ -7746,3 +7746,8 @@ Cobey : « Dans les réglages, dans données, remets à jour tout ça parce que 
 - Constat (lecture seule de la base, 08/12) : environ 155 Mo au total, dont ~45 Mo comptés nulle part avant : photos de remise (~20 Mo), sauvegardes (~19 Mo), corbeille (~2,5 Mo), discussion (photos et vocaux), photos de profil, planning…
 - « 🔄 Actualiser tout » mesure maintenant TOUTE la base, une branche à la fois, rangée en 13 catégories avec une petite explication : Photos des colis, Photos de remise, Sauvegardes, Corbeille, Collectes et départs, France, Dépôt direct, Carnet, Discussion et appels, Historique, Planning, Photos de profil, Réglages et divers (toute branche inconnue).
 - Table `DEP_STOCKAGE_CATS` (departs.js) : y ajouter le chemin de toute nouvelle donnée.
+
+## 08/12/2026 — v3.99.459 — Vidéo de l'autre dans la petite bulle d'appel
+Cobey : « quand on fait un appel […] en visio et qu'on passe en travaillant ensemble, l'écran d'appel se met en petit […] on voit l'icône de l'autre collaborateur. Est-ce que c'est possible de voir la visio de l'autre collaborateur mais en petit ? Comme ça, on puisse quand même le voir. »
+- appels.js `majBulleVideo` (appelée chaque seconde par `majStatut`) : en appel vidéo, la bulle montre la vidéo de l'autre (en groupe : le premier dont la caméra est allumée). Caméra coupée → sa photo, comme avant. Toucher la bulle ramène à l'appel.
+- Testé (tappel, fausse caméra) : vidéo 320x240 dans la bulle, bascule photo / vidéo quand l'autre coupe / rallume sa caméra.

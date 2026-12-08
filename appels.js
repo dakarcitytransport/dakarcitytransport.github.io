@@ -501,7 +501,7 @@
       b = document.createElement('div'); b.id = 'ap-bulle'; b.className = 'ap-bulle'; b.setAttribute('role', 'button'); b.setAttribute('aria-label', 'Revenir à l’appel');
       var autres = Object.keys(a.parts || {}).filter(function(id){ return id !== moi(); });
       var qui = a.groupe ? A.avGroupe(a.conv, 46) : A.avatar(autres[0] || (a.invites || [])[0] || '', 46);
-      b.innerHTML = '<span class="ap-b-av">' + qui + '</span><small id="ap-b-t"></small><button type="button" class="ap-b-fin" aria-label="Raccrocher">' + ICO.tel + '</button>';
+      b.innerHTML = '<video class="ap-b-vid" autoplay playsinline muted></video><span class="ap-b-av">' + qui + '</span><small id="ap-b-t"></small><button type="button" class="ap-b-fin" aria-label="Raccrocher">' + ICO.tel + '</button>';
       document.body.appendChild(b);
       b.addEventListener('click', function(ev){
         if(ev.target.closest('.ap-b-fin')){ ev.stopPropagation(); raccrocher(); return; }
@@ -509,6 +509,23 @@
       });
     }
     majStatut();
+  }
+  /* 08/12/2026 — Cobey : « quand on passe en travaillant ensemble, l'écran d'appel se met en petit […] on voit l'icône
+     de l'autre collaborateur. Est-ce que c'est possible de voir la visio de l'autre […] mais en petit ? »
+     La bulle montre la vidéo de l'autre (en groupe : le premier qui a sa caméra allumée) ; sinon sa photo, comme avant. */
+  function majBulleVideo(){
+    var a = appel, b = $('ap-bulle'); if(!a || !b) return;
+    var v = b.querySelector('.ap-b-vid'), qui = null;
+    if(a.video) Object.keys(a.parts || {}).some(function(id){
+      var p = a.parts[id], f = a.flux && a.flux[id];
+      if(id === moi() || !p || p.cam === false || !f) return false;
+      var t = f.getVideoTracks()[0];
+      if(!t || t.readyState === 'ended') return false;
+      qui = id; return true;
+    });
+    var f = qui ? a.flux[qui] : null;
+    if(v.srcObject !== f){ v.srcObject = f; if(f){ try{ var pr = v.play(); if(pr && pr.catch) pr.catch(function(){}); }catch(e){} } }
+    b.classList.toggle('video', !!f);
   }
   function cacherBulle(){ var b = $('ap-bulle'); if(b) b.remove(); }
   window._apReduire = reduire;
@@ -535,6 +552,7 @@
         at.style.display = '';
       }
     }
+    majBulleVideo();
     var bt = $('ap-b-t'); if(bt){ var tb = a.rejoint ? duree((Date.now() - a.debut) / 1000) : (reste >= 0 ? '⏳ ' + duree(reste) : '…'); if(bt.textContent !== tb) bt.textContent = tb; }
   }
   function majGrille(){
@@ -702,6 +720,8 @@
     + '.ap-red{width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;margin-right:10px;cursor:pointer;flex:none}.ap-red svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}'
     + '.ap-top{justify-content:flex-start}.ap-top .ap-top-t{flex:1}'
     + '.ap-bulle{position:fixed;right:12px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px);z-index:99990;width:84px;padding:10px 0 8px;border-radius:20px;background:linear-gradient(160deg,#334155,#1e293b);box-shadow:0 8px 22px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;gap:5px;color:#fff;cursor:pointer}'
+    + '.ap-b-vid{display:none;width:100%;height:132px;object-fit:cover;border-radius:14px;background:#000}'
+    + '.ap-bulle.video{width:104px;padding:6px 6px 8px}.ap-bulle.video .ap-b-vid{display:block}.ap-bulle.video .ap-b-av{display:none}'
     + '.ap-bulle small{font:700 12px var(--font,inherit);font-variant-numeric:tabular-nums}'
     + '.ap-b-fin{width:32px;height:32px;border:0;border-radius:50%;background:#EF4444;display:flex;align-items:center;justify-content:center;cursor:pointer}.ap-b-fin svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transform:rotate(135deg)}'
     + '.ap-h{cursor:pointer}.ap-h.rate .dc-l1 b{color:#EF4444}.ap-h .dc-l2{align-items:center}'
