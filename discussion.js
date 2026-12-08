@@ -261,6 +261,13 @@
     if(!qui.length) return '✓ Envoyé';
     return 'Lu par <span class="dc-lu-av">' + qui.slice(0, 6).map(function(id){ return avatar(id, 18); }).join('') + '</span>' + (qui.length > 6 ? ' +' + (qui.length - 6) : '');
   }
+  /* coches « à la WhatsApp » dans chaque bulle à moi — ✓ envoyé, ✓✓ lu (tout le monde, pour le groupe) */
+  function coches(m){
+    var autres = membres(conv).filter(function(id){ return id !== moi(); });
+    var n = autres.filter(function(id){ return (+(((lu[id] || {})[conv] || {}).le) || 0) >= (+m.le || 0); }).length;
+    var tous = autres.length && n >= autres.length, un = '<path d="M1.5 8.5l3.2 3.2L11.5 4"/>', deux = un + '<path d="M8.6 11.2l.5.5L16.5 4"/>';
+    return '<svg class="dc-coche' + (tous ? ' lu' : n ? ' part' : '') + '" viewBox="0 0 18 16" aria-label="' + (tous ? 'Lu' : 'Envoyé') + '">' + (n ? deux : un) + '</svg>';
+  }
   function convHtml(){
     var cles = Object.keys(msgs).sort(), h = '', jr = '', prec = '';
     var monDernier = ''; cles.forEach(function(k){ if((msgs[k] || {}).de === moi()) monDernier = k; });
@@ -280,7 +287,7 @@
         + (m.media ? '<div class="dc-media' + (m.type === 'vocal' ? ' voc' : '') + '" data-dc-media="' + esc(conv + '/' + k) + '" data-dc-type="' + esc(m.type) + '">' + (m.type === 'vocal' ? '🎤 Chargement du vocal…' : '📷 Chargement…') + '</div>' : '')
         + (m.type === 'lien' && m.lien ? carteLien(m.lien, k) : '')
         + (m.texte ? '<span class="dc-txt">' + esc(m.texte) + '</span>' : '')
-        + '<small>' + (m.type === 'vocal' && m.duree ? '🎤 ' + duree(m.duree) + ' · ' : '') + esc(heure(m.le || maintenant())) + '</small>' + rea + '</div></div>';
+        + '<small>' + (m.type === 'vocal' && m.duree ? '🎤 ' + duree(m.duree) + ' · ' : '') + esc(heure(m.le || maintenant())) + (mien ? coches(m) : '') + '</small>' + rea + '</div></div>';
       if(k === monDernier) h += '<div class="dc-lu">' + luPar(m) + '</div>';
     });
     return h;
@@ -795,6 +802,7 @@
     + '.dc-rea{position:absolute;bottom:-14px;right:10px;display:flex;align-items:center;gap:1px;border:0;background:var(--white,#fff);border-radius:12px;padding:2px 6px;font-size:13px;line-height:1.2;box-shadow:0 1px 4px rgba(15,27,42,.2);cursor:pointer;white-space:nowrap}'
     + '.dc-rea small{font-size:11px !important;font-weight:800;color:var(--text3,#777) !important;margin:0 0 0 3px !important}.dc-rea.moi{box-shadow:0 0 0 1.5px #0A84FF,0 1px 4px rgba(15,27,42,.2)}'
     + '.dc-msg:not(.mien) .dc-rea{right:auto;left:10px}'
+    + '.dc-coche{width:18px;height:16px;margin-left:3px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.75}.dc-coche.part{opacity:.9}.dc-coche.lu{opacity:1;stroke:#7DF9C4;stroke-width:2.2}'
     + '.dc-lu{display:flex;align-items:center;justify-content:flex-end;gap:4px}.dc-lu-av{display:inline-flex;padding-left:5px}.dc-lu-av .dc-av-w{margin-left:-5px}.dc-lu-av .dc-av{border:1.5px solid var(--white,#fff);font-size:7px !important}.dc-lu-av .dc-pt{display:none}'
     + '.dc-flash-m .dc-bul{box-shadow:0 0 0 3px #0A84FF !important;transition:box-shadow .3s}'
     + '.dc-ecrit{display:flex;align-items:center;gap:6px;min-height:0;margin-top:6px}.dc-ecrit:empty{display:none}.dc-ecrit small{font-size:12px;color:var(--text3,#777);font-weight:600}'

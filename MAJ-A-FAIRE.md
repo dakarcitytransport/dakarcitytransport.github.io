@@ -7631,3 +7631,7 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - « Samba écrit… » sous le fil (`dct_chat_ecrit/<conv>/<ID>`, valable 7 s).
 - Nouveau look : en-tête avec photo + « en ligne », fond à motif léger (sombre en mode sombre), bulles bleues en dégradé, ronds verts des personnes en ligne en haut de la liste, barre « Rechercher », têtes « lu par » dans le groupe.
 - Testé : tlook (recherche, menu, réactions, réponse, écrit…, suppression, pas de Supprimer sur le message d'un autre), tdisc, tpart, balayage des écrans : aucune erreur.
+
+## 11/12/2026 — v3.99.443 — Discussion : coches « lu » dans chaque bulle (comme WhatsApp)
+- Cobey : « Je vois pas la mention quand il a lu ou pas lu, avec des traits et tout là, comme dans WhatsApp. »
+- Chaque message à soi porte, à côté de l'heure : ✓ = envoyé, pas encore lu ; ✓✓ = lu (vert menthe quand tout le monde l'a lu ; dans le groupe, ✓✓ pâle = lu par une partie). Calculé avec `dct_chat_lu`, mis à jour en direct. « Lu par » + têtes reste sous le dernier message du groupe.
