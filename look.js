@@ -317,21 +317,23 @@
   if(window.matchMedia){ try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', boutonTheme); }catch(e){} }
 
 
-  /* ---------- barre du bas : Accueil · Clients · Suivi · Activité (V2 seulement) ----------
+  /* ---------- barre du bas : Accueil · Clients · Discussion · Objectifs (V2 seulement) ----------
+     08/12/2026 : Discussion remplace Suivi (Cobey) ; le Suivi live s'ouvre depuis la Collecte (onglet « Suivi live »).
      Cobey : « dans la maquette il y avait des lignes en dessous avec client, accueil ». Visible sur
      les écrans de liste, pas sur les formulaires ni les documents (clavier, impression). */
-  var DOCK_ECRANS = { 's-espaces':'accueil', 's-clients':'clients', 's-suivi':'suivi', 's-objectifs':'objectifs' };   // écrans principaux seulement
+  var DOCK_ECRANS = { 's-espaces':'accueil', 's-clients':'clients', 's-discussion':'discussion', 's-objectifs':'objectifs' };   // écrans principaux seulement
   var DOCK_SVG = {
     accueil:'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
     clients:'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
-    suivi:'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+    discussion:'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z',
     objectifs:'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3'
   };
-  var DOCK_LIB = { accueil:'Accueil', clients:'Clients', suivi:'Suivi', objectifs:'Objectifs' };
+  var DOCK_LIB = { accueil:'Accueil', clients:'Clients', discussion:'Discussion', objectifs:'Objectifs' };
   function dockAller(t){
     try{
       if(t === 'accueil'){ goTo('s-espaces'); if(typeof depRenderEspaces === 'function') depRenderEspaces(); }
       else if(t === 'clients'){ if(typeof depOuvrirEspaceClient === 'function') depOuvrirEspaceClient(); else setNav('clients'); }
+      else if(t === 'discussion'){ if(typeof window.depOuvrirEspaceDiscussion === 'function') window.depOuvrirEspaceDiscussion(); }
       else if(t === 'objectifs'){ if(window.objectifs && window.objectifs.page) window.objectifs.page(); else { goTo('s-espaces'); try{ showToastNew('⚠️ La page Objectifs n’est pas chargée : ferme puis rouvre l’application.'); }catch(e){} } }
       else setNav(t);
     }catch(e){ console.error('look : barre du bas', e); }
@@ -347,8 +349,8 @@
     if(!dock){
       dock = document.createElement('nav');
       dock.id = 'lk-dock'; dock.setAttribute('aria-label', 'Navigation principale');
-      dock.innerHTML = ['accueil','clients','suivi','objectifs'].map(function(t){
-        return '<button type="button" data-t="' + t + '"><svg class="lk-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="' + DOCK_SVG[t] + '"/></svg><span>' + DOCK_LIB[t] + '</span></button>';
+      dock.innerHTML = ['accueil','clients','discussion','objectifs'].map(function(t){
+        return '<button type="button" data-t="' + t + '"><svg class="lk-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="' + DOCK_SVG[t] + '"/></svg><span>' + DOCK_LIB[t] + '</span>' + (t === 'discussion' ? '<i class="lk-dock-pas" data-dc-pas style="display:none"></i>' : '') + '</button>';
       }).join('');
       dock.addEventListener('click', function(ev){ var b = ev.target.closest('button[data-t]'); if(b) dockAller(b.getAttribute('data-t')); });
       document.body.appendChild(dock);

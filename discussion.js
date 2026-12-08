@@ -7,6 +7,7 @@
    - Pastille des non-lus sur la case de l'accueil ; « Lu par … » sous mon dernier message.
    - Notification sur le téléphone à chaque message (sauf pour ceux qui ont déjà l'appli ouverte : ils ont un bandeau dans l'appli).
    Données (Firebase) :
+     dct_chat_media/<conv>/<clé> = { d: data-URL }  (photo JPEG réduite ou vocal ≤ 1 min, 09/12/2026 : « envoyer des pièces jointes, faire des audios »)
      dct_presence/<ID>          = { en: true|false, vu: horodatage }       (onDisconnect → en:false)
      dct_chat/<conv>/<clé>      = { de: ID, texte, le }                     conv = 'equipe' ou 'p_<ID1>_<ID2>' (ids triés)
      dct_chat_dernier/<conv>    = { de, texte, le, n }                      n = nombre total de messages
@@ -139,8 +140,11 @@
       var n = nbEnLigne(), nl = totalNonLus();
       var h = '<b style="color:#0A7A45;">● ' + n + '</b> en ligne' + (nl ? '<br><b style="color:#C0392B;">' + nl + ' non lu' + (nl > 1 ? 's' : '') + '</b>' : '');
       if(el.innerHTML !== h) el.innerHTML = h;
+      var txt = nl > 99 ? '99+' : String(nl);
       var p = $('dep-case-pas-discussion');
-      if(p){ p.textContent = nl > 99 ? '99+' : String(nl); p.style.display = nl ? '' : 'none'; }
+      if(p){ p.textContent = txt; p.style.display = nl ? '' : 'none'; }
+      // pastille du bouton « Discussion » de la barre du bas (V1 et V2)
+      [].forEach.call(document.querySelectorAll('[data-dc-pas]'), function(x){ x.textContent = txt; x.style.display = nl ? '' : 'none'; });
     }catch(e){}
   }
   window._discussionSousTitre = sousTitre;
@@ -153,8 +157,15 @@
     e.innerHTML = '<div class="header"><button class="btn-back" id="dc-retour">&larr; Espaces</button>'
       + '<div class="h-title" id="dc-titre">Discussion</div><div style="width:60px;"></div></div>'
       + '<div class="content" id="dc-contenu"><div id="dc-page"></div></div>'
-      + '<div class="dc-saisie" id="dc-saisie" style="display:none"><textarea id="dc-texte" rows="1" maxlength="2000" placeholder="Écrire un message…"></textarea>'
-      + '<button type="button" id="dc-envoyer" aria-label="Envoyer"><svg viewBox="0 0 24 24"><path d="M3 11.5 21 3l-8.5 18-2-7.5z"/></svg></button></div>';
+      + '<div class="dc-saisie" id="dc-saisie" style="display:none">'
+      +   '<button type="button" class="dc-photo-b" id="dc-photo" aria-label="Envoyer une photo"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>'
+      +   '<input type="file" id="dc-fichier" accept="image/*" style="display:none">'
+      +   '<textarea id="dc-texte" rows="1" maxlength="2000" placeholder="Écrire un message…"></textarea>'
+      +   '<button type="button" id="dc-micro" aria-label="Message vocal"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>'
+      +   '<button type="button" id="dc-envoyer" aria-label="Envoyer" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 11.5 21 3l-8.5 18-2-7.5z"/></svg></button>'
+      +   '<div class="dc-rec" id="dc-rec" style="display:none"><button type="button" class="dc-rec-x" id="dc-rec-annul">Annuler</button><span class="dc-rec-pt"></span><b id="dc-rec-t">0:00</b><span class="dc-rec-l">Enregistrement…</span>'
+      +   '<button type="button" id="dc-rec-ok" aria-label="Envoyer le vocal"><svg viewBox="0 0 24 24"><path d="M3 11.5 21 3l-8.5 18-2-7.5z"/></svg></button></div>'
+      + '</div>';
     var frere = $('s-ramadan') || $('s-rappels') || $('s-espaces');
     (frere && frere.parentNode ? frere.parentNode : document.body).appendChild(e);
     $('dc-retour').onclick = function(){
@@ -163,9 +174,18 @@
     };
     $('dc-envoyer').onclick = envoyer;
     $('dc-texte').addEventListener('input', taille);
+    $('dc-photo').onclick = function(){ var f = $('dc-fichier'); f.value = ''; f.click(); };
+    $('dc-fichier').onchange = function(){ var f = this.files && this.files[0]; if(f) envoyerPhoto(f); };
+    $('dc-micro').onclick = demarrerVocal;
+    $('dc-rec-annul').onclick = function(){ arreterVocal(false); };
+    $('dc-rec-ok').onclick = function(){ arreterVocal(true); };
     return e;
   }
-  function taille(){ var t = $('dc-texte'); if(!t) return; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 130) + 'px'; }
+  function taille(){
+    var t = $('dc-texte'); if(!t) return; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 130) + 'px';
+    var plein = !!String(t.value || '').trim();      // texte écrit : bouton Envoyer ; sinon : micro (comme WhatsApp)
+    $('dc-envoyer').style.display = plein ? '' : 'none'; $('dc-micro').style.display = plein ? 'none' : '';
+  }
   window.depOuvrirEspaceDiscussion = function(c){
     ecran(); demarrer();
     try{ goTo('s-discussion'); }catch(e){ console.error(e); }
@@ -203,6 +223,7 @@
   function ouvrirConv(c){
     if(!c || !estAMoi(c)) return;
     fermerConv(); conv = c; msgs = {};
+    document.documentElement.classList.add('dc-conv');   // la barre du bas laisse la place à la zone de saisie
     var s = $('dc-saisie'); if(s) s.style.display = '';
     var r = $('dc-retour'); if(r) r.innerHTML = '&larr; Discussion';
     try{
@@ -212,8 +233,10 @@
     rendre(true, true); marquerLu();
   }
   function fermerConv(){
+    if(rec){ arreterVocal(false); }
     if(refMsgs){ try{ refMsgs.off(); }catch(e){} refMsgs = null; }
     conv = ''; msgs = {};
+    document.documentElement.classList.remove('dc-conv');
     var s = $('dc-saisie'); if(s) s.style.display = 'none';
     var r = $('dc-retour'); if(r) r.innerHTML = '&larr; Espaces';
   }
@@ -243,7 +266,9 @@
         + (!mien && conv === 'equipe' ? (suite ? '<span class="dc-av-vide"></span>' : avatar(m.de, 30)) : '')
         + '<div class="dc-bul">'
         + (!mien && conv === 'equipe' && !suite ? '<b style="color:' + esc(c.color || '#333') + '">' + esc(nomDe(m.de)) + '</b>' : '')
-        + '<span class="dc-txt">' + esc(m.texte) + '</span><small>' + esc(heure(m.le || maintenant())) + '</small></div></div>';
+        + (m.media ? '<div class="dc-media' + (m.type === 'vocal' ? ' voc' : '') + '" data-dc-media="' + esc(conv + '/' + k) + '" data-dc-type="' + esc(m.type) + '">' + (m.type === 'vocal' ? '🎤 Chargement du vocal…' : '📷 Chargement…') + '</div>' : '')
+        + (m.texte ? '<span class="dc-txt">' + esc(m.texte) + '</span>' : '')
+        + '<small>' + (m.type === 'vocal' && m.duree ? '🎤 ' + duree(m.duree) + ' · ' : '') + esc(heure(m.le || maintenant())) + '</small></div></div>';
       if(k === monDernier) h += '<div class="dc-lu">' + luPar(m) + '</div>';
     });
     return h;
@@ -268,6 +293,7 @@
     if(!force && z.getAttribute('data-sig') === h) return;
     var enBas = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
     z.setAttribute('data-sig', h); z.innerHTML = h;
+    if(conv){ remplirMedias(basEnBas || enBas); }
     if(conv && (basEnBas || enBas)){ box.scrollTop = box.scrollHeight; try{ window.scrollTo(0, document.body.scrollHeight); }catch(e){} }
   }
 
@@ -277,16 +303,119 @@
     var texte = String(t.value || '').replace(/\s+$/, '').replace(/^\s+/, '');
     if(!texte) return;
     if(!pret()){ toast('⚠️ Pas de connexion à la base, réessaie.'); return; }
+    t.value = ''; taille(); t.focus();
+    ecrire({ texte: texte }, texte).catch(function(){ t.value = texte; taille(); });
+  }
+  // Écrit un message (texte, photo ou vocal) + le résumé de la conversation, d'un seul coup.
+  // Une photo / un vocal va à part (dct_chat_media) : la liste des messages reste légère.
+  function ecrire(m, resume, media){
     var db = window.db, id = moi(), c = conv, k = db.ref('dct_chat/' + c).push().key, now = TS();
     var u = {};
-    u['dct_chat/' + c + '/' + k] = { de: id, texte: texte, le: now };
+    m.de = id; m.le = now; if(media) m.media = 1;
+    u['dct_chat/' + c + '/' + k] = m;
+    if(media){ u['dct_chat_media/' + c + '/' + k] = media; cache[c + '/' + k] = media.d; }
     u['dct_chat_dernier/' + c + '/de'] = id;
-    u['dct_chat_dernier/' + c + '/texte'] = texte.slice(0, 200);
+    u['dct_chat_dernier/' + c + '/texte'] = String(resume).slice(0, 200);
     u['dct_chat_dernier/' + c + '/le'] = now;
     u['dct_chat_dernier/' + c + '/n'] = INC() || ((+(dernier[c] || {}).n || 0) + 1);
-    t.value = ''; taille(); t.focus();
-    db.ref().update(u).then(function(){ notifier(c, texte); })
-      .catch(function(e){ t.value = texte; taille(); toast('❌ Message non envoyé : ' + ((e && e.message) || 'refusé')); });
+    return db.ref().update(u).then(function(){ notifier(c, resume); })
+      .catch(function(e){ toast('❌ Message non envoyé : ' + ((e && e.message) || 'refusé')); throw e; });
+  }
+
+  /* ---------- photos et vocaux ---------- */
+  var cache = {}, enCours = {};
+  function duree(s){ s = Math.round(+s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function remplirMedias(bas){
+    [].forEach.call(document.querySelectorAll('#dc-page [data-dc-media]'), function(el){
+      var cle = el.getAttribute('data-dc-media');
+      if(cache[cle]) return poserMedia(el, cache[cle], bas);
+      if(enCours[cle] || !pret()) return; enCours[cle] = 1;
+      window.db.ref('dct_chat_media/' + cle).once('value').then(function(sn){
+        var v = sn.val(); delete enCours[cle];
+        if(!v || !v.d){ el.textContent = '⚠️ Fichier introuvable'; return; }
+        cache[cle] = v.d;
+        [].forEach.call(document.querySelectorAll('#dc-page [data-dc-media="' + cle + '"]'), function(x){ poserMedia(x, v.d, bas); });
+      }).catch(function(){ delete enCours[cle]; el.textContent = '⚠️ Pas de connexion'; });
+    });
+  }
+  function poserMedia(el, d, bas){
+    if(el.getAttribute('data-ok')) return; el.setAttribute('data-ok', '1');
+    var box = $('dc-contenu'), bout = function(){ if(bas && box){ box.scrollTop = box.scrollHeight; } };
+    if(el.getAttribute('data-dc-type') === 'vocal'){
+      el.innerHTML = ''; var a = document.createElement('audio'); a.controls = true; a.preload = 'metadata'; a.src = d; el.appendChild(a); bout();
+    } else {
+      el.innerHTML = ''; var i = document.createElement('img'); i.alt = 'Photo'; i.onload = bout; i.src = d;
+      i.onclick = function(){ grandePhoto(d); }; el.appendChild(i);
+    }
+  }
+  function grandePhoto(d){
+    var o = document.createElement('div'); o.className = 'dc-zoom';
+    o.innerHTML = '<img alt="Photo"><button type="button" aria-label="Fermer">✕</button>';
+    o.querySelector('img').src = d; o.onclick = function(){ o.remove(); };
+    document.body.appendChild(o);
+  }
+  // Photo réduite (1280 px max, JPEG) avant l'envoi : ~150 Ko au lieu de plusieurs Mo.
+  function envoyerPhoto(f){
+    if(!conv) return;
+    if(!pret()){ toast('⚠️ Pas de connexion à la base, réessaie.'); return; }
+    if(!/^image\//.test(f.type || 'image/')){ toast('⚠️ Choisis une photo.'); return; }
+    var url = URL.createObjectURL(f), img = new Image();
+    toast('📷 Envoi de la photo…');
+    img.onload = function(){
+      try{
+        var max = 1280, w = img.naturalWidth, h = img.naturalHeight, r = Math.min(1, max / Math.max(w, h));
+        var cv = document.createElement('canvas'); cv.width = Math.round(w * r); cv.height = Math.round(h * r);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        var d = cv.toDataURL('image/jpeg', .72); URL.revokeObjectURL(url);
+        if(d.length > 1500000) d = cv.toDataURL('image/jpeg', .5);
+        var t = $('dc-texte'), leg = t ? String(t.value || '').trim() : '';
+        if(t){ t.value = ''; taille(); }
+        ecrire({ type: 'photo', texte: leg }, '📷 Photo' + (leg ? ' : ' + leg : ''), { d: d });
+      }catch(e){ toast('❌ Photo illisible.'); }
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); toast('❌ Photo illisible (format non pris en charge).'); };
+    img.src = url;
+  }
+  // Message vocal : toucher le micro → enregistrement (1 min max) → « Envoyer » ou « Annuler ».
+  var VOCAL_MAX = 60, rec = null;
+  function demarrerVocal(){
+    if(rec || !conv) return;
+    if(!pret()){ toast('⚠️ Pas de connexion à la base, réessaie.'); return; }
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof window.MediaRecorder !== 'function'){ toast('⚠️ Ce téléphone ne permet pas d’enregistrer ici.'); return; }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function(flux){
+      var types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'], type = '';
+      for(var i = 0; i < types.length; i++){ try{ if(MediaRecorder.isTypeSupported(types[i])){ type = types[i]; break; } }catch(e){} }
+      var mr; try{ mr = new MediaRecorder(flux, type ? { mimeType: type, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 }); }catch(e){ mr = new MediaRecorder(flux); }
+      rec = { mr: mr, flux: flux, bouts: [], debut: Date.now(), garder: false, minuteur: null };
+      mr.ondataavailable = function(e){ if(e.data && e.data.size) rec.bouts.push(e.data); };
+      mr.onstop = finVocal;
+      mr.start(1000);
+      $('dc-rec').style.display = ''; $('dc-rec-t').textContent = '0:00';
+      rec.minuteur = setInterval(function(){
+        var s = (Date.now() - rec.debut) / 1000; $('dc-rec-t').textContent = duree(s);
+        if(s >= VOCAL_MAX){ toast('⏱️ 1 minute maximum : vocal envoyé.'); arreterVocal(true); }
+      }, 250);
+    }).catch(function(){ toast('⚠️ Micro refusé. Autorise le micro dans les réglages du téléphone (Safari > Micro).'); });
+  }
+  function arreterVocal(garder){
+    if(!rec) return; rec.garder = garder; clearInterval(rec.minuteur);
+    $('dc-rec').style.display = 'none';
+    try{ if(rec.mr.state !== 'inactive') rec.mr.stop(); else finVocal(); }catch(e){ finVocal(); }
+  }
+  function finVocal(){
+    var r = rec; if(!r) return; rec = null;
+    try{ r.flux.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
+    var s = (Date.now() - r.debut) / 1000;
+    if(!r.garder) return;
+    if(s < 1 || !r.bouts.length){ toast('🎤 Trop court, recommence.'); return; }
+    var blob = new Blob(r.bouts, { type: r.mr.mimeType || (r.bouts[0] && r.bouts[0].type) || 'audio/mp4' });
+    var fr = new FileReader();
+    fr.onload = function(){
+      var d = String(fr.result || '');
+      if(d.length > 1500000){ toast('⚠️ Vocal trop lourd, fais-le plus court.'); return; }
+      ecrire({ type: 'vocal', duree: Math.round(s) }, '🎤 Message vocal (' + duree(s) + ')', { d: d });
+    };
+    fr.readAsDataURL(blob);
   }
   // Notification sur le téléphone : pas pour ceux qui ont déjà l'appli ouverte (ils voient le bandeau).
   function notifier(c, texte){
@@ -304,6 +433,11 @@
     }catch(e){ console.error('discussion : notification', e); }
   }
 
+  // Quitter l'écran (barre du bas, notification…) ferme la conversation ouverte.
+  if(typeof window.goTo === 'function'){
+    var origGoTo = window.goTo;
+    window.goTo = function(id){ var r = origGoTo.apply(this, arguments); if(id !== 's-discussion' && conv){ try{ fermerConv(); }catch(e){} } return r; };
+  }
   document.addEventListener('click', function(e){
     var b = e.target.closest ? e.target.closest('[data-dc-conv]') : null;
     if(b) ouvrirConv(b.getAttribute('data-dc-conv'));
@@ -343,6 +477,15 @@
     + '.dc-saisie textarea{flex:1;resize:none;border:1.5px solid var(--border,#ddd);border-radius:20px;padding:10px 14px;font:500 16px var(--font,inherit);background:var(--bg,#f6f6f6);color:var(--text,#111);max-height:130px;box-sizing:border-box}'
     + '.dc-saisie button{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#0E9F5B;display:flex;align-items:center;justify-content:center;cursor:pointer}'
     + '.dc-saisie button svg{width:21px;height:21px;fill:#fff}'
+    + '.dc-saisie .dc-photo-b,.dc-saisie #dc-micro{background:transparent}.dc-saisie .dc-photo-b svg,.dc-saisie #dc-micro svg{width:25px;height:25px;fill:none;stroke:#0E9F5B;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}'
+    + '.dc-rec{position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:10px 12px max(10px,env(safe-area-inset-bottom,0px));background:var(--white,#fff)}'
+    + '.dc-rec b{font-size:17px;font-variant-numeric:tabular-nums}.dc-rec-l{flex:1;color:var(--text3,#777);font-size:13.5px}'
+    + '.dc-rec-pt{width:12px;height:12px;border-radius:50%;background:#E0352B;animation:dcbat 1s infinite}@keyframes dcbat{50%{opacity:.25}}'
+    + '.dc-saisie .dc-rec-x{width:auto;height:auto;border-radius:12px;background:var(--bg,#f1f1f1);color:#C0392B;font:700 14px var(--font,inherit);padding:10px 12px}'
+    + '.dc-media{margin:2px 0 3px;font-size:13px;color:var(--text3,#888)}.dc-media img{display:block;max-width:230px;max-height:300px;width:auto;height:auto;border-radius:12px;cursor:zoom-in}'
+    + '.dc-media.voc audio{display:block;width:230px;max-width:100%;height:40px}'
+    + '.dc-zoom{position:fixed;inset:0;z-index:100002;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center}.dc-zoom img{max-width:100%;max-height:100%;object-fit:contain}'
+    + '.dc-zoom button{position:absolute;top:max(14px,env(safe-area-inset-top,0px));right:14px;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:20px}'
     + '.dep-case-pas{position:absolute;top:8px;right:8px;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;background:#E0352B;color:#fff;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(224,53,43,.4)}';
   document.head.appendChild(st);
 })();

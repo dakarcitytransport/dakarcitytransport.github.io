@@ -965,6 +965,9 @@ html.look-v2 #lk-dock button{flex:1;display:flex;flex-direction:column;align-ite
 html.look-v2 #lk-dock button.on{background:linear-gradient(145deg,#2fb27c,#1a8a5c);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 14px rgba(20,120,80,.3)}
 html.look-v2 #lk-dock button.on .lk-ic{fill-opacity:.32;filter:drop-shadow(0 0 4px rgba(255,255,255,.5))}
 html.look-v2 #lk-dock .lk-ic{width:23px;height:23px;fill:currentColor;fill-opacity:.2;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+html.look-v2 #lk-dock button{position:relative}
+html.look-v2 #lk-dock .lk-dock-pas{display:block;position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#E0352B;color:#fff;font:800 10.5px/18px var(--font);font-style:normal;text-align:center}
+html.look-v2.dc-conv #lk-dock{display:none !important}
 html.look-v2.lk-dock-on .screen .content{padding-bottom:110px}
 html.look-v2 .lk-hero{position:relative}
 html.look-v2 .lk-solde{display:inline-block;margin-top:10px;padding:4px 12px;border-radius:99px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);font-size:12.5px;font-weight:800;letter-spacing:.01em}

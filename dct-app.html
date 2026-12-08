@@ -72,7 +72,7 @@ if(/[?&]facture=/.test(location.search)){
 (function(){ try{ var t=localStorage.getItem('dct_look_test'), c=localStorage.getItem('dct_look_cache'), v=(t==='v1'||t==='v2')?t:c;
   var h=document.documentElement; if(v==='v2') h.classList.add('look-v2'); h.setAttribute('data-mode', localStorage.getItem('dct_look_mode')||'auto'); }catch(e){} })();
 </script>
-<link rel="stylesheet" href="look-v2.css?v=3.99.439">
+<link rel="stylesheet" href="look-v2.css?v=3.99.440">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -192,6 +192,7 @@ html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--t
 .suivi-card{background:#fff;border-radius:14px;padding:13px;margin-bottom:10px;cursor:pointer;}
 .suivi-pulse{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;animation:suiviPulse 1.6s infinite;}
 .suivi-off{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,0.3);display:inline-block;}
+.dc-nav-pas{display:flex;position:absolute;top:-6px;right:-10px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#E31B23;color:#fff;font-size:10px;font-weight:800;align-items:center;justify-content:center;border:2px solid #fff;font-family:var(--font);}
 .suivi-dot{display:none;position:absolute;top:-2px;right:-4px;width:8px;height:8px;border-radius:50%;background:#22c55e;border:2px solid #fff;}
 @keyframes suiviPulse{0%,100%{opacity:1;}50%{opacity:.35;}}
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);display:none;align-items:flex-end;justify-content:center;z-index:200;}
@@ -979,9 +980,9 @@ html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--t
       <svg viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       <span class="nav-label" style="color:#888;">Clients</span>
     </div>
-    <div class="nav-item" onclick="setNav('suivi')">
-      <div style="position:relative;display:inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" width="22" height="22"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span class="suivi-dot"></span></div>
-      <span class="nav-label" style="color:#888;">Suivi</span>
+    <div class="nav-item" onclick="setNav('discussion')">
+      <div style="position:relative;display:inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" width="22" height="22"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="dc-nav-pas" data-dc-pas style="display:none"></span></div>
+      <span class="nav-label" style="color:#888;">Discussion</span>
     </div>
     <div class="nav-item" onclick="setNav('activite')">
       <div style="position:relative;display:inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" width="22" height="22"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg><span id="notif-badge" style="display:none;position:absolute;top:-6px;right:-8px;background:#E31B23;color:#fff;border-radius:50%;width:18px;height:18px;font-size:10px;font-weight:800;align-items:center;justify-content:center;border:2px solid #fff;font-family:var(--font);"></span></div>
@@ -1014,9 +1015,9 @@ html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--t
       <svg viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       <span class="nav-label" style="color:#888;">Clients</span>
     </div>
-    <div class="nav-item" onclick="setNav('suivi')">
-      <div style="position:relative;display:inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" width="22" height="22"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span class="suivi-dot"></span></div>
-      <span class="nav-label" style="color:#888;">Suivi</span>
+    <div class="nav-item" onclick="setNav('discussion')">
+      <div style="position:relative;display:inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" width="22" height="22"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="dc-nav-pas" data-dc-pas style="display:none"></span></div>
+      <span class="nav-label" style="color:#888;">Discussion</span>
     </div>
     <div class="nav-item active">
       <svg viewBox="0 0 24 24" fill="none" stroke="#009A44" stroke-width="2"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
@@ -1027,6 +1028,8 @@ html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--t
 
 <!-- SUIVI LIVE (v2.9) -->
 <div class="screen" id="s-suivi">
+  <!-- 08/12/2026 : le Suivi live quitte la barre du bas (remplacé par Discussion) ; on y entre par la Collecte. -->
+  <div class="header"><button class="btn-back" onclick="suiviRetourCollecte()">← Collecte</button><div class="h-title">Suivi live</div><div style="width:60px;"></div></div>
   <div id="suivi-band" class="suivi-band"></div>
   <div class="content" style="background:#f1f3f6;">
     <div id="suivi-list"></div>
@@ -1040,9 +1043,9 @@ html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--t
       <svg viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       <span class="nav-label" style="color:#888;">Clients</span>
     </div>
-    <div class="nav-item active">
-      <div style="position:relative;display:inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="#009A44" stroke-width="2" width="22" height="22"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span class="suivi-dot" id="suivi-dot-3"></span></div>
-      <span class="nav-label" style="color:#009A44;">Suivi</span>
+    <div class="nav-item" onclick="setNav('discussion')">
+      <div style="position:relative;display:inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" width="22" height="22"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="dc-nav-pas" data-dc-pas style="display:none"></span></div>
+      <span class="nav-label" style="color:#888;">Discussion</span>
     </div>
     <div class="nav-item" onclick="setNav('activite')">
       <div style="position:relative;display:inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" width="22" height="22"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg><span class="notif-badge-tab" style="display:none;position:absolute;top:-6px;right:-8px;background:#E31B23;color:#fff;border-radius:50%;width:18px;height:18px;font-size:10px;font-weight:800;align-items:center;justify-content:center;border:2px solid #fff;font-family:var(--font);"></span></div>
@@ -1080,9 +1083,9 @@ html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--t
       <svg viewBox="0 0 24 24" fill="none" stroke="#009A44" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       <span class="nav-label" style="color:#009A44;">Clients</span>
     </div>
-    <div class="nav-item" onclick="setNav('suivi')">
-      <div style="position:relative;display:inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" width="22" height="22"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span class="suivi-dot"></span></div>
-      <span class="nav-label" style="color:#888;">Suivi</span>
+    <div class="nav-item" onclick="setNav('discussion')">
+      <div style="position:relative;display:inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" width="22" height="22"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="dc-nav-pas" data-dc-pas style="display:none"></span></div>
+      <span class="nav-label" style="color:#888;">Discussion</span>
     </div>
     <div class="nav-item" onclick="setNav('activite')">
       <div style="position:relative;display:inline-flex;">
@@ -1138,6 +1141,7 @@ html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--t
   <div class="subtabs">
     <div class="subtab active" id="stab-clients" onclick="switchSubtab('clients')">👥 Clients</div>
     <div class="subtab" id="stab-dispatch" onclick="switchSubtab('dispatch')">🚛 Dispatch</div>
+    <div class="subtab" id="stab-suivi" onclick="ouvrirSuiviCollecte()"><span style="position:relative;display:inline-block;">📍 Suivi live<span class="suivi-dot"></span></span></div>
   </div>
   <div class="content" id="collecte-content">
     <!-- Rempli dynamiquement -->
@@ -2296,7 +2300,7 @@ function _fusionnerListeCollectes(distant, local, supprimees){
 
 // ===== FIN FIREBASE =====
 
-var APP_VERSION = 'v3.99.439';
+var APP_VERSION = 'v3.99.440';
 var APP_UPDATE = '19/08/2026 à 13:40';
 var COLLABS = [
   {id:'IS',name:'Issyaka',   bg:'#FFE8CC',color:'#A04800'},
@@ -2771,6 +2775,7 @@ function setNav(tab){
   if(tab!=='suivi') _suiviStopTimer();
   if(tab==='home')goTo('s-home');
   else if(tab==='clients'){goTo('s-clients');renderContacts();}
+  else if(tab==='discussion'){ if(typeof window.depOuvrirEspaceDiscussion==='function') window.depOuvrirEspaceDiscussion(); }
   else if(tab==='suivi'){
     goTo('s-suivi');
     renderSuivi();
@@ -10246,6 +10251,16 @@ function updateCollecteHeader(){
   if(av){av.textContent=currentUser.id;av.style.background=currentUser.bg;av.style.color=currentUser.color;av.style.border='2px solid '+currentUser.color;}
   var sc=document.getElementById('stab-clients');if(sc)sc.classList.toggle('active',currentSubtab==='clients');
   var sd=document.getElementById('stab-dispatch');if(sd)sd.classList.toggle('active',currentSubtab==='dispatch');
+}
+// 08/12/2026 — Cobey : « remplacer le bouton Suivi de la barre du bas par la discussion, et mettre le suivi dans la collecte ».
+function ouvrirSuiviCollecte(){
+  if(currentCollecteId) suiviCollecteId = currentCollecteId;
+  setNav('suivi');
+}
+function suiviRetourCollecte(){
+  _suiviStopTimer();
+  if(currentCollecteId){ goTo('s-collecte'); try{ renderCollecteContent(); }catch(e){} }
+  else { goTo('s-espaces'); try{ depRenderEspaces(); }catch(e){} }
 }
 function switchSubtab(tab){
   currentSubtab=tab;

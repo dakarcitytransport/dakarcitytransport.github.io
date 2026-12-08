@@ -7612,3 +7612,9 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Notification téléphone à chaque message pour ceux qui n'ont pas l'appli ouverte (arrive en ~1 min, par le Worker) ; la toucher ouvre la Discussion. Ceux qui ont l'appli ouverte ont un bandeau dans l'appli.
 - Firebase : `dct_presence/<ID>`, `dct_chat/<conv>`, `dct_chat_dernier/<conv>`, `dct_chat_lu/<ID>/<conv>` (conv = `equipe` ou `p_<ID1>_<ID2>`).
 - Testé (Playwright, faux Firebase) : liste, groupe, privé, non-lus, « Lu par », notification (cibles = hors ligne seulement), bandeau, texte HTML affiché tel quel, utilisateur terrain (AB) ; balayage des écrans sans erreur.
+## 09/12/2026 — v3.99.440 — Discussion : photos et vocaux ; Discussion dans la barre du bas ; Suivi live dans la Collecte
+- Cobey : « Est-ce que c'est possible d'envoyer des pièces jointes, faire des audios ? » puis « Ok, et je voudrais remplacer le bouton suivi […] sur la barre en bas par la discussion, et mettre le suivi dans la collecte ».
+- Chat : bouton 📷 (photo prise ou choisie, réduite à 1280 px JPEG avant l'envoi ; toucher = plein écran) et bouton 🎤 (toucher pour enregistrer, « Envoyer » ou « Annuler », 1 min max). Le micro devient ➤ dès qu'on écrit. Photo/vocal rangés à part : `dct_chat_media/<conv>/<clé>` (chargés à l'ouverture de la conversation).
+- Barre du bas (V2 et V1) : « Suivi » remplacé par « Discussion », avec pastille des non-lus. Elle se cache dans une conversation (place à la zone de saisie).
+- Suivi live : nouvel onglet « 📍 Suivi live » dans la Collecte (à côté de Clients / Dispatch), ouvre le suivi de cette collecte ; bouton « ← Collecte » pour revenir (il n'existait pas en Collecte avant).
+- Testé (Playwright, faux Firebase, micro simulé) : photo, vocal, zoom, notifications « 📷 Photo » / « 🎤 Message vocal », barre du bas, onglet Suivi live et retour ; balayage des écrans sans erreur.
