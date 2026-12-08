@@ -72,7 +72,7 @@
     var inv = $('ens-invit'); if(inv) inv.remove();
     if(ens.meneur !== dernierMeneur){ dernierMeneur = ens.meneur; applique = ''; dernierEcran = ''; suiviEtat = ''; }
     bandeau();
-    if(!meneur()) suivreEcran();
+    if(!meneur()){ suivreEcran(); suivreDefil(); }
     doigts();
     champs();
   }
@@ -159,7 +159,12 @@
     if(!ancien || ancien.sid !== e.sid || JSON.stringify(ancien.l || ancien.col || '') !== JSON.stringify(e.l || e.col || '')) u.champs = null;   // nouvel écran : cases vides
     db().ref(chemin()).update(u);
   }
-  setInterval(publierEcran, 400);
+  setInterval(publierEcran, 250);
+  setInterval(function(){
+    var g = window.goTo; if(typeof g !== 'function' || g._ensW) return;
+    var h = function(){ var r = g.apply(this, arguments); setTimeout(publierEcran, 20); setTimeout(publierEcran, 200); return r; };
+    h._ensW = true; window.goTo = h;
+  }, 1000);
   /* Celui qui suit et qui se déplace lui-même (il touche l'écran et change de page) prend la main tout seul :
      Cobey, 12/12/2026 : « il me disait qu'il était dans Collecte, bah moi je le voyais pas, il était encore dans l'écran d'accueil ». */
   var suiviEtat = '', tSuivi = 0, tToucher = 0;
@@ -177,7 +182,7 @@
     fenetres(e);
     if(e.sid === 's-add' && e.pays && window._depClientPaysChoisi !== e.pays && typeof window.depChoisirPaysClient === 'function'){ try{ window.depChoisirPaysClient(e.pays); }catch(x){} }
     if(applique === cle(e)) return;   // même écran (seule une fenêtre ou le pays a changé) : on ne rouvre pas
-    applique = cle(e);
+    applique = cle(e); suiviEtat = '';   // pendant qu'on suit, on ne « prend pas la main » par erreur
     setTimeout(function(){ suiviEtat = cle(etatEcran()); tSuivi = Date.now(); }, 900);
     try{
       if(e.l){ if(!A.permis(e.l)){ toast('⛔ ' + prenom(ens.meneur) + ' est sur un écran réservé.'); return; } A.ouvrirLien(e.l); }
@@ -201,19 +206,38 @@
   }
   // le défilement de la page du meneur
   function scroller(){ var a = document.querySelector('.screen.active'); return a ? a.querySelector('.content') : null; }
-  var tDefil = 0;
+  /* 12/12/2026 — Cobey : « je veux que ce soit comme un partage d'écran, mais en direct ».
+     Le défilement part toutes les 60 ms pendant qu'on glisse, PLUS la position finale ; il est repéré sur l'élément
+     tout en haut de l'écran (même endroit chez l'autre, même si son iPhone n'a pas la même taille). */
+  var tDefil = 0, tFinDefil = null;
+  function envoyerDefil(){
+    var c = scroller(); if(!c || !meneur()) return;
+    var max = c.scrollHeight - c.clientHeight, r = c.getBoundingClientRect(), d = { f: max > 0 ? c.scrollTop / max : 0, t: Date.now() };
+    try{
+      var el = document.elementFromPoint(r.left + Math.min(40, r.width / 2), r.top + 6);
+      if(el && c.contains(el) && el !== c){
+        while(el.parentElement && el.parentElement !== c && el.getBoundingClientRect().height < 24) el = el.parentElement;
+        var s = cheminDe(el); if(s){ d.s = s; d.o = Math.round(r.top - el.getBoundingClientRect().top); }
+      }
+    }catch(e){}
+    if(c.scrollTop <= 0) { d.f = 0; delete d.s; }
+    if(max > 0 && c.scrollTop >= max - 1){ d.f = 1; delete d.s; }
+    db().ref(chemin() + '/defil').set(d);
+  }
   document.addEventListener('scroll', function(e){
     if(!meneur()) return;
     var c = scroller(); if(!c || e.target !== c) return;
-    var n = Date.now(); if(n - tDefil < 150) return; tDefil = n;
-    var max = c.scrollHeight - c.clientHeight;
-    db().ref(chemin() + '/defil').set({ f: max > 0 ? c.scrollTop / max : 0, t: n });
+    clearTimeout(tFinDefil); tFinDefil = setTimeout(envoyerDefil, 90);   // la position où l'on s'arrête part toujours
+    var n = Date.now(); if(n - tDefil < 60) return; tDefil = n;
+    envoyerDefil();
   }, true);
   function suivreDefil(){
     if(!actif() || meneur() || !ens.defil || ens.defil.t === defilVu) return;
-    defilVu = ens.defil.t;
-    var c = scroller(); if(!c) return;
-    c.scrollTop = (c.scrollHeight - c.clientHeight) * (+ens.defil.f || 0);
+    var d = ens.defil, c = scroller(); if(!c) return;
+    defilVu = d.t;
+    var el = null; if(d.s){ try{ el = document.querySelector(d.s); }catch(e){} }
+    if(el && c.contains(el)) c.scrollTop += el.getBoundingClientRect().top - c.getBoundingClientRect().top + (+d.o || 0);
+    else c.scrollTop = (c.scrollHeight - c.clientHeight) * (+d.f || 0);
   }
 
   /* ---------- 2. le doigt de chacun ---------- */
