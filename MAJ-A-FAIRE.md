@@ -7740,3 +7740,9 @@ Cobey : « Quand on regarde les photos prises par les collaborateurs dans les fi
 - Nouveau `zoom.js` : visionneuse plein écran commune (`window.dctZoomPhoto(src, [lignes])`). Pincer à deux doigts (jusqu'à ×8), déplacer avec un doigt, toucher deux fois (×3 / retour), ✕ ou toucher le fond noir pour fermer. Légende (qui a pris la photo, date) en bas.
 - Branchée sur : photos des fiches clients (`_depAgrandirPhoto`, departs.js), Photos (`_voirPhoto`, dct-app.html), photos de la Discussion (`grandePhoto`), et Mamadou (`mnOuvrirZoom` : photos de colis et de remise).
 - Testé : pincement, déplacement, double toucher, fermeture (Playwright), fiche + Mamadou, balayage des écrans sans erreur.
+
+## 08/12/2026 — v3.99.458 — Réglages > Données : toutes les catégories
+Cobey : « Dans les réglages, dans données, remets à jour tout ça parce que […] il doit y avoir des changements par rapport à tout ce qu'on a mis. Donc je pense qu'il y a des nouvelles catégories, non ? Pour savoir où sont les données exactement. »
+- Constat (lecture seule de la base, 08/12) : environ 155 Mo au total, dont ~45 Mo comptés nulle part avant : photos de remise (~20 Mo), sauvegardes (~19 Mo), corbeille (~2,5 Mo), discussion (photos et vocaux), photos de profil, planning…
+- « 🔄 Actualiser tout » mesure maintenant TOUTE la base, une branche à la fois, rangée en 13 catégories avec une petite explication : Photos des colis, Photos de remise, Sauvegardes, Corbeille, Collectes et départs, France, Dépôt direct, Carnet, Discussion et appels, Historique, Planning, Photos de profil, Réglages et divers (toute branche inconnue).
+- Table `DEP_STOCKAGE_CATS` (departs.js) : y ajouter le chemin de toute nouvelle donnée.

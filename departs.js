@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.150';
+var DEP_VERSION = 'v2.22.151';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -28559,7 +28559,8 @@ function _depInitStatsStockage(){
       calculeLe: v.calculeLe || null,
       photosOctets: v.photosOctets || 0,
       photosNb: v.photosNb || 0,
-      autresOctets: v.autresOctets || 0
+      autresOctets: v.autresOctets || 0,
+      cats: v.cats || null
     };
     try{
       var sec = document.getElementById('admin-section-donnees');
@@ -28598,7 +28599,9 @@ function _depHtmlStockage(){
   var dep = _poids(window.depotClients);
   var ph  = _depStatsStockage.photosOctets || 0;
   var autres = _depStatsStockage.autresOctets || 0;
+  var cats = _depStatsStockage.cats;
   var tot = col + car + fr + dep + ph + autres;
+  if(cats){ tot = 0; Object.keys(cats).forEach(function(k){ tot += cats[k] || 0; }); }
   var pc = Math.min(100, tot / LIMITE_OCTETS * 100);
   var coul = pc>=85 ? '#c0392b' : (pc>=60 ? '#e08e0b' : '#009A44');
   var largeur = Math.max(1.5, pc);
@@ -28620,11 +28623,11 @@ function _depHtmlStockage(){
   else            h+='<div style="font-size:12px;color:#006b2d;margin-top:7px;">Large. Aucune action nécessaire.</div>';
   h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:11px;flex-wrap:wrap;gap:8px;">'
     +   '<button type="button" class="btn btn-gray" style="width:auto;padding:8px 14px;margin:0;" onclick="depActualiserStockage()">🔄 Actualiser tout</button>'
-    +   '<div style="font-size:10.5px;color:#999;">Photos &amp; autres : '+esc(_depDepuisTxt(_depStatsStockage.calculeLe))+'</div>'
+    +   '<div style="font-size:10.5px;color:#999;">Calcul&eacute; '+esc(_depDepuisTxt(_depStatsStockage.calculeLe))+'</div>'
     + '</div>';
   h+='</div>';
 
-  var lignes=[
+  var lignes = cats ? DEP_STOCKAGE_CATS.map(function(c){ return { lib: c.lib, aide: c.aide, o: cats[c.id] || 0 }; }).filter(function(l){ return l.o > 0; }) : [
     {lib:'🚚 Collectes de Dakar', o:col},
     {lib:'🇫🇷 France',   o:fr},
     {lib:'📷 Photos',             o:ph},
@@ -28633,12 +28636,13 @@ function _depHtmlStockage(){
     {lib:'📦 Autres données',     o:autres}
   ].sort(function(a,b){ return b.o-a.o; });
 
+  lignes.sort(function(a,b){ return b.o-a.o; });
   lignes.forEach(function(l){
     var part = tot ? (l.o/tot*100) : 0;
     h+='<div style="background:#fff;border:1.5px solid var(--border);border-radius:14px;padding:11px 13px;'
      +   'margin-bottom:8px;box-shadow:var(--shadow);">'
      + '<div style="display:flex;justify-content:space-between;align-items:center;">'
-     +   '<div style="font-size:13px;font-weight:700;">'+l.lib+'</div>'
+     +   '<div style="font-size:13px;font-weight:700;">'+l.lib+(l.aide?'<div style="font-size:11px;font-weight:500;color:#888;margin-top:1px;">'+l.aide+'</div>':'')+'</div>'
      +   '<div style="font-size:13px;font-weight:800;color:#1a1a2e;">'+_mo(l.o)+'</div></div>'
      + '<div style="height:6px;background:#f0f0f0;border-radius:4px;margin:7px 0 2px;overflow:hidden;">'
      +   '<div style="height:100%;width:'+Math.max(1,part)+'%;background:#1a1a2e;opacity:.55;border-radius:4px;"></div></div>'
@@ -28654,36 +28658,93 @@ function _depHtmlStockage(){
 // résultat est partagé (écrit dans Firebase) : tous les admins voient le
 // même dernier calcul, avec son horodatage, sans avoir à le refaire
 // chacun de leur côté.
+/* v2.22.150 (08/12/2026) — Cobey : « Dans les réglages, dans données, remets à jour tout ça […] il y a des nouvelles
+   catégories, non ? Pour savoir où sont les données exactement. » Le calcul mesure maintenant TOUTE la base, rangée
+   par catégorie (avant : photos de remise, sauvegardes, corbeille, discussion… n'étaient comptées nulle part).
+   Chaque branche de la base va dans une catégorie ; une branche inconnue tombe dans « Réglages et divers ».
+   Ajouter ici le chemin de toute nouvelle donnée. */
+var DEP_STOCKAGE_CATS = [
+  { id:'photosColis',  lib:'📷 Photos des colis',     aide:'prises dans les fiches clients (Dakar, Dépôt, France)', ch:['dct_photos_colis','france_photos'] },
+  { id:'photosRemise', lib:'🤝 Photos de remise',     aide:'prises à la remise des colis (Mamadou)', ch:['dct_photos_livraison'] },
+  { id:'sauvegardes',  lib:'💾 Sauvegardes',          aide:'copies de secours de la base', ch:['dct_sauvegardes','dct_sauvegardes_index'] },
+  { id:'corbeille',    lib:'🗑️ Corbeille',            aide:'éléments supprimés, gardés 30 jours', ch:['dct_corbeille','dct_supprimes'] },
+  { id:'collectes',    lib:'🚚 Collectes et départs', aide:'collectes, clients, livraisons de fûts, containers, finances', ch:['dct','departs','dct_finance','dct_depenses','dct_bilans','dct_classement_etat','dct_classement_memo','dct_refs_clients','dct_factures_manuelles','prixArticles'] },
+  { id:'france',       lib:'🇫🇷 France',              aide:'clients France et archives', ch:['france','france_archive','france_stats'] },
+  { id:'depot',        lib:'🏢 Dépôt direct',         aide:'clients déposés au dépôt', ch:['dct_depot','dct_acces_mamadou'] },
+  { id:'carnet',       lib:'📇 Carnet de contacts',   aide:'', ch:['dct/contacts'] },
+  { id:'discussion',   lib:'💬 Discussion et appels', aide:'messages, photos et vocaux envoyés, appels, annonces', ch:['dct_chat','dct_chat_dernier','dct_chat_lu','dct_chat_media','dct_appels','dct_appels_vu','dct_appel_sonne','dct_messages','dct_annonces','dct_bandeau','dct_bandeau_lus'] },
+  { id:'historique',   lib:'📜 Historique',           aide:'qui a fait quoi, connexions', ch:['activite_items','dct/activite','dct/activite_items','dct_connexions','dct_nouveautes_vues'] },
+  { id:'planning',     lib:'📅 Planning',             aide:'', ch:['dct_planning','dct_planning_etat','dct_planning_ext','dct_planning_participants'] },
+  { id:'profils',      lib:'👤 Photos de profil',     aide:'', ch:['dct_profils_photos'] },
+  { id:'autres',       lib:'⚙️ Réglages et divers',   aide:'réglages, notifications, Ramadan, le reste', ch:[] }
+];
+function _depCatDe(chemin){
+  // le chemin le plus précis gagne (dct/contacts avant dct)
+  var best = null, lg = -1;
+  DEP_STOCKAGE_CATS.forEach(function(c){ c.ch.forEach(function(p){
+    if((chemin === p || chemin.indexOf(p + '/') === 0) && p.length > lg){ best = c.id; lg = p.length; }
+  }); });
+  return best || 'autres';
+}
+// Les branches de la base : liste réelle (requête « shallow » de Firebase), sinon la liste connue.
+function _depBranchesBase(chemin){
+  var connues = [];
+  DEP_STOCKAGE_CATS.forEach(function(c){ c.ch.forEach(function(p){
+    if(!chemin && p.indexOf('/') < 0 && connues.indexOf(p) < 0) connues.push(p);
+    if(chemin && p.indexOf(chemin + '/') === 0) connues.push(p.slice(chemin.length + 1));
+  }); });
+  ['dct_config','dct_codes_externe','dct_file_push','dct_push','dct_notifs','dct_presence','dct_ramadan'].forEach(function(p){ if(!chemin && connues.indexOf(p) < 0) connues.push(p); });
+  if(chemin === 'dct') ['collectes','clients','dispatch','prevu','collectes_supprimees'].forEach(function(p){ connues.push(p); });
+  try{
+    var u = firebase.auth().currentUser;
+    if(!u || !window.fetch) return Promise.resolve(connues);
+    return u.getIdToken().then(function(tok){
+      return fetch('https://dakar-collecte-default-rtdb.europe-west1.firebasedatabase.app/' + (chemin ? chemin + '/' : '') + '.json?shallow=true&auth=' + encodeURIComponent(tok));
+    }).then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(v){ return (v && typeof v === 'object') ? Object.keys(v) : connues; })
+      .catch(function(){ return connues; });
+  }catch(e){ return Promise.resolve(connues); }
+}
+// Recalcul manuel (volontairement pas automatique : il télécharge toute la base, photos comprises).
+// Une branche à la fois, pour ne pas garder 150 Mo en mémoire sur le téléphone. Le résultat est partagé
+// (dct_config/stats_stockage_dep) : tous les admins voient le même dernier calcul.
 window.depActualiserStockage = function(){
   if(!window.db || !window.firebaseReady){ toast('❌ Connexion Firebase indisponible.'); return; }
-  toast('⏳ Calcul en cours…');
-  var autresChemins = ['activite_items','dct_alertes','dct_codes_externe','dct_connexions','dct_refs_clients','dct_supprimes','devis','france_stats','prixArticles','dct_config'];
-  Promise.all([
-    db.ref('france_photos').once('value'),
-    db.ref('dct_photos_colis').once('value'),
-    Promise.all(autresChemins.map(function(ch){ return db.ref(ch).once('value'); }))
-  ]).then(function(res){
-    var n=0, o=0;
-    function compterLot(v){
-      Object.keys(v||{}).forEach(function(cid){
-        var lot=v[cid]||{};
-        Object.keys(lot).forEach(function(k){
-          var p=lot[k]||{};
-          if(p && p.d){ n++; o+=String(p.d).length; }
-        });
-      });
+  if(window._depCalculEnCours) return;
+  window._depCalculEnCours = true;
+  toast('⏳ Calcul en cours… (toute la base, ça peut prendre une minute)');
+  var cats = {}, photosNb = 0, photosOctets = 0;
+  DEP_STOCKAGE_CATS.forEach(function(c){ cats[c.id] = 0; });
+  Promise.all([_depBranchesBase(''), _depBranchesBase('dct')]).then(function(r){
+    var chemins = r[0].filter(function(k){ return k !== 'dct'; }).concat(r[1].map(function(k){ return 'dct/' + k; }));
+    var i = 0;
+    function suivant(){
+      if(i >= chemins.length) return Promise.resolve();
+      var ch = chemins[i++];
+      return db.ref(ch).once('value').then(function(snap){
+        var v = snap.val(), cat = _depCatDe(ch);
+        if(v != null) cats[cat] += _poids(v);
+        if(cat === 'photosColis' || cat === 'photosRemise'){
+          Object.keys(v || {}).forEach(function(cid){
+            var lot = v[cid] || {};
+            Object.keys(lot).forEach(function(k){ var p = lot[k]; if(p && p.d){ photosNb++; photosOctets += String(p.d).length; } });
+          });
+        }
+        v = null;
+      }).catch(function(){}).then(suivant);
     }
-    compterLot(res[0].val());
-    compterLot(res[1].val());
-    var autresOctets = 0;
-    res[2].forEach(function(s){ autresOctets += _poids(s.val()); });
-    var data = { calculeLe: Date.now(), photosOctets:o, photosNb:n, autresOctets:autresOctets };
-    db.ref('dct_config/stats_stockage_dep').set(data).then(function(){
-      _depStatsStockage = data;
+    return suivant();
+  }).then(function(){
+    var autres = 0;
+    ['sauvegardes','corbeille','discussion','historique','planning','profils','autres'].forEach(function(k){ autres += cats[k]; });
+    var data = { calculeLe: Date.now(), photosOctets: photosOctets, photosNb: photosNb, autresOctets: autres, cats: cats };
+    _depStatsStockage = data;
+    return db.ref('dct_config/stats_stockage_dep').set(data).then(function(){
       toast('✅ Stockage recalculé');
       if(typeof window.renderAdminDonnees === 'function') window.renderAdminDonnees();
     });
-  }).catch(function(e){ toast('❌ Échec du calcul : ' + ((e&&e.message)||'')); });
+  }).catch(function(e){ toast('❌ Échec du calcul : ' + ((e&&e.message)||'')); })
+    .then(function(){ window._depCalculEnCours = false; });
 };
 
 // Tous les clients (Collecte, toutes collectes confondues, + Dépôt
