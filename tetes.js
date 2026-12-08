@@ -23,6 +23,35 @@
     if(AVATARS[id]) return '<img class="tt-av" alt="" draggable="false" src="avatars/' + id + '.png?v=' + AV_V + '">';
     return '<span class="tt-t" data-ph="' + a.esc(id) + '" style="background:' + a.esc(c.bg || '#e2e8f0') + ';color:' + a.esc(c.color || '#333') + '">' + a.esc(id) + '</span>';
   }
+  /* Petit son quand quelqu'un arrive (08/12/2026, Cobey : « un petit effet sonore quand quelqu'un se connecte »).
+     Deux notes douces fabriquées par le téléphone (pas de fichier). L'iPhone n'autorise le son qu'après un premier
+     toucher : on prépare le son au premier toucher. En mode silencieux, l'iPhone ne le joue pas. */
+  var ctxSon = null, dernierSon = 0;
+  function preparerSon(){
+    try{
+      if(!ctxSon){ var AC = window.AudioContext || window.webkitAudioContext; if(!AC) return; ctxSon = new AC(); }
+      if(ctxSon.state === 'suspended') ctxSon.resume();
+    }catch(e){}
+  }
+  ['touchstart', 'pointerdown', 'keydown'].forEach(function(t){ document.addEventListener(t, preparerSon, { passive: true, capture: true }); });
+  function sonArrivee(){
+    var n = Date.now(); if(n - dernierSon < 1500) return; dernierSon = n;
+    if(document.hidden || document.documentElement.classList.contains('ap-en-appel')) return;
+    try{
+      if(!ctxSon || ctxSon.state !== 'running') return;
+      var t0 = ctxSon.currentTime + .02;
+      [[880, 0], [1318.5, .11]].forEach(function(nt){
+        var o = ctxSon.createOscillator(), g = ctxSon.createGain();
+        o.type = 'sine'; o.frequency.value = nt[0];
+        g.gain.setValueAtTime(0.0001, t0 + nt[1]);
+        g.gain.exponentialRampToValueAtTime(0.16, t0 + nt[1] + .015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + nt[1] + .32);
+        o.connect(g); g.connect(ctxSon.destination);
+        o.start(t0 + nt[1]); o.stop(t0 + nt[1] + .35);
+      });
+    }catch(e){}
+  }
+  window._ttSon = sonArrivee;
   var affiches = {};          // id → élément
   var boite = null, dejaVu = 0;   // dejaVu : depuis quand l'accueil est affiché ; la bulle « Prénom » seulement pour une vraie arrivée
 
@@ -78,7 +107,7 @@
         boite.appendChild(el);
         void el.offsetWidth;
         setTimeout(function(){ el.classList.add('la'); }, 30 + i * 90);
-        if(dejaVu && Date.now() - dejaVu > 3000 && id !== A().moi()){ el.classList.add('dit'); setTimeout(function(){ el.classList.remove('dit'); }, 3500); }
+        if(dejaVu && Date.now() - dejaVu > 3000 && id !== A().moi()){ el.classList.add('dit'); sonArrivee(); setTimeout(function(){ el.classList.remove('dit'); }, 3500); }
       }
       el.style.order = i;
     });
@@ -107,7 +136,7 @@
     el.style.left = '14px'; el.style.bottom = 'calc(max(14px, env(safe-area-inset-bottom)) + ' + (64 + file.length * 70) + 'px)';
     file.push(el);
     document.body.appendChild(el);
-    void el.offsetWidth; el.classList.add('la');
+    void el.offsetWidth; el.classList.add('la'); sonArrivee();
     function partir(){ if(!el.parentNode) return; el.classList.remove('la'); el.classList.add('part'); setTimeout(function(){ el.remove(); file = file.filter(function(x){ return x !== el; }); }, 450); }
     var t = setTimeout(partir, 4200);
     el.addEventListener('click', function(){ clearTimeout(t); partir(); var api = A(); if(api) api.ouvrir(api.convPrivee(api.moi(), id)); });

@@ -7773,3 +7773,7 @@ Cobey : « Et comment faire pour avoir les têtes sur tous les écrans ? Parce q
 ## 08/12/2026 — v3.99.463 — On ne voit plus sa propre tête
 Cobey : « Je vois mon propre avatar qui me dit que je suis en ligne. C'est logique de se voir soi-même ? » — « ok enlève-moi, pareil pour les autres sur chacun son profil ».
 - tetes.js `quiEnLigne` : seulement les autres. Sur chaque téléphone, on voit uniquement les collègues en ligne, jamais soi-même.
+
+## 08/12/2026 — v3.99.464 — Petit son quand quelqu'un arrive
+Cobey : « il peut pas y avoir un petit effet sonore quand quelqu'un se connecte […] quand on voit un tel il est là, ou quand quelqu'un apparaît ».
+- tetes.js `sonArrivee` : deux notes douces (fabriquées par le téléphone, pas de fichier) quand un avatar arrive, sur l'accueil comme sur les autres écrans. Pas pendant un appel, pas plus d'un son par 1,5 s. iPhone : le son n'est possible qu'après un premier toucher dans l'appli, et il est coupé en mode silencieux.
