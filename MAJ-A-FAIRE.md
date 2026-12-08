@@ -7757,3 +7757,9 @@ Cobey : « sur l'écran d'accueil […] voir apparaître les têtes des photos d
 - Nouveau `tetes.js` : sur l'accueil seulement, une tête par personne en ligne (présence de la Discussion), moi en premier. Photo de profil en ovale (sinon initiales) + épaules à sa couleur, prénom au-dessus avec point vert.
 - La tête MONTE de derrière la barre du bas avec un rebond quand la personne arrive, bouge doucement, REDESCEND quand elle part. Toucher une tête → la conversation avec cette personne (la mienne → la Discussion).
 - Testé : arrivée / départ, clic → conversation, cachée hors accueil, balayage des écrans sans erreur.
+
+## 08/12/2026 — v3.99.461 — Têtes : nouveau dessin, départ quasi instantané
+Cobey : « Franchement, le design des têtes là, c'est très très moche. » — « 2 minutes 30 à redescendre, c'est vraiment trop long. Faut que ça soit instantané. »
+- tetes.js : plus d'ovale ni d'épaules ; photo ronde entière au-dessus de la barre du bas, contour blanc, point vert, léger balancement. Quand quelqu'un arrive, une petite bulle « Prénom » au-dessus de sa tête pendant 3 s.
+- discussion.js : signe de vie toutes les 15 s (avant 60 s), « en ligne » = signe de vie de moins de 40 s (avant 2 min 30). Fermer l'appli → la tête redescend tout de suite ; réseau perdu → 40 s au plus. La présence prévient tetes.js directement (plus d'attente de 2 s).
+- En discussion (pas encore fait) : têtes sur tous les écrans, et vrai style Bitmoji.

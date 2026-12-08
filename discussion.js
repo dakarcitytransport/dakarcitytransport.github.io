@@ -15,7 +15,7 @@
    ═══════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
-  var EN_LIGNE_MS = 150000;                 // sans signe de vie depuis 2 min 30 : plus « en ligne »
+  var EN_LIGNE_MS = 40000;                  // sans signe de vie depuis 40 s : plus « en ligne » (08/12/2026 : avant 2 min 30, « vraiment trop long »)
   var presence = {}, dernier = {}, lu = {}, msgs = {}, decalage = 0, groupes = {};
   var ecoute = false, conv = '', refMsgs = null, premier = true, vuDernier = {}, etaitConnecte = false;
 
@@ -103,6 +103,9 @@
   }
   document.addEventListener('visibilitychange', function(){ signal(!document.hidden); });
   window.addEventListener('pagehide', function(){ signal(false); });
+  document.addEventListener('freeze', function(){ signal(false); });
+  // signe de vie toutes les 15 s tant que l'appli est ouverte (un téléphone qui perd le réseau disparaît en 40 s au plus)
+  setInterval(function(){ if(pret() && !document.hidden) signal(true); try{ if(window._ttMaj) window._ttMaj(); }catch(e){} }, 15000);
 
   /* ---------- écoutes Firebase ---------- */
   function demarrer(){
@@ -115,7 +118,7 @@
         try{ db.ref('dct_presence/' + id).onDisconnect().update({ en: false, vu: TS() }); }catch(e){}
         signal(!document.hidden);
       });
-      db.ref('dct_presence').on('value', function(s){ presence = s.val() || {}; maj(); });
+      db.ref('dct_presence').on('value', function(s){ presence = s.val() || {}; maj(); try{ if(window._ttMaj) window._ttMaj(); }catch(e){} });
       db.ref('dct_chat_lu').on('value', function(s){ lu = s.val() || {}; maj(); });
       db.ref('dct_chat_groupes').on('value', function(s){ groupes = s.val() || {}; if(conv && !estAMoi(conv)){ fermerConv(); } maj(); });
       db.ref('dct_chat_dernier').on('value', function(s){ dernier = s.val() || {}; bandeau(); premier = false; marquerLu(); maj(); });
