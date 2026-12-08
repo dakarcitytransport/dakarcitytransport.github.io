@@ -598,7 +598,7 @@ body.mn-cristal{background:linear-gradient(180deg,rgba(4,40,22,.55) 0%,rgba(4,30
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.25.2';
+var MAMADOU_VERSION = 'v1.25.3';
 // Version affichée sous le titre de l'accueil (Cobey, 03/12/2026 : « c'est quelle version là ? »).
 document.addEventListener('DOMContentLoaded', function(){ var e = document.getElementById('mn-version'); if(e) e.textContent = 'Version ' + MAMADOU_VERSION; });
 function $(id){ return document.getElementById(id); }
@@ -2231,6 +2231,7 @@ function mnSupprimerPhotoLivraison(cle){
 // remise (voir _mnRenderPhotosLivraison), absent pour une photo de
 // colis (zoomée aussi, mais sans cette donnée disponible ici).
 function mnOuvrirZoom(src, info){
+  if(window.dctZoomPhoto){ window.dctZoomPhoto(src, [info]); return; }   // v1.25.3 : zoom à deux doigts (zoom.js)
   $('modal-zoom-img').src = src;
   var infoEl = $('modal-zoom-info');
   if(infoEl){ infoEl.textContent = info || ''; infoEl.hidden = !info; }
@@ -2590,5 +2591,6 @@ function mnValiderChangementMotDePasse(){
   demarrerLogin();
 })();
 </script>
+<script>document.write('<script src="zoom.js?v=' + encodeURIComponent(MAMADOU_VERSION) + '"><\/script>');</script>
 </body>
 </html>

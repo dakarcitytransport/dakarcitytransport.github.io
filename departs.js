@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.149';
+var DEP_VERSION = 'v2.22.150';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -14544,6 +14544,7 @@ window._depAgrandirPhoto = function(idx){
   var photos = window._depPhotosFicheCourantes || [];
   var p = photos[idx];
   if(!p) return;
+  if(window.dctZoomPhoto){ window.dctZoomPhoto(p.d, [p.q ? '📷 ' + p.q : '', '🕑 ' + dateHeureFr(p.ts||0)]); return; }   // zoom à deux doigts (zoom.js)
   var m = document.createElement('div');
   m.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.9);'
     + 'display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;';

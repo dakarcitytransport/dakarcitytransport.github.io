@@ -530,6 +530,7 @@
     }
   }
   function grandePhoto(d){
+    if(window.dctZoomPhoto){ window.dctZoomPhoto(d); return; }   // zoom à deux doigts (zoom.js)
     var o = document.createElement('div'); o.className = 'dc-zoom';
     o.innerHTML = '<img alt="Photo"><button type="button" aria-label="Fermer">✕</button>';
     o.querySelector('img').src = d; o.onclick = function(){ o.remove(); };
