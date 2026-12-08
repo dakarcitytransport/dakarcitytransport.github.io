@@ -7624,3 +7624,10 @@ Plus de « … N autres clients » : la liste dépliée affiche chaque client (h
 - Bouton « 💬 Envoyer à… » (en haut à droite) sur : facture (collecte, dépôt, France), container (Départ), collecte, tournée d'un camion, devis ; et dans la fiche d'un client à rappeler et sur chaque inscrit Ramadan.
 - On choisit une personne ou toute l'équipe, on ajoute un mot : le message arrive avec une carte « Ouvrir » qui ouvre le même écran. Le bouton retour ramène alors à la conversation. Sans accès à l'écran : « 🔒 Réservé ».
 - Testé (Playwright, faux Firebase) : envoi depuis la facture, cartes collecte / tournée / Ramadan, ouverture depuis le chat et retour, carte réservée ; photos, vocaux, barre du bas ; balayage des écrans sans erreur.
+
+## 11/12/2026 — v3.99.442 — Discussion : nouveau look + répondre / réagir / supprimer / copier
+- Cobey : « Oui, pas mal pour le numéro 3. Et après, je pense aussi pour le look de l'interface des messages. Il est assez simple. Peux-tu me proposer autre chose? » → aperçu → « Ok ».
+- Appui long (ou clic droit) sur un message : 5 réactions (👍 ✅ ❤️ 😂 🙏), Répondre, Copier, Supprimer (seulement ses propres messages). Réactions dans `dct_chat/<conv>/<clé>/rea/<ID>`, réponse en `rep:{k,de,t}` (citation cliquable qui ramène au message), message supprimé remplacé par `{de,le,supprime:true}` (+ média effacé, aperçu de la liste mis à jour).
+- « Samba écrit… » sous le fil (`dct_chat_ecrit/<conv>/<ID>`, valable 7 s).
+- Nouveau look : en-tête avec photo + « en ligne », fond à motif léger (sombre en mode sombre), bulles bleues en dégradé, ronds verts des personnes en ligne en haut de la liste, barre « Rechercher », têtes « lu par » dans le groupe.
+- Testé : tlook (recherche, menu, réactions, réponse, écrit…, suppression, pas de Supprimer sur le message d'un autre), tdisc, tpart, balayage des écrans : aucune erreur.
