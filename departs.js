@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.151';
+var DEP_VERSION = 'v2.22.152';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -602,7 +602,7 @@ var DEP_CONTACT_DEPOT = { nom: 'Mamadou Niass', tel: '+221 78 432 36 17' };
 // lu sur mobile) ; rien sur le devis, qui n'est qu'indicatif, jamais une
 // demande de paiement. Une seule constante, réutilisée partout — dupliquée
 // à l'identique dans facture.html, comme DEP_ADRESSE_DEPOT ci-dessus.
-var DEP_RIB = { titulaire: 'ISSYAKA DIALLO', iban: 'FR76 2823 3000 0162 9977 8088 356', bic: 'REVOFRP2' };
+var DEP_RIB = { titulaire: 'ISSYAKA DIALLO', iban: 'FR05 3000 2014 4100 0002 2158 A52', bic: 'CRLYFRPP' };
 // Bloc HTML, affiché juste sous les montants totaux sur une facture.
 function _depBlocRibFacture(){
   return '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #ddd;font-size:10.5px;color:#555;">'

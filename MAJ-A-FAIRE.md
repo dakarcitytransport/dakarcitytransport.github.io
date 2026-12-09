@@ -7777,3 +7777,9 @@ Cobey : « Je vois mon propre avatar qui me dit que je suis en ligne. C'est logi
 ## 08/12/2026 — v3.99.464 — Petit son quand quelqu'un arrive
 Cobey : « il peut pas y avoir un petit effet sonore quand quelqu'un se connecte […] quand on voit un tel il est là, ou quand quelqu'un apparaît ».
 - tetes.js `sonArrivee` : deux notes douces (fabriquées par le téléphone, pas de fichier) quand un avatar arrive, sur l'accueil comme sur les autres écrans. Pas pendant un appel, pas plus d'un son par 1,5 s. iPhone : le son n'est possible qu'après un premier toucher dans l'appli, et il est coupé en mode silencieux.
+
+## 09/12/2026 — v3.99.465 — Nouveau RIB (LCL)
+Cobey : « tu peux remplacer le RIB de l'application actuelle par celui-ci là, l'autre ne fonctionne plus. Donc partout où il y a le RIB, mettre celui-ci. »
+- `DEP_RIB` changé dans departs.js (DEP_VERSION v2.22.152) et facture.html : IBAN FR05 3000 2014 4100 0002 2158 A52, BIC CRLYFRPP (LCL), titulaire ISSYAKA DIALLO.
+- Couvre : bloc « Coordonnées bancaires » des factures (appli + PDF), page facture du lien client, relances WhatsApp de paiement (colis et livraisons).
+- Vérifié : l'ancien IBAN n'est nulle part ailleurs (code, ni dans la base : dct_config, dct_annonces, dct_messages, dct_bandeau). Clé de contrôle de l'IBAN valide.
