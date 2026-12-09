@@ -7783,3 +7783,9 @@ Cobey : « tu peux remplacer le RIB de l'application actuelle par celui-ci là, 
 - `DEP_RIB` changé dans departs.js (DEP_VERSION v2.22.152) et facture.html : IBAN FR05 3000 2014 4100 0002 2158 A52, BIC CRLYFRPP (LCL), titulaire ISSYAKA DIALLO.
 - Couvre : bloc « Coordonnées bancaires » des factures (appli + PDF), page facture du lien client, relances WhatsApp de paiement (colis et livraisons).
 - Vérifié : l'ancien IBAN n'est nulle part ailleurs (code, ni dans la base : dct_config, dct_annonces, dct_messages, dct_bandeau). Clé de contrôle de l'IBAN valide.
+
+## 09/12/2026 — v3.99.466 — Offre Ramadan : adresse de l'expéditeur au lieu de la ville d'arrivée
+Issyaka (vocal transmis par Cobey) : « ville d'arrivée Dakar, ça on a pas besoin […] c'est juste comme d'hab' : nom, prénom, numéro de téléphone, adresse expéditeur ». Cobey : « Adresse code postal et tout ? » ; « quand on rentre l'adresse, ça se remplit automatiquement, le truc de l'annuaire ».
+- ramadan.js, formulaire « Inscrire un client » : « Ville d'arrivée » retirée ; à la place Adresse, Code postal, Ville (France), facultatifs. L'adresse se complète en tapant (Base Adresse Nationale), le code postal retrouve la ville — mêmes fonctions que les fiches clients (departs.js les expose : `window._depAdresseAutocompleteInit`, `window._depCpVilleInit`, DEP_VERSION v2.22.153).
+- Données : `adresse`, `cp`, `villeFr` ; les anciennes inscriptions gardent leur `ville` (affichée telle quelle).
+- « Donner le fût vide » pré-remplit aussi l'adresse, le code postal et la ville de la fiche fût.

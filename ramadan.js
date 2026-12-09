@@ -6,7 +6,7 @@
    (on les entre dans le stock normal ; c'est au moment de les donner qu'ils sont « offerts »).
    Parcours (au plus simple) : 1. on inscrit le client → 2. on lui donne un fût vide (gratuit) → 3. il le rapporte rempli (il ne paie que l'envoi)
    → 4. le fût part dans le container. Chaque client avance tout seul : l'étape est lue dans les livraisons de fûts et les fiches (même téléphone).
-   Données : dct_ramadan/<id> = { tel, prenom, nom, ville, note, par, parId, creeLe, etape (étape posée à la main, facultative), etapePar, etapeLe }
+   Données : dct_ramadan/<id> = { tel, prenom, nom, adresse, cp, villeFr (adresse de l'expéditeur en France ; « ville » = ancienne ville d'arrivée), note, par, parId, creeLe, etape (étape posée à la main, facultative), etapePar, etapeLe }
    Les 50 premiers inscrits (ordre d'inscription) ont un fût ; les suivants sont en liste d'attente et remontent tout seuls si quelqu'un se désiste.
    ═══════════════════════════════════════════════════════════ */
 (function(){
@@ -27,6 +27,8 @@
   function tsFr(ts){ try{ var d = new Date(ts); return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Paris' }) + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }); }catch(e){ return ''; } }
   function chiffres(t){ return String(t || '').replace(/\D/g, ''); }
   function memeTel(a, b){ var x = chiffres(a), y = chiffres(b); if(x.length < 6 || y.length < 6) return false; return x.slice(-9) === y.slice(-9); }
+  // Adresse (France) de l'expéditeur ; les anciennes inscriptions gardent leur « ville d'arrivée ».
+  function adrAff(r){ var a = [r.adresse, ((r.cp || '') + ' ' + (r.villeFr || '')).trim()].filter(Boolean).join(', '); return a || r.ville || ''; }
   function nomAff(r){ var n = ((r.prenom || '') + ' ' + (r.nom || '')).trim(); return n || 'Client sans nom'; }
   function toast(m){ try{ showToastNew(m); }catch(e){ try{ alert(m); }catch(x){} } }
   function ref(id){ return window.db.ref(K + (id ? '/' + id : '')); }
@@ -111,7 +113,7 @@
     var e = etapeDe(r), et = ETAPES[e], attente = rang > NB_FUTS;
     return '<div class="rm-carte' + (attente ? ' att' : '') + '" data-rm-carte="' + esc(r.id) + '">'
       + '<div class="rm-l1"><span class="rm-rang">' + (attente ? '<small>ATTENTE</small><b>' + (rang - NB_FUTS) + '</b>' : '<small>FÛT</small><b>' + rang + '</b><small>/ ' + NB_FUTS + '</small>') + '</span><b class="rm-nom">' + esc(nomAff(r)) + '</b></div>'
-      + '<div class="rm-tel">📞 ' + esc(r.tel || '—') + (r.ville ? ' · 📍 ' + esc(r.ville) : '') + '</div>'
+      + '<div class="rm-tel">📞 ' + esc(r.tel || '—') + (adrAff(r) ? ' · 📍 ' + esc(adrAff(r)) : '') + '</div>'
       + '<div class="rm-etapes">' + ETAPES.map(function(x, i){ return '<span class="rm-st' + (i <= e ? ' on' : '') + '"><span class="rm-pt' + (i <= e ? ' on' : '') + '" title="' + esc(x.lib) + '">' + x.ico + '</span><small>' + MOTS[i] + '</small></span>'; }).join('<i></i>') + '</div>'
       + '<div class="rm-et e' + e + '">' + (attente ? '⏳ Liste d’attente : pas de fût pour l’instant' : et.ico + ' ' + esc(et.lib)) + '</div>'
       + (r.note ? '<div class="rm-note">' + esc(r.note) + '</div>' : '')
@@ -167,11 +169,16 @@
     fenetre('<h2>🌙 Inscrire un client</h2>'
       + (l.length >= NB_FUTS ? '<div class="rm-alerte">Les 50 fûts sont déjà attribués : ce client ira en liste d’attente.</div>' : '<div class="rm-aide">Fût n°' + (l.length + 1) + ' sur ' + NB_FUTS + '. Seul le numéro est obligatoire.</div>')
       + champ('rm-tel', 'Téléphone *', 'tel', 'ex. 06 12 34 56 78') + champ('rm-prenom', 'Prénom') + champ('rm-nom', 'Nom')
-      + champ('rm-ville', 'Ville d’arrivée', 'text', 'ex. Dakar', 'rm-villes') + '<datalist id="rm-villes"><option value="Dakar"><option value="Bamako"><option value="Thiès"><option value="Touba"><option value="Saint-Louis"></datalist>'
+      + champ('rm-adresse', 'Adresse', 'text', 'ex. 4 allée des Lilas') + champ('rm-cp', 'Code postal', 'text', 'ex. 77184') + champ('rm-ville', 'Ville', 'text', 'ex. Émerainville')
       + '<label class="rm-lb" for="rm-note">Note</label><textarea class="rm-in" id="rm-note" rows="2" placeholder="ex. vu sur TikTok, rappeler le soir"></textarea>'
       + '<div class="rm-aide">Inscrit par <b>' + esc(moi().nom) + '</b></div>'
       + '<button type="button" class="rm-btn" id="rm-enreg">Inscrire</button><button type="button" class="rm-btn g" id="rm-annul">Annuler</button>');
     $('rm-annul').onclick = fermer; $('rm-enreg').onclick = enregistrer;
+    // Adresse de l'expéditeur, comme sur les fiches clients (Issyaka / Cobey, 09/12/2026) : l'adresse se complète en tapant
+    // (Base Adresse Nationale) et le code postal retrouve la ville — mêmes fonctions que departs.js.
+    try{ var cp = $('rm-cp'); if(cp){ cp.setAttribute('inputmode', 'numeric'); cp.maxLength = 5; }
+      if(typeof window._depAdresseAutocompleteInit === 'function') window._depAdresseAutocompleteInit('rm', 'rm-adresse');
+      if(typeof window._depCpVilleInit === 'function') window._depCpVilleInit('rm'); }catch(e){ console.error('ramadan: adresse', e); }
   }
   function enregistrer(){
     if(!pret()){ toast('⚠️ Connexion indisponible, réessaie.'); return; }
@@ -179,7 +186,7 @@
     var deja = liste().filter(function(r){ return memeTel(r.tel, tel); })[0];
     if(deja){ toast('⚠️ Ce numéro est déjà inscrit (' + nomAff(deja) + ', par ' + (deja.par || '?') + ').'); return; }
     var m = moi(), now = Date.now();
-    var r = { tel: tel, prenom: val('rm-prenom'), nom: val('rm-nom'), ville: val('rm-ville'), note: val('rm-note'), par: m.nom, parId: m.id, creeLe: now };
+    var r = { tel: tel, prenom: val('rm-prenom'), nom: val('rm-nom'), adresse: val('rm-adresse'), cp: val('rm-cp'), villeFr: val('rm-ville'), note: val('rm-note'), par: m.nom, parId: m.id, creeLe: now };
     var b = $('rm-enreg'); if(b){ b.disabled = true; b.textContent = 'Enregistrement…'; }
     var id = 'rm' + now + Math.floor(Math.random() * 1000);
     ref(id).set(r).then(function(){
@@ -213,6 +220,7 @@
     if(!$('s-dep-fut-vente') || !$('s-dep-fut-vente').classList.contains('active')) return;   // pas de stock : le message est déjà affiché
     var mettre = function(i, v){ var x = $(i); if(x && v){ x.value = v; try{ x.dispatchEvent(new Event('input', { bubbles: true })); }catch(e){} } };
     mettre('ft-prenom', r.prenom); mettre('ft-nom', r.nom); mettre('ft-tel', r.tel);
+    [['ft-adresse', r.adresse], ['ft-cp', r.cp], ['ft-ville', r.villeFr]].forEach(function(a){ var x = $(a[0]); if(x && a[1]) x.value = a[1]; });   // sans « input » : pas de suggestions qui s'ouvrent
     try{ window.depSetRamadanFut(true); }catch(e){}
     try{ var bk = document.querySelector('#s-dep-fut-vente .btn-back'); if(bk){ bk.onclick = function(){ window.depOuvrirEspaceRamadan(); }; bk.innerHTML = '&larr; Ramadan'; } }catch(e){}
   }

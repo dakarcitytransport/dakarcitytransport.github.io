@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.152';
+var DEP_VERSION = 'v2.22.153';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -17936,6 +17936,9 @@ function _depCpVilleInit(prefixe){
     elVille._depCpWired = true;
   }
 }
+// 09/12/2026 : aussi utilisées par ramadan.js (adresse de l'expéditeur à l'inscription Offre Ramadan).
+window._depAdresseAutocompleteInit = _depAdresseAutocompleteInit;
+window._depCpVilleInit = _depCpVilleInit;
 
 // v1.19.19 : petit drapeau 🇲🇱/🇸🇳 devant le nom de chaque client, dans la
 // liste "Clients" d'une collecte (renderClientsTab, natif) — voir greffe O.
