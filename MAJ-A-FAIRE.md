@@ -7815,3 +7815,9 @@ Cobey : « Tu peux remplacer les photos de profil par les photos en dessin que t
 - photos.js : pour les 8 personnes qui ont un avatar (AD, AB, AM, BO, IB, IS, MN, SA), `avatars/<ID>.png` passe devant toute autre photo (photo envoyée ou photo d'office), partout où une photo de profil s'affiche : connexion, accueil, discussion, activité… Fond clair derrière le dessin détouré.
 - Menu du profil : plus de « Changer / Retirer ma photo » pour ces personnes (l'avatar passe devant de toute façon). Les photos enregistrées restent dans la base : retirer l'ID de `AVATARS` (photos.js) les fait revenir.
 - Testé : écran de connexion (profils), accueil, menu du profil, balayage des écrans.
+
+## 10/12/2026 — v3.99.471 — Discussion : le clavier répond tout de suite
+Cobey : « Issyaka me dit que sur le chat, les touches ne répondent pas […] moi ça fonctionne ».
+- Cause trouvée (mesure sur un téléphone lent simulé, CPU ÷6) : à CHAQUE lettre, la case de saisie était remise à « auto » puis remesurée, ce qui recalculait toute la page deux fois : 0,2 à 0,4 s par lettre (un iPhone plus ancien que celui de Cobey « ne répond plus »).
+- discussion.js `taille` : on ne remesure que si le texte déborde ou raccourcit ; texte court sur une ligne = aucune mesure. `heure` : format gardé en mémoire (la conversation est refaite à chaque mouvement de présence).
+- Mesuré : délai par lettre médiane 217 ms → 19 ms (téléphone lent simulé). Agrandissement de la case vérifié (1 ligne, plusieurs lignes, 130 px max, retour à 1 ligne après envoi).

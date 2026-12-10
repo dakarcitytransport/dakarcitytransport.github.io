@@ -82,7 +82,14 @@
     if(s < 86400) return 'vu il y a ' + Math.round(s / 3600) + ' h';
     var j = Math.round(s / 86400); return 'vu il y a ' + j + ' jour' + (j > 1 ? 's' : '');
   }
-  function heure(ts){ try{ return new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }catch(e){ return ''; } }
+  // L'heure d'un message ne change jamais : on la garde (le format « fr-FR » est lent, et la conversation est refaite souvent).
+  var _heures = {}, _fmtH = null;
+  function heure(ts){
+    if(_heures[ts] != null) return _heures[ts];
+    var r = '';
+    try{ _fmtH = _fmtH || new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }); r = _fmtH.format(new Date(ts)); }catch(e){ try{ r = new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }catch(e2){} }
+    return (_heures[ts] = r);
+  }
   function jour(ts){
     var d = new Date(ts), a = new Date(maintenant()), h = new Date(maintenant() - 86400000);
     var meme = function(x, y){ return x.toDateString() === y.toDateString(); };
@@ -216,9 +223,21 @@
     return e;
   }
   function taille(){
-    var t = $('dc-texte'); if(!t) return; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 130) + 'px';
+    var t = $('dc-texte'); if(!t) return;
+    /* 10/12/2026 — Cobey : « Issyaka me dit que sur le chat, les touches ne répondent pas ». Avant, CHAQUE lettre remettait la case à
+       « auto » puis la remesurait : toute la conversation était recalculée deux fois par lettre (0,2 à 0,4 s par lettre sur un iPhone
+       plus lent : le clavier « ne répond plus »). Désormais on ne remesure que si le texte déborde (agrandir) ou a raccourci (réduire). */
+    var v = String(t.value || ''), lg = v.length, avant = t._dcLg || 0; t._dcLg = lg;
+    // Texte court sur une seule ligne : rien à mesurer du tout (la largeur de la case est gardée de côté).
+    if(!t._dcW) t._dcW = t.clientWidth;
+    var court = !t._dcGrand && lg >= avant && v.indexOf('\n') < 0 && lg * 7 < t._dcW - 24;
+    if(!court && (lg < avant || t._dcGrand || t.scrollHeight > t.clientHeight + 1)){
+      t.style.height = 'auto'; var sh = t.scrollHeight; t.style.height = Math.min(sh, 130) + 'px';
+      if(!t._dcBase || lg === 0) t._dcBase = sh;
+      t._dcGrand = sh > (t._dcBase || sh) + 2;
+    }
     var plein = !!String(t.value || '').trim();      // texte écrit : bouton Envoyer ; sinon : micro (comme WhatsApp)
-    $('dc-envoyer').style.display = plein ? '' : 'none'; $('dc-micro').style.display = plein ? 'none' : '';
+    if(t._dcPlein !== plein){ t._dcPlein = plein; $('dc-envoyer').style.display = plein ? '' : 'none'; $('dc-micro').style.display = plein ? 'none' : ''; }
   }
   window.depOuvrirEspaceDiscussion = function(c){
     ecran(); demarrer(); if(!ecranOuvert()) onglet = 'discussions';   // on garde l'onglet si on y est déjà (ex. rappeler depuis Appels)
