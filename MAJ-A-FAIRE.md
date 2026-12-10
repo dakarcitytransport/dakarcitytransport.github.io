@@ -7797,3 +7797,8 @@ Cause probable : l'iPhone coupe la caméra quand on sort de l'appli quelques sec
 - Côté de celui qui regarde : si plus aucune image n'arrive depuis 3 s (compteur d'images de la liaison) ou si la piste est muette, la bulle et la tuile montrent la photo au lieu du noir ; la vidéo revient d'elle-même. Une vidéo mise en pause par l'iPhone est relancée.
 - Coupure réseau passagère (Wi-Fi ↔ 4G) : au bout de 3 s, la liaison est relancée (ICE restart) au lieu de rester figée.
 - Testé (Playwright, deux téléphones simulés) : image de l'autre arrêtée → photo en 4 s, retour de la vidéo en 1 à 2 s ; ma caméra coupée → rallumée en 1 s et l'autre la reçoit. La relance réseau n'a pas pu être simulée.
+
+## 10/12/2026 — v3.99.468 — Semaine du container : tenir compte des semaines bonus du précédent
+Cobey : « on n'est pas en semaine 2 pour de vrai […] le conteneur du 29 novembre, en fait, il est parti le 6 » ; « on laisse cette date parce que c'est la date officielle annoncée au client […] la semaine bonus, c'était qu'en interne ».
+- objectifs.js `infoContainer` : le nouveau container commençait le dimanche après la DATE du précédent (29/11 → 06/12 = semaine 1, donc « Semaine 2 sur 5 » le 10/12). Désormais, si le précédent a eu des ramasses après sa date (semaines bonus), on part de sa dernière ramasse (ici le dimanche 06/12) : container du 03/01 = semaine 1 sur 4 (dimanches 13, 20, 27/12 et 03/01). La date officielle du 29/11 ne change pas.
+- Testé avec les mêmes dates que la base : avant « semaine 2 sur 5 », après « semaine 1 sur 4 ».

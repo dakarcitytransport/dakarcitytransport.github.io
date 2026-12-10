@@ -188,14 +188,18 @@
     var f = jours(fin), dj = debut ? jours(debut) : f - 21;
     // Cobey : « la semaine dernière était la première semaine : le dernier chargement a été fait il y a 2 semaines, mais on n'a pas fait de ramasse faute de
     // clients ». Le container commence donc le premier DIMANCHE APRÈS LE CHARGEMENT DU PRÉCÉDENT (même pays), qu'il y ait eu une ramasse ou non.
-    var prec = null;
+    var prec = null, precId = null;
     try{
       var dd = window.departsData || {}, pays = d.pays || 'SN';
       Object.keys(dd).forEach(function(k){
         var o = dd[k]; if(!o || typeof o !== 'object' || k === d._id || o.special === 'depot' || !o.dateDepart) return;
         if((o.pays || 'SN') !== pays || String(o.dateDepart) >= String(fin)) return;
-        if(!prec || String(o.dateDepart) > prec) prec = String(o.dateDepart);
+        if(!prec || String(o.dateDepart) > prec){ prec = String(o.dateDepart); precId = k; }
       });
+      /* Cobey (10/12/2026) : « le conteneur du 29 novembre, en fait, il est parti le 6 […] on a eu une semaine de décalage » ; « on laisse cette
+         date parce que c'est la date officielle annoncée au client […] la semaine bonus, c'était qu'en interne ». La date officielle ne bouge donc
+         pas : si le précédent a encore eu des ramasses APRÈS sa date (semaines bonus), le nouveau container commence après sa dernière ramasse. */
+      if(prec && precId){ fichesRamassees(precId).forEach(function(x){ if(x.src === 'depot') return; var i = dateRamasse(x); if(i && i > prec) prec = i; }); }
       if(prec && !isNaN(jours(prec))){ var jp = jours(prec), dow = (jp + 4) % 7; dj = jp + (((7 - dow) % 7) || 7); }
     }catch(e){}
     if(dj > f) dj = f - 21;
