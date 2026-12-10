@@ -7789,3 +7789,11 @@ Issyaka (vocal transmis par Cobey) : « ville d'arrivée Dakar, ça on a pas bes
 - ramadan.js, formulaire « Inscrire un client » : « Ville d'arrivée » retirée ; à la place Adresse, Code postal, Ville (France), facultatifs. L'adresse se complète en tapant (Base Adresse Nationale), le code postal retrouve la ville — mêmes fonctions que les fiches clients (departs.js les expose : `window._depAdresseAutocompleteInit`, `window._depCpVilleInit`, DEP_VERSION v2.22.153).
 - Données : `adresse`, `cp`, `villeFr` ; les anciennes inscriptions gardent leur `ville` (affichée telle quelle).
 - « Donner le fût vide » pré-remplit aussi l'adresse, le code postal et la ville de la fiche fût.
+
+## 10/12/2026 — v3.99.467 — Appel vidéo : plus d'écran noir à la place de la visio de l'autre
+Cobey : « j'ai fait un appel vidéo avec Abdoulaye. Ça marchait bien. Quand j'ai partagé l'écran, je voyais son visage, mais au bout d'un moment, je voyais un écran noir au lieu de voir sa visio […] vérifie que c'est bien fluide des deux côtés ».
+Cause probable : l'iPhone coupe la caméra quand on sort de l'appli quelques secondes (WhatsApp, centre de contrôle…) ; de retour, la caméra restait coupée et l'autre ne recevait plus que du noir.
+- appels.js : chaque téléphone surveille sa propre caméra (piste terminée, ou « muette » plus de 2,5 s, appli visible) et la rallume toute seule, même sens, sans couper l'appel (`verifCamera` / `relancerCamera`, aussi au retour dans l'appli).
+- Côté de celui qui regarde : si plus aucune image n'arrive depuis 3 s (compteur d'images de la liaison) ou si la piste est muette, la bulle et la tuile montrent la photo au lieu du noir ; la vidéo revient d'elle-même. Une vidéo mise en pause par l'iPhone est relancée.
+- Coupure réseau passagère (Wi-Fi ↔ 4G) : au bout de 3 s, la liaison est relancée (ICE restart) au lieu de rester figée.
+- Testé (Playwright, deux téléphones simulés) : image de l'autre arrêtée → photo en 4 s, retour de la vidéo en 1 à 2 s ; ma caméra coupée → rallumée en 1 s et l'autre la reçoit. La relance réseau n'a pas pu être simulée.

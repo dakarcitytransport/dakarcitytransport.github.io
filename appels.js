@@ -218,13 +218,25 @@
       var f = a.flux[id] || (a.flux[id] = new MediaStream());
       f.getTracks().filter(function(t){ return t.kind === e.track.kind; }).forEach(function(t){ f.removeTrack(t); });
       f.addTrack(e.track);
+      // 10/12/2026 : quand l'image de l'autre s'arrête (piste « muette »), on remet sa photo au lieu d'un écran noir ; elle revient seule.
+      e.track.onmute = e.track.onunmute = e.track.onended = function(){ if(appel === a){ majGrille(); majStatut(); } };
       majGrille();
     };
     pc.oniceconnectionstatechange = function(){
       if(appel !== a) return;
       var st = pc.iceConnectionState;
       if(st === 'failed' && !x.echec){ x.echec = true; toast('⚠️ Liaison impossible avec ' + api().nomDe(id) + ' : réseau trop fermé. Essayez en Wi-Fi.'); }
-      if(st === 'connected' || st === 'completed') x.echec = false;
+      if(st === 'connected' || st === 'completed'){ x.echec = false; clearTimeout(x.tRelien); x.tRelien = null; }
+      /* 10/12/2026 : coupure réseau passagère (Wi-Fi ↔ 4G, tunnel…) : au bout de 3 s on relance la liaison (« ICE restart »)
+         au lieu de laisser l'image figée ou noire. C'est celui qui a fait l'offre (ID le plus petit) qui relance. */
+      if((st === 'disconnected' || st === 'failed') && moi() < id && !x.tRelien){
+        x.tRelien = setTimeout(function(){
+          x.tRelien = null;
+          if(appel !== a || a.pcs[id] !== x || !/disconnected|failed/.test(pc.iceConnectionState)) return;
+          if(x.dernierRelien && Date.now() - x.dernierRelien < 8000) return;
+          x.dernierRelien = Date.now(); proposer(a, id, true);
+        }, 3000);
+      }
       majGrille(); majStatut();
     };
     return x;
@@ -261,11 +273,12 @@
     }).catch(function(e){ console.error('appel : mise en relation avec ' + m.de, e); });
   }
   function viderAttente(x){ var l = x.attente; x.attente = []; return Promise.all(l.map(function(c){ return x.pc.addIceCandidate(c).catch(function(){}); })); }
-  function proposer(a, id){
+  function proposer(a, id, relance){
     var x = lien(a, id), pc = x.pc;
     a.chaine = a.chaine.then(function(){
       if(appel !== a) return;
-      return pc.createOffer().then(function(o){ return pc.setLocalDescription(o).then(function(){ envoyerSig(a, id, { type: 'offer', sdp: o.sdp }); }); });
+      if(relance && pc.signalingState !== 'stable') return;
+      return pc.createOffer(relance ? { iceRestart: true } : undefined).then(function(o){ return pc.setLocalDescription(o).then(function(){ envoyerSig(a, id, { type: 'offer', sdp: o.sdp }); }); });
     }).catch(function(e){ console.error('appel : offre à ' + id, e); });
   }
   function fermerLien(a, id){
@@ -520,13 +533,41 @@
       var p = a.parts[id], f = a.flux && a.flux[id];
       if(id === moi() || !p || p.cam === false || !f) return false;
       var t = f.getVideoTracks()[0];
-      if(!t || t.readyState === 'ended') return false;
+      if(!imageVivante(a, id)) return false;
       qui = id; return true;
     });
     var f = qui ? a.flux[qui] : null;
-    if(v.srcObject !== f){ v.srcObject = f; if(f){ try{ var pr = v.play(); if(pr && pr.catch) pr.catch(function(){}); }catch(e){} } }
+    if(v.srcObject !== f){ v.srcObject = f; if(f) lire(v); }
+    else if(f && v.paused) lire(v);   // l'iPhone met parfois la vidéo en pause (son, notification…) : on la relance
     b.classList.toggle('video', !!f);
   }
+  // Une image vivante : piste vidéo présente, pas terminée, et qui reçoit vraiment des images (pas « muette »).
+  function imageVivante(a, id){
+    var f = a.flux && a.flux[id], t = f && f.getVideoTracks()[0], x = a.pcs && a.pcs[id];
+    return !!(t && t.readyState !== 'ended' && !t.muted && !(x && x.figee));
+  }
+  /* Les images arrivent-elles encore ? (compteur d'images reçues de la liaison, relu chaque seconde). Plus rien depuis 3 s :
+     image « figée » → on montre la photo ; dès que les images reviennent, la vidéo revient. */
+  function surveillerImages(a){
+    var n0 = Date.now(); if(a.tStats && n0 - a.tStats < 900) return; a.tStats = n0;
+    Object.keys(a.pcs || {}).forEach(function(id){
+      var x = a.pcs[id]; if(x.statsEnCours) return;
+      var r = x.pc.getReceivers().filter(function(r){ return r.track && r.track.kind === 'video'; })[0];
+      if(!r || !r.getStats) return;
+      x.statsEnCours = true;
+      r.getStats().then(function(st){
+        x.statsEnCours = false; if(appel !== a) return;
+        var n = null;
+        st.forEach(function(s){ if(s.type === 'inbound-rtp' && (s.kind === 'video' || s.mediaType === 'video')) n = s.framesDecoded != null ? s.framesDecoded : s.framesReceived; });
+        if(n == null) return;
+        var now = Date.now(), avant = !!x.figee;
+        if(n !== x.nImg){ x.nImg = n; x.tImg = now; x.figee = false; }
+        else if(x.tImg && now - x.tImg > 3000) x.figee = true;
+        if(avant !== !!x.figee){ majGrille(); majStatut(); }
+      }).catch(function(){ x.statsEnCours = false; });
+    });
+  }
+  function lire(v){ try{ var pr = v.play(); if(pr && pr.catch) pr.catch(function(){}); }catch(e){} }
   function cacherBulle(){ var b = $('ap-bulle'); if(b) b.remove(); }
   window._apReduire = reduire;
   window._apAppel = function(){ var a = appel; return a ? { id: a.id, conv: a.conv, groupe: a.groupe, rejoint: a.rejoint, parts: Object.keys(a.parts || {}).filter(function(id){ return a.parts[id]; }) } : null; };
@@ -552,7 +593,7 @@
         at.style.display = '';
       }
     }
-    majBulleVideo();
+    majBulleVideo(); verifCamera(a); if(a.video) surveillerImages(a);
     var bt = $('ap-b-t'); if(bt){ var tb = a.rejoint ? duree((Date.now() - a.debut) / 1000) : (reste >= 0 ? '⏳ ' + duree(reste) : '…'); if(bt.textContent !== tb) bt.textContent = tb; }
   }
   function majGrille(){
@@ -573,9 +614,10 @@
       var p = (a.parts || {})[id] || {}, v = t.querySelector('video');
       var flux = id === moi() ? a.stream : a.flux[id];
       if(id !== moi()) v.muted = true;   // le son passe par #ap-sons (continue quand l'appel est réduit en bulle)
-      if(flux && v.srcObject !== flux){ v.srcObject = flux; try{ var pr = v.play(); if(pr && pr.catch) pr.catch(function(){}); }catch(e){} }
+      if(flux && v.srcObject !== flux){ v.srcObject = flux; lire(v); }
+      else if(flux && v.paused && !(t.closest && t.closest('.reduit'))) lire(v);
       if(id !== moi() && flux) son(id, flux);
-      var cam = id === moi() ? a.cam : (p.cam !== false && !!(flux && flux.getVideoTracks().length));
+      var cam = id === moi() ? a.cam : (p.cam !== false && imageVivante(a, id));
       t.classList.toggle('cam', !!(a.video && cam && flux));
       t.classList.toggle('miroir', id === moi() && a.facing === 'user');
       var nom = (id === moi() ? 'Toi' : A.nomDe(id)) + ((id === moi() ? !a.mic : p.mic === false) ? ' 🔇' : '') + (id !== moi() && !a.parts[id] ? ' · ça sonne…' : '');
@@ -597,12 +639,43 @@
     try{ db().ref('dct_appels/' + a.id + '/participants/' + moi()).update(q === 'mic' ? { mic: a.mic } : { cam: a.cam }); }catch(e){}
     majGrille();
   }
+  /* 10/12/2026 — Cobey : « je voyais son visage, mais au bout d'un moment, je voyais un écran noir au lieu de sa visio ».
+     L'iPhone coupe la caméra quand on sort de l'appli quelques secondes (WhatsApp, appareil photo, centre de contrôle…) ou
+     quand une autre page la prend : la piste se termine ou devient « muette » et l'autre ne reçoit plus que du noir, même
+     de retour dans l'appli. On surveille donc sa propre caméra et on la rallume toute seule (même sens : avant / arrière). */
+  function verifCamera(a){
+    if(!a || appel !== a || !a.video || !a.cam || a.relance || document.visibilityState !== 'visible') return;
+    var t = a.stream && a.stream.getVideoTracks()[0], n = Date.now();
+    if(t && t.readyState !== 'ended' && !t.muted){ a.muetteDepuis = 0; return; }
+    if(t && t.readyState !== 'ended'){ if(!a.muetteDepuis){ a.muetteDepuis = n; return; } if(n - a.muetteDepuis < 2500) return; }
+    if(a.tRelance && n - a.tRelance < 8000) return;
+    a.tRelance = n; relancerCamera(a);
+  }
+  function relancerCamera(a){
+    a.relance = true;
+    var vieux = a.stream.getVideoTracks()[0];
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: a.facing || 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24 } } }).then(function(s){
+      a.relance = false; a.muetteDepuis = 0;
+      var nv = s.getVideoTracks()[0]; if(appel !== a){ nv.stop(); return; }
+      nv.enabled = a.cam;
+      if(vieux){ try{ vieux.stop(); }catch(e){} a.stream.removeTrack(vieux); }
+      a.stream.addTrack(nv);
+      Object.keys(a.pcs || {}).forEach(function(id){
+        a.pcs[id].pc.getSenders().forEach(function(sd){ if(sd.track === vieux || (sd.track && sd.track.kind === 'video')){ try{ sd.replaceTrack(nv); }catch(e){} } });
+      });
+      var v = document.querySelector('[data-ap-t="' + moi() + '"] video'); if(v){ v.srcObject = null; }
+      majGrille();
+    }).catch(function(e){ a.relance = false; console.error('appel : caméra relancée', e); });
+  }
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible' && appel){ var a = appel; a.muetteDepuis = 0; setTimeout(function(){ verifCamera(a); }, 600); setTimeout(function(){ verifCamera(a); }, 3500); } });
   function tourner(){
     var a = appel; if(!a || !a.video) return;
     var vieux = a.stream.getVideoTracks()[0]; if(!vieux) return;
     var sens = a.facing === 'user' ? 'environment' : 'user';
+    a.relance = true;   // pas de « relance automatique » pendant qu'on tourne la caméra
     vieux.stop();
     navigator.mediaDevices.getUserMedia({ video: { facingMode: sens, width: { ideal: 640 }, height: { ideal: 480 } } }).then(function(s){
+      a.relance = false;
       var nv = s.getVideoTracks()[0]; if(appel !== a){ nv.stop(); return; }
       nv.enabled = a.cam;
       a.stream.removeTrack(vieux); a.stream.addTrack(nv); a.facing = sens;
@@ -611,7 +684,7 @@
       });
       var v = document.querySelector('[data-ap-t="' + moi() + '"] video'); if(v){ v.srcObject = null; }
       majGrille();
-    }).catch(function(e){ erreurMedia(e); });
+    }).catch(function(e){ a.relance = false; erreurMedia(e); });
   }
 
   /* ═════ Dans la Discussion : bouton 📞 et lignes « appel » du fil ═════ */
