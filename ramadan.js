@@ -44,6 +44,20 @@
     return Object.keys(data).map(function(k){ var r = data[k]; if(r && typeof r === 'object'){ r.id = k; return r; } return null; })
       .filter(Boolean).sort(function(a, b){ return (a.creeLe || 0) - (b.creeLe || 0); });
   }
+  // 10/12/2026 — Cobey : « à la base, on a fait l'offre de 50 fut offerts » : on compte les FÛTS, pas les clients.
+  // Un client peut en prendre plusieurs (nbFuts) ; dans l'ordre d'inscription, dès que les 50 sont promis, les suivants vont en liste d'attente.
+  function nbDe(r){ var n = parseInt(r && r.nbFuts, 10); return n > 0 ? Math.min(n, NB_FUTS) : 1; }
+  function places(){
+    var cumul = 0, att = 0, plein = false;
+    var out = liste().map(function(r){
+      var nb = nbDe(r);
+      if(!plein && cumul + nb <= NB_FUTS){ var x = { r: r, nb: nb, de: cumul + 1, a: cumul + nb, att: 0 }; cumul += nb; return x; }
+      plein = true; att++; return { r: r, nb: nb, att: att };
+    });
+    out.donnes = cumul; out.attente = att; return out;
+  }
+  function placeDe(id){ var l = places(); for(var i = 0; i < l.length; i++){ if(l[i].r.id === id) return l[i]; } return null; }
+  function placeTxt(x){ return !x ? '' : x.att ? 'Liste d’attente' : x.nb > 1 ? x.nb + ' fûts (n°' + x.de + '-' + x.a + ' / ' + NB_FUTS + ')' : 'Fût ' + x.a + ' / ' + NB_FUTS; }
   function idxEtape(k){ for(var i = 0; i < ETAPES.length; i++){ if(ETAPES[i].k === k) return i; } return 0; }
 
   /* ---------- étape lue toute seule dans l'appli (même numéro de téléphone) ---------- */
@@ -87,7 +101,7 @@
   function majSous(){
     try{
       var el = $('dep-case-sub-ramadan'); if(!el) return;
-      var l = liste(), n = Math.min(l.length, NB_FUTS), att = Math.max(0, l.length - NB_FUTS);
+      var p = places(), n = p.donnes, att = p.attente;
       el.innerHTML = '<b' + (n >= NB_FUTS ? ' style="color:#C0392B;"' : '') + '>' + n + ' / ' + NB_FUTS + '</b> fûts offerts' + (att ? '<br>' + att + ' en attente' : '');
     }catch(e){}
   }
@@ -109,13 +123,16 @@
     try{ goTo('s-ramadan'); }catch(e){ console.error(e); }
     rendre(true);
   };
-  function carteHtml(r, rang){
-    var e = etapeDe(r), et = ETAPES[e], attente = rang > NB_FUTS;
+  function carteHtml(x){
+    var r = x.r, e = etapeDe(r), et = ETAPES[e], attente = !!x.att;
     return '<div class="rm-carte' + (attente ? ' att' : '') + '" data-rm-carte="' + esc(r.id) + '">'
-      + '<div class="rm-l1"><span class="rm-rang">' + (attente ? '<small>ATTENTE</small><b>' + (rang - NB_FUTS) + '</b>' : '<small>FÛT</small><b>' + rang + '</b><small>/ ' + NB_FUTS + '</small>') + '</span><b class="rm-nom">' + esc(nomAff(r)) + '</b></div>'
+      + '<div class="rm-l1"><button type="button" class="rm-rang' + (x.nb > 1 && !attente ? ' multi' : '') + '" data-rm-nb="' + esc(r.id) + '" title="Nombre de fûts">'
+        + (attente ? '<small>ATTENTE</small><b>' + x.att + '</b>' + (x.nb > 1 ? '<small>' + x.nb + ' fûts</small>' : '')
+          : x.nb > 1 ? '<small>' + x.nb + ' FÛTS</small><b>' + x.de + '-' + x.a + '</b><small>/ ' + NB_FUTS + '</small>'
+          : '<small>FÛT</small><b>' + x.a + '</b><small>/ ' + NB_FUTS + '</small>') + '</button><b class="rm-nom">' + esc(nomAff(r)) + '</b></div>'
       + '<div class="rm-tel">📞 ' + esc(r.tel || '—') + (adrAff(r) ? ' · 📍 ' + esc(adrAff(r)) : '') + '</div>'
       + '<div class="rm-etapes">' + ETAPES.map(function(x, i){ return '<span class="rm-st' + (i <= e ? ' on' : '') + '"><span class="rm-pt' + (i <= e ? ' on' : '') + '" title="' + esc(x.lib) + '">' + x.ico + '</span><small>' + MOTS[i] + '</small></span>'; }).join('<i></i>') + '</div>'
-      + '<div class="rm-et e' + e + '">' + (attente ? '⏳ Liste d’attente : pas de fût pour l’instant' : et.ico + ' ' + esc(et.lib)) + '</div>'
+      + '<div class="rm-et e' + e + '">' + (attente ? '⏳ Liste d’attente : pas de fût pour l’instant' + (x.nb > 1 ? ' (' + x.nb + ' fûts demandés)' : '') : et.ico + ' ' + esc(et.lib)) + '</div>'
       // 10/12/2026 — Cobey / Issyaka : « il faut qu'on puisse voir les notes et les modifier » : toucher la note (ou « Ajouter une note ») l'ouvre.
       + (r.note ? '<button type="button" class="rm-note" data-rm-note="' + esc(r.id) + '"><span>📝 ' + esc(r.note) + '</span><i>✏️</i>'
           + (r.noteLe ? '<small>modifiée par ' + esc(r.notePar || '?') + ' le ' + esc(tsFr(r.noteLe)) + '</small>' : '') + '</button>'
@@ -130,23 +147,24 @@
   var MOTS = ['Inscrit', 'Fût remis', 'Récupéré', 'Container'];
   var FILTRE_LIB = ['Inscrits · attendent leur fût', 'Fût vide remis', 'Fût rempli récupéré', 'Dans le container'];
   function pageHtml(){
-    var l = liste(), n = Math.min(l.length, NB_FUTS), att = Math.max(0, l.length - NB_FUTS);
-    var parEt = [0, 0, 0, 0]; l.slice(0, NB_FUTS).forEach(function(r){ parEt[etapeDe(r)]++; });
+    var l = places(), n = l.donnes, att = l.attente;
+    var parEt = [0, 0, 0, 0]; l.forEach(function(x){ if(!x.att) parEt[etapeDe(x.r)]++; });
     var h = '<div class="rm-tete"><div class="rm-lune">🌙</div><div><div class="rm-gros' + (n >= NB_FUTS ? ' plein' : '') + '">' + n + ' / ' + NB_FUTS + '</div><div class="rm-sous">fûts attribués · <b>' + (n >= NB_FUTS ? 'plus aucun fût libre' : 'il reste ' + (NB_FUTS - n) + ' fût' + (NB_FUTS - n > 1 ? 's' : '')) + '</b>' + (att ? ' · ' + att + ' en attente' : '') + '</div></div></div>'
       + '<div class="rm-barre"><span style="width:' + Math.round(n / NB_FUTS * 100) + '%"></span></div>'
-      + (n >= NB_FUTS ? '<div class="rm-plein">Les 50 fûts sont attribués. Les nouveaux inscrits vont en liste d’attente.</div>' : '')
+      + (n >= NB_FUTS ? '<div class="rm-plein">Les 50 fûts sont attribués. Les nouveaux inscrits vont en liste d’attente.</div>'
+          : att ? '<div class="rm-plein">Le 1er en attente veut plus de fûts qu’il n’en reste : réduis son nombre de fûts ou attends un désistement.</div>' : '')
       + '<button type="button" class="rm-nouveau" id="rm-nouveau">＋ Inscrire un client</button>'
       + '<select class="dep-select-filtre rm-select" id="rm-filtre" aria-label="Filtrer par étape">'
       +   '<option value=""' + (filtre === '' ? ' selected' : '') + '>Tous les clients (' + l.length + ')</option>'
       +   ETAPES.map(function(x, i){ return '<option value="' + x.k + '"' + (filtre === x.k ? ' selected' : '') + '>' + x.ico + ' ' + esc(FILTRE_LIB[i]) + ' (' + parEt[i] + ')</option>'; }).join('')
       +   (att ? '<option value="attente"' + (filtre === 'attente' ? ' selected' : '') + '>⏳ Liste d’attente (' + att + ')</option>' : '')
       + '</select>';
-    var cartes = l.map(function(r, i){ return { r: r, rang: i + 1 }; }).filter(function(x){
+    var cartes = l.filter(function(x){
       if(!filtre) return true;
-      if(filtre === 'attente') return x.rang > NB_FUTS;
-      return x.rang <= NB_FUTS && ETAPES[etapeDe(x.r)].k === filtre;
+      if(filtre === 'attente') return !!x.att;
+      return !x.att && ETAPES[etapeDe(x.r)].k === filtre;
     });
-    h += cartes.length ? cartes.map(function(x){ return carteHtml(x.r, x.rang); }).join('') : '<div class="rm-vide">' + (l.length ? 'Personne à cette étape.' : 'Aucun inscrit pour le moment. Touche « Inscrire un client » dès qu’un client confirme.') + '</div>';
+    h += cartes.length ? cartes.map(carteHtml).join('') : '<div class="rm-vide">' + (l.length ? 'Personne à cette étape.' : 'Aucun inscrit pour le moment. Touche « Inscrire un client » dès qu’un client confirme.') + '</div>';
     return h;
   }
   function rendre(force){
@@ -168,15 +186,17 @@
   function val(id){ var e = $(id); return e ? String(e.value || '').trim() : ''; }
 
   function ouvrirInscription(){
-    var l = liste();
+    var p = places(), reste = (p.attente ? 0 : NB_FUTS - p.donnes);
     fenetre('<h2>🌙 Inscrire un client</h2>'
-      + (l.length >= NB_FUTS ? '<div class="rm-alerte">Les 50 fûts sont déjà attribués : ce client ira en liste d’attente.</div>' : '<div class="rm-aide">Fût n°' + (l.length + 1) + ' sur ' + NB_FUTS + '. Seul le numéro est obligatoire.</div>')
+      + (reste <= 0 ? '<div class="rm-alerte">' + (p.donnes >= NB_FUTS ? 'Les 50 fûts sont déjà attribués' : 'La liste d’attente est ouverte') + ' : ce client ira en liste d’attente.</div>' : '<div class="rm-aide">Il reste <b>' + reste + ' fût' + (reste > 1 ? 's' : '') + '</b> sur ' + NB_FUTS + '. Seul le numéro est obligatoire.</div>')
       + champ('rm-tel', 'Téléphone *', 'tel', 'ex. 06 12 34 56 78') + champ('rm-prenom', 'Prénom') + champ('rm-nom', 'Nom')
       + champ('rm-adresse', 'Adresse', 'text', 'ex. 4 allée des Lilas') + champ('rm-cp', 'Code postal', 'text', 'ex. 77184') + champ('rm-ville', 'Ville', 'text', 'ex. Émerainville')
+      + champ('rm-nb', 'Nombre de fûts', 'number')
       + '<label class="rm-lb" for="rm-note">Note</label><textarea class="rm-in" id="rm-note" rows="2" placeholder="ex. vu sur TikTok, rappeler le soir"></textarea>'
       + '<div class="rm-aide">Inscrit par <b>' + esc(moi().nom) + '</b></div>'
       + '<button type="button" class="rm-btn" id="rm-enreg">Inscrire</button><button type="button" class="rm-btn g" id="rm-annul">Annuler</button>');
     $('rm-annul').onclick = fermer; $('rm-enreg').onclick = enregistrer;
+    try{ var nbi = $('rm-nb'); nbi.value = '1'; nbi.min = '1'; nbi.max = String(NB_FUTS); nbi.setAttribute('inputmode', 'numeric'); }catch(e){}
     // Adresse de l'expéditeur, comme sur les fiches clients (Issyaka / Cobey, 09/12/2026) : l'adresse se complète en tapant
     // (Base Adresse Nationale) et le code postal retrouve la ville — mêmes fonctions que departs.js.
     try{ var cp = $('rm-cp'); if(cp){ cp.setAttribute('inputmode', 'numeric'); cp.maxLength = 5; }
@@ -189,14 +209,14 @@
     var deja = liste().filter(function(r){ return memeTel(r.tel, tel); })[0];
     if(deja){ toast('⚠️ Ce numéro est déjà inscrit (' + nomAff(deja) + ', par ' + (deja.par || '?') + ').'); return; }
     var m = moi(), now = Date.now();
-    var r = { tel: tel, prenom: val('rm-prenom'), nom: val('rm-nom'), adresse: val('rm-adresse'), cp: val('rm-cp'), villeFr: val('rm-ville'), note: val('rm-note'), par: m.nom, parId: m.id, creeLe: now };
+    var r = { tel: tel, prenom: val('rm-prenom'), nom: val('rm-nom'), adresse: val('rm-adresse'), cp: val('rm-cp'), villeFr: val('rm-ville'), note: val('rm-note'), nbFuts: Math.max(1, Math.min(NB_FUTS, parseInt(val('rm-nb'), 10) || 1)), par: m.nom, parId: m.id, creeLe: now };
     var b = $('rm-enreg'); if(b){ b.disabled = true; b.textContent = 'Enregistrement…'; }
     var id = 'rm' + now + Math.floor(Math.random() * 1000);
     ref(id).set(r).then(function(){
       fermer();
-      var rang = liste().length;
-      try{ var u = user(); if(typeof addActivity === 'function') addActivity('🌙', u.bg, '<strong style="color:' + (u.color || '#333') + '">' + esc(m.nom) + '</strong> a inscrit <strong>' + esc(nomAff(r)) + '</strong> à l’offre Ramadan (' + (rang > NB_FUTS ? 'liste d’attente' : 'fût ' + rang + '/' + NB_FUTS) + ')', "À l'instant"); }catch(e){}
-      toast(rang > NB_FUTS ? '⏳ Inscrit en liste d’attente' : '🌙 Inscrit : fût ' + rang + ' / ' + NB_FUTS);
+      var pl = placeDe(id), att = !pl || !!pl.att;
+      try{ var u = user(); if(typeof addActivity === 'function') addActivity('🌙', u.bg, '<strong style="color:' + (u.color || '#333') + '">' + esc(m.nom) + '</strong> a inscrit <strong>' + esc(nomAff(r)) + '</strong> à l’offre Ramadan (' + (att ? 'liste d’attente' : placeTxt(pl).toLowerCase()) + ')', "À l'instant"); }catch(e){}
+      toast(att ? '⏳ Inscrit en liste d’attente' : '🌙 Inscrit : ' + placeTxt(pl).replace(/^F/, 'f'));
     }).catch(function(e){ if(b){ b.disabled = false; b.textContent = 'Inscrire'; } toast('❌ Échec : ' + ((e && e.message) || 'refusé')); });
   }
   function ouvrirNote(id){
@@ -211,6 +231,23 @@
       var v = val('rm-note-txt'); if(v === String(r.note || '').trim()){ fermer(); return; }
       var m = moi(), b = this; b.disabled = true; b.textContent = 'Enregistrement…';
       ref(id).update({ note: v, notePar: m.nom, noteParId: m.id, noteLe: Date.now() }).then(function(){ fermer(); toast('📝 Note enregistrée'); })
+        .catch(function(e){ b.disabled = false; b.textContent = 'Enregistrer'; toast('❌ Échec : ' + ((e && e.message) || 'refusé')); });
+    };
+  }
+  // Toucher le badge du fût : changer le nombre de fûts du client.
+  function ouvrirNb(id){
+    var r = data[id]; if(!r) return;
+    fenetre('<h2>🛢️ Nombre de fûts · ' + esc(nomAff(r)) + '</h2>'
+      + '<div class="rm-aide">Combien de fûts Ramadan pour ce client ? Le compteur des 50 fûts se met à jour.</div>'
+      + champ('rm-nb2', 'Nombre de fûts', 'number')
+      + '<button type="button" class="rm-btn" id="rm-nb-ok">Enregistrer</button><button type="button" class="rm-btn g" id="rm-annul">Annuler</button>');
+    var t = $('rm-nb2'); t.value = String(nbDe(r)); t.min = '1'; t.max = String(NB_FUTS); t.setAttribute('inputmode', 'numeric');
+    $('rm-annul').onclick = fermer;
+    $('rm-nb-ok').onclick = function(){
+      if(!pret()){ toast('⚠️ Connexion indisponible, réessaie.'); return; }
+      var v = Math.max(1, Math.min(NB_FUTS, parseInt(val('rm-nb2'), 10) || 1)); if(v === nbDe(r)){ fermer(); return; }
+      var b = this; b.disabled = true; b.textContent = 'Enregistrement…';
+      ref(id).update({ nbFuts: v, nbFutsPar: moi().nom, nbFutsLe: Date.now() }).then(function(){ fermer(); toast('🛢️ ' + v + ' fût' + (v > 1 ? 's' : '')); })
         .catch(function(e){ b.disabled = false; b.textContent = 'Enregistrer'; toast('❌ Échec : ' + ((e && e.message) || 'refusé')); });
     };
   }
@@ -244,8 +281,7 @@
   // 10/12/2026 : « Envoyer à… » (discussion.js) — la carte reçue rouvre la case Ramadan sur ce client.
   function partager(id){
     var r = data[id]; if(!r || typeof window.dcPartager !== 'function') return;
-    var rang = liste().map(function(x){ return x.id; }).indexOf(id) + 1;
-    window.dcPartager({ k: 'ramadan', id: id, ico: '🌙', titre: 'Offre Ramadan · ' + nomAff(r), sous: (rang > NB_FUTS ? 'Liste d’attente' : 'Fût ' + rang + ' / ' + NB_FUTS) + ' · ' + MOTS[etapeDe(r)] });
+    window.dcPartager({ k: 'ramadan', id: id, ico: '🌙', titre: 'Offre Ramadan · ' + nomAff(r), sous: placeTxt(placeDe(id)) + ' · ' + MOTS[etapeDe(r)] });
   }
   window._ramadanOuvrir = function(id){
     window.depOuvrirEspaceRamadan(); filtre = ''; rendre(true);
@@ -266,7 +302,8 @@
     if(e.target && e.target.id === 'rm-filtre'){ filtre = e.target.value; rendre(true); }
   });
   document.addEventListener('click', function(e){
-    var t = e.target.closest ? e.target.closest('#rm-nouveau,[data-rm-f],[data-rm-etape],[data-rm-suppr],[data-rm-donner],[data-rm-partage],[data-rm-note]') : null; if(!t) return;
+    var t = e.target.closest ? e.target.closest('#rm-nouveau,[data-rm-f],[data-rm-etape],[data-rm-suppr],[data-rm-donner],[data-rm-partage],[data-rm-note],[data-rm-nb]') : null; if(!t) return;
+    if(t.hasAttribute('data-rm-nb')) return ouvrirNb(t.getAttribute('data-rm-nb'));
     if(t.hasAttribute('data-rm-note')) return ouvrirNote(t.getAttribute('data-rm-note'));
     if(t.hasAttribute('data-rm-partage')) return partager(t.getAttribute('data-rm-partage'));
     if(t.hasAttribute('data-rm-donner')) return donner(t.getAttribute('data-rm-donner'));
@@ -285,7 +322,7 @@
     + '.rm-nouveau{width:100%;padding:14px;border:0;border-radius:16px;background:#4a2f8f;color:#fff;font:800 15px var(--font,inherit);margin-bottom:12px;cursor:pointer}'
     + '.rm-select,#rm-filtre{display:block;width:100%;max-width:100%;margin:0 0 12px;font-weight:700;font-size:15px;padding:10px 12px}.rm-filtres{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.rm-filtres button{border:1.5px solid var(--border,#ddd);background:var(--white,#fff);color:var(--text,#222);border-radius:20px;padding:6px 11px;font:700 13px var(--font,inherit);cursor:pointer}.rm-filtres button.on{background:#4a2f8f;border-color:#4a2f8f;color:#fff}'
     + '.rm-carte{background:var(--white,#fff);border:1px solid var(--border,#e3e3e3);border-radius:18px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.05)}.rm-carte.att{opacity:.8;border-style:dashed}'
-    + '.rm-l1{display:flex;gap:12px;align-items:center;font-size:16px}.rm-nom{min-width:0}.rm-rang{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:54px;height:54px;background:#4a2f8f;color:#fff;font-weight:800;border-radius:14px;line-height:1;padding:0 4px}.rm-rang b{font-size:22px}.rm-rang small{font-size:9px;opacity:.85;letter-spacing:.04em}.att .rm-rang{background:#e9e9e9;color:#555}'
+    + '.rm-l1{display:flex;gap:12px;align-items:center;font-size:16px}.rm-nom{min-width:0}.rm-rang{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:54px;height:54px;background:#4a2f8f;color:#fff;font-weight:800;border-radius:14px;line-height:1;padding:0 4px}.rm-rang b{font-size:22px}.rm-rang small{font-size:9px;opacity:.85;letter-spacing:.04em}button.rm-rang{border:0;font-family:inherit;cursor:pointer}.rm-rang.multi{min-width:64px}.rm-rang.multi b{font-size:17px}.att .rm-rang{background:#e9e9e9;color:#555}'
     + '.rm-tel{font-size:13.5px;margin:4px 0 8px;color:var(--text2,#444)}'
     + '.rm-etapes{display:flex;align-items:flex-start;margin:6px 0 6px}.rm-st{display:flex;flex-direction:column;align-items:center;gap:3px;width:58px;flex:none}.rm-st small{font-size:10.5px;font-weight:700;color:var(--text3,#888);white-space:nowrap}.rm-st.on small{color:#4a2f8f}.rm-etapes i{flex:1;height:2px;background:var(--border,#ddd);margin:15px -10px 0}.rm-pt{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;background:#f1f1f1;filter:grayscale(1);opacity:.55}.rm-pt.on{background:#ede7fb;filter:none;opacity:1;box-shadow:0 0 0 2px #7a5cf0}'
     + '.rm-et{font-weight:800;font-size:13.5px;color:#4a2f8f}.rm-et.e3{color:#0a7a45}.att .rm-et{color:#888}'

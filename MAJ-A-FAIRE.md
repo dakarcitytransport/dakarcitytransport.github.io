@@ -7834,3 +7834,10 @@ Cobey : « quand on appuie sur donner le fût, il nous propose de choisir quel f
 - Stock vérifié par genre : plus de fût Ramadan → message « ajoutez l'achat des fûts Ramadan » ; plus de fût classique → vente impossible. À l'enregistrement, un lot du mauvais genre est refusé.
 - Les anciennes ventes sans lot ne sont plus jamais imputées à un lot Ramadan.
 - Testé : Donner le fût vide → seul le lot Ramadan, fiche offerte, étape « Fût vide remis » ; vente normale → seul le lot classique, question Ramadan cachée ; les deux cas sans stock.
+
+## 10/12/2026 — v3.99.474 — Offre Ramadan : le compteur compte les fûts, plus les clients
+Cobey : « On peut donner plusieurs fûts à un client s'il en prend plusieurs pour le ramadan » ; « à la base, on a fait l'offre de 50 fut offerts » ; « Faut faire en simple ».
+- ramadan.js : « Nombre de fûts » à l'inscription (1 par défaut, `nbFuts`). Le compteur (en-tête et case de l'accueil) = total des fûts promis sur 50.
+- Dans l'ordre d'inscription : dès que les 50 fûts sont promis, les suivants vont en liste d'attente (si le 1er en attente veut plus de fûts qu'il n'en reste, un message le dit).
+- Carte : « FÛT 5 / 50 » pour un fût, « 2 FÛTS 3-4 / 50 » pour plusieurs. Toucher ce badge = changer le nombre de fûts (`nbFutsPar`, `nbFutsLe`).
+- Testé : 47 clients dont un à 2 fûts + un à 3 fûts → 48/50, 2 en attente ; passage à 1 fût → 50/50 ; inscription avec 2 fûts enregistrée ; balayage sans erreur.
