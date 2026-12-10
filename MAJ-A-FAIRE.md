@@ -7827,3 +7827,10 @@ Issyaka : « on peut faire des modif de note ? Sur les clients ramadan ? » ; Co
 - ramadan.js : sur chaque carte, la note est un bouton (📝 texte ✏️) ; sans note, « 📝 Ajouter une note ». Le toucher ouvre une fenêtre avec la note, modifiable, « Enregistrer ».
 - Données : `note`, `notePar`, `noteParId`, `noteLe` ; la carte affiche « modifiée par X le … ».
 - Testé : note existante modifiée, note ajoutée sur un client sans note, affichage du nom et de la date.
+
+## 10/12/2026 — v3.99.473 — Fûts Ramadan et fûts à 35 € : plus de mélange possible
+Cobey : « quand on appuie sur donner le fût, il nous propose de choisir quel fût. Pour pas se tromper, il faut qu'on puisse que choisir les fûts de Ramadan et pas les fûts classiques » ; « depuis la case fût, on peut attribuer des gens pour le Ramadan, mais c'est pas possible parce que les gens pour le Ramadan, ils sont à l'inscription ».
+- departs.js (DEP_VERSION v2.22.155) : la question « Offre Ramadan ? Oui / Non » n'est plus proposée. Case Fûts (vente, journée de livraison) = vente à 35 €, seuls les lots classiques sont proposés. Offre Ramadan › « Donner le fût vide » (`depOuvrirVenteFut(undefined, { ramadan: true })`) = fût offert, seuls les lots Ramadan (type contenant « Ramadan »), mention fixe « 🌙 Oui · offert ».
+- Stock vérifié par genre : plus de fût Ramadan → message « ajoutez l'achat des fûts Ramadan » ; plus de fût classique → vente impossible. À l'enregistrement, un lot du mauvais genre est refusé.
+- Les anciennes ventes sans lot ne sont plus jamais imputées à un lot Ramadan.
+- Testé : Donner le fût vide → seul le lot Ramadan, fiche offerte, étape « Fût vide remis » ; vente normale → seul le lot classique, question Ramadan cachée ; les deux cas sans stock.

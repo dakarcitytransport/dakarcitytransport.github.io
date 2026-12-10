@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.154';
+var DEP_VERSION = 'v2.22.155';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25173,11 +25173,12 @@ function _depLotsFuts(){
     if(f.nb - deja > 0) sansLot += f.nb - deja;
   });
   lots.forEach(function(l){
-    if(sansLot <= 0) return;
+    if(sansLot <= 0 || _depLotRamadan(l)) return;   // une ancienne vente sans lot est une vente à 35 € : jamais prise sur un lot Ramadan
     var pris = Math.min(Math.max(0, l.achetes - l.vendus), sansLot); l.vendus += pris; sansLot -= pris;
   });
   lots.forEach(function(l){ l.restants = l.achetes - l.vendus; });
-  if(sansLot > 0 && lots.length){ lots[lots.length - 1].vendus += sansLot; lots[lots.length - 1].restants -= sansLot; }
+  var lotsCl = lots.filter(function(l){ return !_depLotRamadan(l); });
+  if(sansLot > 0 && lotsCl.length){ var dl = lotsCl[lotsCl.length - 1]; dl.vendus += sansLot; dl.restants -= sansLot; }
   return lots;
 }
 /* LIVRAISONS DE FÛTS (Cobey, 13/11/2026) : on reprend le système de collecte (camions, dispatch, carte, dépenses de tournée, validation à l'arrivée)
@@ -25885,7 +25886,7 @@ var _depFutMeth = '', _depFutMethA = '', _depFutVerseManuel = false;
 var _depFutSel = {};
 function _depFutRenderLots(){
   var box = $('ft-lots'); if(!box) return;
-  var lots = _depLotsFuts().filter(function(l){ return l.restants > 0; });
+  var lots = _depLotsFuts().filter(function(l){ return l.restants > 0 && _depLotRamadan(l) === !!window._depRamadanFut; });   // jamais de mélange Ramadan / 35 € (Cobey, 10/12/2026)
   box.innerHTML = lots.map(function(l){
     var n = _depFutSel[l.id] || 0;
     return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:8px 10px;border:1.5px solid ' + (n > 0 ? 'var(--green,#009A44)' : 'var(--border)') + ';border-radius:14px;background:#fff;">'
@@ -25894,13 +25895,13 @@ function _depFutRenderLots(){
       + '<button type="button" class="dep-st" onclick="depFutLot(\'' + l.id + '\',-1)" style="width:44px;flex:none;font-size:22px;font-weight:800;">&minus;</button>'
       + '<b style="min-width:26px;text-align:center;font-size:20px;">' + n + '</b>'
       + '<button type="button" class="dep-st" onclick="depFutLot(\'' + l.id + '\',1)" style="width:44px;flex:none;font-size:22px;font-weight:800;">+</button></div>';
-  }).join('') || '<div class="dep-vide" style="padding:12px;">Aucun f&ucirc;t disponible.</div>';
+  }).join('') || '<div class="dep-vide" style="padding:12px;">Aucun f&ucirc;t ' + (window._depRamadanFut ? 'Ramadan ' : '') + 'disponible.</div>';
   var tot = 0; Object.keys(_depFutSel).forEach(function(k){ tot += _depFutSel[k] || 0; });
   var nbE = $('ft-nb'); if(nbE) nbE.value = String(tot);
-  var sn = $('ft-stock-note'); if(sn) sn.textContent = tot + ' f\u00fbt' + (tot > 1 ? 's' : '') + ' choisi' + (tot > 1 ? 's' : '') + ' sur ' + _depStockFuts().restants + ' en stock';
+  var sn = $('ft-stock-note'); if(sn) sn.textContent = tot + ' f\u00fbt' + (tot > 1 ? 's' : '') + ' choisi' + (tot > 1 ? 's' : '') + ' sur ' + _depStockMode(!!window._depRamadanFut) + ' en stock' + (window._depRamadanFut ? ' (Ramadan)' : '');
 }
 window.depFutLot = function(id, delta){
-  var L = _depLotsFuts().filter(function(l){ return l.id === id; })[0]; if(!L) return;
+  var L = _depLotsFuts().filter(function(l){ return l.id === id && _depLotRamadan(l) === !!window._depRamadanFut; })[0]; if(!L) return;
   var n = (_depFutSel[id] || 0) + delta;
   if(n < 0) n = 0;
   if(n > L.restants){ n = L.restants; toast('⚠️ Il ne reste que ' + L.restants + ' fût' + (L.restants > 1 ? 's' : '') + ' dans ce lot.'); }
@@ -25929,11 +25930,25 @@ window.depFutMethode = function(m){
 };
 window._depRamadanFut = false;
 function _depLotRamadan(l){ return /ramadan/i.test(String((l && l.type) || '')); }
+// Fûts restants dans les lots Ramadan (oui) ou dans les lots classiques à 35 € (non).
+function _depStockMode(ram){ return _depLotsFuts().filter(function(l){ return _depLotRamadan(l) === !!ram; }).reduce(function(s, l){ return s + Math.max(0, l.restants); }, 0); }
+window._depStockRamadan = function(){ return _depStockMode(true); };
+/* 10/12/2026 — Cobey : « pour pas se tromper, il faut qu'on puisse que choisir les fûts de Ramadan et pas les fûts classiques » ;
+   « depuis la case Fût, on peut attribuer des gens pour le Ramadan, mais c'est pas possible : les gens pour le Ramadan, ils sont à l'inscription ».
+   Le choix Oui / Non n'est plus proposé : depuis la case Fûts = vente à 35 €, lots classiques seulement ; depuis l'Offre Ramadan
+   (« Donner le fût vide ») = fût offert, lots Ramadan seulement. */
 window.depSetRamadanFut = function(oui){
   window._depRamadanFut = !!oui;
   var bO = $('ft-ram-oui'), bN = $('ft-ram-non'), lab = $('ft-lab-futs');
   if(bO) bO.className = 'dep-st' + (oui ? ' on' : '');
   if(bN) bN.className = 'dep-st' + (oui ? '' : ' on');
+  try{
+    var blocR = bO && bO.closest('.fg');
+    if(blocR) blocR.style.display = oui ? '' : 'none';
+    if(bN) bN.style.display = 'none';
+    if(bO){ bO.style.pointerEvents = 'none'; bO.style.flex = '1'; }
+  }catch(e){}
+  if(!Object.keys(_depFutSel || {}).every(function(k){ return !(_depFutSel[k] > 0) || _depLotsFuts().some(function(l){ return l.id === k && _depLotRamadan(l) === !!oui; }); })) _depFutSel = {};
   if(lab) lab.innerHTML = oui ? 'F&ucirc;ts offerts (Offre Ramadan) &mdash; choisissez le lot' : 'F&ucirc;ts vendus (35 &euro; le f&ucirc;t) &mdash; choisissez le lot';
   // 05/12/2026 (Cobey, « ok ») : le bon lot se choisit tout seul — « Offert » prend un lot « Ramadan », sinon un lot normal.
   try{
@@ -25955,13 +25970,14 @@ window.depFutVenteCalc = function(){
        : (totC > 0 ? ' <span style="font-weight:600;color:var(--text3);">(f&ucirc;ts ' + _depEuros(depArrondi2(nb * pu)) + ' + colis ' + _depEuros(totC) + ')</span>' : ''));
 
 };
-window.depOuvrirVenteFut = function(colId){
+window.depOuvrirVenteFut = function(colId, opt){
   _depAssurerAttente();
+  var modeRam = !!(opt && opt.ramadan);
   // La liste « À placer » est toujours proposée en premier (inscrire sans connaître la journée), puis les journées de livraison ouvertes.
   var livsOuv = _depLivraisonsFuts().filter(function(k){ return k.statut !== 'terminee' && !k.archivee; })
     .sort(function(a, b){ return (b.id === DEP_LIV_ATTENTE) - (a.id === DEP_LIV_ATTENTE); });
-  var stock = _depStockFuts().restants;
-  if(stock < 1){ toast('⛔ Plus de fût en stock à Émerainville : la vente est impossible.'); return; }
+  var stock = _depStockMode(modeRam);
+  if(stock < 1){ toast(modeRam ? '⛔ Plus de fût Ramadan en stock : ajoutez l’achat des fûts Ramadan (type « Fût 270 L Ramadan »).' : '⛔ Plus de fût en stock à Émerainville : la vente est impossible.'); return; }
   var sn = $('ft-stock-note'); if(sn) sn.textContent = stock + ' f\u00fbt' + (stock > 1 ? 's' : '') + ' en stock \u00e0 \u00c9merainville';
   ['ft-prenom', 'ft-nom', 'ft-tel', 'ft-tel2', 'ft-adresse', 'ft-infos', 'ft-cp', 'ft-ville', 'ft-verse', 'ft-note', 'ft-dest-nom', 'ft-dest-tel', 'ft-dest-tel2', 'ft-liv-adresse', 'ft-liv-prix', 'ft-liv-ville', 'ft-liv-ville-autre'].forEach(function(i){ var e = $(i); if(e) e.value = ''; });
   _civDct.ft = ''; try{ _renderCivDct('ft'); }catch(e){}
@@ -25973,7 +25989,7 @@ window.depOuvrirVenteFut = function(colId){
     _depCpVilleInit('ft');
   }catch(e){ console.error('departs: autocomplete fût', e); }
   depSetLivraisonFut(false);
-  depSetRamadanFut(false);
+  window._depRamadanFut = modeRam;   // avant le choix du lot proposé d'office
   try{ var bkF = document.querySelector('#s-dep-fut-vente .btn-back'); if(bkF){ bkF.onclick = function(){ depOuvrirEspaceFuts(); }; bkF.innerHTML = '&larr; F&ucirc;ts'; } }catch(e){}   // la case Ramadan le change
   var dtE = $('ft-date'); if(dtE) dtE.value = new Date().toISOString().slice(0, 10);
   // un fût du lot le plus ancien est proposé d'office
@@ -25984,7 +26000,8 @@ window.depOuvrirVenteFut = function(colId){
     selL.value = pre;
   }
   _depFutSel = {}; var dispo0 = _depLotsFuts().filter(function(l){ return l.restants > 0; });
-  var l0 = dispo0.filter(function(l){ return !_depLotRamadan(l); })[0] || dispo0[0]; if(l0) _depFutSel[l0.id] = 1;   // un lot normal d'abord (les lots Ramadan sont pour « Offert »)
+  var l0 = dispo0.filter(function(l){ return _depLotRamadan(l) === modeRam; })[0]; if(l0) _depFutSel[l0.id] = 1;   // seulement un lot du bon genre (Ramadan ou 35 €)
+  depSetRamadanFut(modeRam);
   _depFutRenderLots();
   _depFutMeth = ''; depFutMethode(''); _depFutMethA = ''; depFutMethodeA(''); _depFutVerseManuel = false;
   try{ window.depEditerLignes('ft-lignes', [], function(){ depFutVenteCalc(); }); }catch(e){}
@@ -26010,6 +26027,7 @@ function _depEnregistrerVenteFutExecuter(){
     var nL = _depFutSel[kk] || 0; if(nL < 1) continue;
     var Lk = lotsDispo.filter(function(l){ return l.id === kk; })[0];
     if(!Lk || nL > Lk.restants){ toast('⛔ Il ne reste que ' + (Lk ? Lk.restants : 0) + ' fût(s) dans ce lot : corrigez la quantité.'); return; }
+    if(_depLotRamadan(Lk) !== !!window._depRamadanFut){ toast(window._depRamadanFut ? '⛔ Un fût Ramadan doit venir d’un lot Ramadan.' : '⛔ Les fûts Ramadan se donnent depuis la case Offre Ramadan.'); return; }
     futLots[kk] = nL; nb += nL;
   }
   if(nb < 1){ toast(_depStockFuts().restants < 1 ? '⛔ Plus de fût en stock : la vente est impossible.' : '⚠️ Choisissez au moins un fût.'); return; }

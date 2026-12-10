@@ -234,12 +234,11 @@
     var r = data[id]; if(!r) return;
     if(typeof window.depOuvrirVenteFut !== 'function'){ toast('⚠️ Écran des fûts indisponible.'); return; }
     try{ if(typeof window._depPeutCase === 'function' && !window._depPeutCase('futs')){ toast('⛔ Seul le bureau peut sortir un fût du stock : demande-lui.'); return; } }catch(e){}
-    window.depOuvrirVenteFut();
+    window.depOuvrirVenteFut(undefined, { ramadan: true });   // lots Ramadan seulement, fût offert (Cobey, 10/12/2026)
     if(!$('s-dep-fut-vente') || !$('s-dep-fut-vente').classList.contains('active')) return;   // pas de stock : le message est déjà affiché
     var mettre = function(i, v){ var x = $(i); if(x && v){ x.value = v; try{ x.dispatchEvent(new Event('input', { bubbles: true })); }catch(e){} } };
     mettre('ft-prenom', r.prenom); mettre('ft-nom', r.nom); mettre('ft-tel', r.tel);
     [['ft-adresse', r.adresse], ['ft-cp', r.cp], ['ft-ville', r.villeFr]].forEach(function(a){ var x = $(a[0]); if(x && a[1]) x.value = a[1]; });   // sans « input » : pas de suggestions qui s'ouvrent
-    try{ window.depSetRamadanFut(true); }catch(e){}
     try{ var bk = document.querySelector('#s-dep-fut-vente .btn-back'); if(bk){ bk.onclick = function(){ window.depOuvrirEspaceRamadan(); }; bk.innerHTML = '&larr; Ramadan'; } }catch(e){}
   }
   // 10/12/2026 : « Envoyer à… » (discussion.js) — la carte reçue rouvre la case Ramadan sur ce client.
