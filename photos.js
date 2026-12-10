@@ -17,7 +17,10 @@
   // Photos mises « d'office » par la direction en attendant que la personne mette la sienne (Cobey, 05/11/2026) :
   // fichiers rangés dans photos-defaut/ (ID.jpg, 192 px). Dès que la personne enregistre sa propre photo, c'est la sienne qui s'affiche.
   var DEFAUT = { IB: 'photos-defaut/IB.jpg?v=1', BO: 'photos-defaut/BO.jpg?v=1', SA: 'photos-defaut/SA.jpg?v=1', AM: 'photos-defaut/AM.jpg?v=1', IS: 'photos-defaut/IS.jpg?v=1', MN: 'photos-defaut/MN.jpg?v=1' };   // Ibrahima (Cobey, 05/11/2026). AB retirée : Abdoulaye a déjà mis la sienne.
-  function source(id){ return photos[id] || DEFAUT[id] || ''; }
+  // 10/12/2026 — Cobey : « remplace les photos de profil par les photos en dessin que tu nous as faites » : les avatars dessinés (avatars/<ID>.png,
+  // les mêmes que les têtes de l'accueil, tetes.js) passent devant toute autre photo, partout où une photo de profil s'affiche.
+  var AVATARS = { AD: 1, AB: 1, AM: 1, BO: 1, IB: 1, IS: 1, MN: 1, SA: 1 }, AV_V = 1;
+  function source(id){ return AVATARS[id] ? 'avatars/' + id + '.png?v=' + AV_V : (photos[id] || DEFAUT[id] || ''); }
   function fond(id){ var f = source(id); return f ? 'url("' + f + '")' : ''; }
   function moi(){ return window.currentUser || null; }
 
@@ -50,11 +53,12 @@
   var feuille = null, derniere = '';
   function regles(){
     var h = '';
-    var ids = {}; Object.keys(DEFAUT).forEach(function(k){ ids[k] = 1; }); Object.keys(photos).forEach(function(k){ ids[k] = 1; });
+    var ids = {}; Object.keys(AVATARS).forEach(function(k){ ids[k] = 1; }); Object.keys(DEFAUT).forEach(function(k){ ids[k] = 1; }); Object.keys(photos).forEach(function(k){ ids[k] = 1; });
     Object.keys(ids).forEach(function(id){
       var src = source(id);
-      if(!/^[A-Za-z0-9_-]+$/.test(id) || !src || (src.indexOf('data:image/') !== 0 && src.indexOf('photos-defaut/') !== 0)) return;
-      h += '[data-ph="' + id + '"][data-ph][data-ph][data-ph]{background-image:url("' + src + '") !important;background-size:cover !important;background-position:center !important;background-repeat:no-repeat !important;background-origin:border-box !important;background-clip:border-box !important;background-color:transparent !important;color:transparent !important;border-radius:50% !important;}';
+      if(!/^[A-Za-z0-9_-]+$/.test(id) || !src || (src.indexOf('data:image/') !== 0 && src.indexOf('photos-defaut/') !== 0 && src.indexOf('avatars/') !== 0)) return;
+      var av = src.indexOf('avatars/') === 0;   // dessin détouré : un fond clair derrière
+      h += '[data-ph="' + id + '"][data-ph][data-ph][data-ph]{background-image:url("' + src + '") !important;background-size:cover !important;background-position:center !important;background-repeat:no-repeat !important;background-origin:border-box !important;background-clip:border-box !important;background-color:' + (av ? '#E9EEF2' : 'transparent') + ' !important;color:transparent !important;border-radius:50% !important;}';
     });
     return h;
   }
@@ -296,8 +300,8 @@
     o.id = 'ph-menu'; o.className = 'ph-ov';
     o.innerHTML = '<div class="ph-sh" role="dialog" aria-label="Mon profil">'
       + '<div class="ph-tete">' + a + '<div><b>' + esc(u.name || u.id) + '</b><span>Ma photo de profil</span></div></div>'
-      + '<button type="button" class="ph-b" data-a="photo">📷 ' + (photos[u.id] ? 'Changer ma photo' : 'Ajouter ma photo') + '</button>'
-      + (photos[u.id] ? '<button type="button" class="ph-b" data-a="retirer">🗑️ Retirer ma photo</button>' : '')
+      + (AVATARS[u.id] ? '' : '<button type="button" class="ph-b" data-a="photo">📷 ' + (photos[u.id] ? 'Changer ma photo' : 'Ajouter ma photo') + '</button>'   // avatar dessiné : il passe devant toute photo
+      + (photos[u.id] ? '<button type="button" class="ph-b" data-a="retirer">🗑️ Retirer ma photo</button>' : ''))
       + '<button type="button" class="ph-b rouge" data-a="sortir">🚪 Se déconnecter</button>'
       + '<button type="button" class="ph-b fin" data-a="fermer">Annuler</button>'
       + '</div>';

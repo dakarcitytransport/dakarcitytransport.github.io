@@ -7809,3 +7809,9 @@ Abdoulaye : « ça n'a pas compté les barils qu'on a livrés, vendus » (factur
 - departs.js et facture.html : `_depLignesAvecAchatsFut` compare la description aux seules lignes transportées ; les lignes d'achat restent toujours sur la facture. Si un colis a été ajouté ailleurs, on recolle les colis transportés et on garde les achats.
 - Attention : avant ce correctif, enregistrer l'éditeur de lignes sur une fiche fût a pu retirer pour de bon les achats de cette fiche (à vérifier au cas par cas si un total paraît encore bas).
 - Testé (calculs isolés, les deux fichiers) : Simone 250 → 320 € ; ancienne fiche non normalisée 320 € ; colis ajouté ensuite 360 € avec les achats gardés ; fiches sans fût inchangées.
+
+## 10/12/2026 — v3.99.470 — Photos de profil : les avatars dessinés partout
+Cobey : « Tu peux remplacer les photos de profil par les photos en dessin que tu nous as faites ».
+- photos.js : pour les 8 personnes qui ont un avatar (AD, AB, AM, BO, IB, IS, MN, SA), `avatars/<ID>.png` passe devant toute autre photo (photo envoyée ou photo d'office), partout où une photo de profil s'affiche : connexion, accueil, discussion, activité… Fond clair derrière le dessin détouré.
+- Menu du profil : plus de « Changer / Retirer ma photo » pour ces personnes (l'avatar passe devant de toute façon). Les photos enregistrées restent dans la base : retirer l'ID de `AVATARS` (photos.js) les fait revenir.
+- Testé : écran de connexion (profils), accueil, menu du profil, balayage des écrans.
