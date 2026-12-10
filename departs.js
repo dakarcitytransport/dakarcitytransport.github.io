@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.153';
+var DEP_VERSION = 'v2.22.154';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -1130,6 +1130,8 @@ function _depLignesColis(c){
     // detail perime (retour de Cobey du 16/09/2026). On garde alors les
     // prix deja connus, article par article.
     if(_depDetailConcorde(lignes, c)) return lignes;
+    var avecAchats = _depLignesAvecAchatsFut(lignes, c);   // 10/12/2026 : achats de fût gardés sur la facture
+    if(avecAchats) return avecAchats;
     return _depLignesRecollees(lignes, c);
   }
   // v1.43.0 : France & Europe nomme ce champ `nb`.
@@ -1157,6 +1159,24 @@ function _depDetailConcorde(lignes, c){
   return attendus.every(function(it, i){
     return _depNomEgal(it.nom, lignes[i].nom);
   });
+}
+
+// 10/12/2026 — Abdoulaye / Cobey : « ça n'a pas compté les barils qu'on a vendus ». Depuis le 01/12, la description de la fiche
+// (c.colis) ne cite plus les lignes « Achat d'un fût » (elles ne sont pas des colis transportés), mais colisDetail les garde.
+// La comparaison description / détail échouait donc, et la facture était reconstruite depuis la description seule : les achats
+// de fût disparaissaient (Simone NDOUR : 250 € affichés au lieu de 320 €, faux trop-perçu). On compare désormais la description
+// aux seules lignes transportées, et les lignes d'achat restent toujours sur la facture.
+var _DEP_RE_ACHAT_FUT_FACT = /^\s*achat\s+(d['’]\s*un\s+)?f[uû]ts?\b/i;
+function _depLignesAvecAchatsFut(lignes, c){
+  var achats = lignes.filter(function(l){ return _DEP_RE_ACHAT_FUT_FACT.test((l && l.nom) || ''); });
+  if(!achats.length || achats.length === lignes.length) return null;
+  var transp = lignes.filter(function(l){ return !_DEP_RE_ACHAT_FUT_FACT.test((l && l.nom) || ''); });
+  if(_depDetailConcorde(transp, c)) return lignes;
+  // La description ne cite-t-elle plus aucun achat ? On recolle les colis transportés et on remet les achats devant.
+  if(_depItemsDescription(c.colis).some(function(it){ return _DEP_RE_ACHAT_FUT_FACT.test(it.nom || ''); })) return null;
+  var totAchats = achats.reduce(function(s, l){ return s + (l.total || 0); }, 0);
+  var cTransp = { colis: c.colis, nbColis: c.nbColis, nb: c.nb, prix: (parseFloat(c.prix) || 0) - totAchats };
+  return achats.concat(_depLignesRecollees(transp, cTransp));
 }
 
 function _depNomEgal(a, b){ return _depCleNom(a) === _depCleNom(b); }
