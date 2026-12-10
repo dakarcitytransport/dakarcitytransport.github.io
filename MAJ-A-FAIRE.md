@@ -7821,3 +7821,9 @@ Cobey : « Issyaka me dit que sur le chat, les touches ne répondent pas […] m
 - Cause trouvée (mesure sur un téléphone lent simulé, CPU ÷6) : à CHAQUE lettre, la case de saisie était remise à « auto » puis remesurée, ce qui recalculait toute la page deux fois : 0,2 à 0,4 s par lettre (un iPhone plus ancien que celui de Cobey « ne répond plus »).
 - discussion.js `taille` : on ne remesure que si le texte déborde ou raccourcit ; texte court sur une ligne = aucune mesure. `heure` : format gardé en mémoire (la conversation est refaite à chaque mouvement de présence).
 - Mesuré : délai par lettre médiane 217 ms → 19 ms (téléphone lent simulé). Agrandissement de la case vérifié (1 ligne, plusieurs lignes, 130 px max, retour à 1 ligne après envoi).
+
+## 10/12/2026 — v3.99.472 — Offre Ramadan : voir et modifier la note d'un client
+Issyaka : « on peut faire des modif de note ? Sur les clients ramadan ? » ; Cobey : « il faut qu'on puisse voir les notes et les modifier après, ces clients-là ».
+- ramadan.js : sur chaque carte, la note est un bouton (📝 texte ✏️) ; sans note, « 📝 Ajouter une note ». Le toucher ouvre une fenêtre avec la note, modifiable, « Enregistrer ».
+- Données : `note`, `notePar`, `noteParId`, `noteLe` ; la carte affiche « modifiée par X le … ».
+- Testé : note existante modifiée, note ajoutée sur un client sans note, affichage du nom et de la date.

@@ -116,7 +116,10 @@
       + '<div class="rm-tel">📞 ' + esc(r.tel || '—') + (adrAff(r) ? ' · 📍 ' + esc(adrAff(r)) : '') + '</div>'
       + '<div class="rm-etapes">' + ETAPES.map(function(x, i){ return '<span class="rm-st' + (i <= e ? ' on' : '') + '"><span class="rm-pt' + (i <= e ? ' on' : '') + '" title="' + esc(x.lib) + '">' + x.ico + '</span><small>' + MOTS[i] + '</small></span>'; }).join('<i></i>') + '</div>'
       + '<div class="rm-et e' + e + '">' + (attente ? '⏳ Liste d’attente : pas de fût pour l’instant' : et.ico + ' ' + esc(et.lib)) + '</div>'
-      + (r.note ? '<div class="rm-note">' + esc(r.note) + '</div>' : '')
+      // 10/12/2026 — Cobey / Issyaka : « il faut qu'on puisse voir les notes et les modifier » : toucher la note (ou « Ajouter une note ») l'ouvre.
+      + (r.note ? '<button type="button" class="rm-note" data-rm-note="' + esc(r.id) + '"><span>📝 ' + esc(r.note) + '</span><i>✏️</i>'
+          + (r.noteLe ? '<small>modifiée par ' + esc(r.notePar || '?') + ' le ' + esc(tsFr(r.noteLe)) + '</small>' : '') + '</button>'
+        : '<button type="button" class="rm-note vide" data-rm-note="' + esc(r.id) + '">📝 Ajouter une note</button>')
       + '<div class="rm-l3">Inscrit par <b>' + esc(r.par || '?') + '</b> le ' + esc(tsFr(r.creeLe)) + '</div>'
       + (e === 0 && !attente ? '<button type="button" class="rm-btn" data-rm-donner="' + esc(r.id) + '">🛢️ Donner le fût vide</button>' : '')
       + '<div class="rm-bts"><button type="button" class="rm-btn g" data-rm-etape="' + esc(r.id) + '">Changer l’étape</button>'
@@ -196,6 +199,21 @@
       toast(rang > NB_FUTS ? '⏳ Inscrit en liste d’attente' : '🌙 Inscrit : fût ' + rang + ' / ' + NB_FUTS);
     }).catch(function(e){ if(b){ b.disabled = false; b.textContent = 'Inscrire'; } toast('❌ Échec : ' + ((e && e.message) || 'refusé')); });
   }
+  function ouvrirNote(id){
+    var r = data[id]; if(!r) return;
+    fenetre('<h2>📝 Note · ' + esc(nomAff(r)) + '</h2>'
+      + '<textarea class="rm-in" id="rm-note-txt" rows="5" placeholder="ex. vu sur TikTok, rappeler le soir">' + esc(r.note || '') + '</textarea>'
+      + '<button type="button" class="rm-btn" id="rm-note-ok">Enregistrer</button><button type="button" class="rm-btn g" id="rm-annul">Annuler</button>');
+    var t = $('rm-note-txt'); try{ t.focus(); t.setSelectionRange(t.value.length, t.value.length); }catch(e){}
+    $('rm-annul').onclick = fermer;
+    $('rm-note-ok').onclick = function(){
+      if(!pret()){ toast('⚠️ Connexion indisponible, réessaie.'); return; }
+      var v = val('rm-note-txt'); if(v === String(r.note || '').trim()){ fermer(); return; }
+      var m = moi(), b = this; b.disabled = true; b.textContent = 'Enregistrement…';
+      ref(id).update({ note: v, notePar: m.nom, noteParId: m.id, noteLe: Date.now() }).then(function(){ fermer(); toast('📝 Note enregistrée'); })
+        .catch(function(e){ b.disabled = false; b.textContent = 'Enregistrer'; toast('❌ Échec : ' + ((e && e.message) || 'refusé')); });
+    };
+  }
   function ouvrirEtape(id){
     var r = data[id]; if(!r) return;
     var auto = etapeAuto(r), cur = etapeDe(r);
@@ -249,7 +267,8 @@
     if(e.target && e.target.id === 'rm-filtre'){ filtre = e.target.value; rendre(true); }
   });
   document.addEventListener('click', function(e){
-    var t = e.target.closest ? e.target.closest('#rm-nouveau,[data-rm-f],[data-rm-etape],[data-rm-suppr],[data-rm-donner],[data-rm-partage]') : null; if(!t) return;
+    var t = e.target.closest ? e.target.closest('#rm-nouveau,[data-rm-f],[data-rm-etape],[data-rm-suppr],[data-rm-donner],[data-rm-partage],[data-rm-note]') : null; if(!t) return;
+    if(t.hasAttribute('data-rm-note')) return ouvrirNote(t.getAttribute('data-rm-note'));
     if(t.hasAttribute('data-rm-partage')) return partager(t.getAttribute('data-rm-partage'));
     if(t.hasAttribute('data-rm-donner')) return donner(t.getAttribute('data-rm-donner'));
     if(t.id === 'rm-nouveau') return ouvrirInscription();
@@ -271,7 +290,9 @@
     + '.rm-tel{font-size:13.5px;margin:4px 0 8px;color:var(--text2,#444)}'
     + '.rm-etapes{display:flex;align-items:flex-start;margin:6px 0 6px}.rm-st{display:flex;flex-direction:column;align-items:center;gap:3px;width:58px;flex:none}.rm-st small{font-size:10.5px;font-weight:700;color:var(--text3,#888);white-space:nowrap}.rm-st.on small{color:#4a2f8f}.rm-etapes i{flex:1;height:2px;background:var(--border,#ddd);margin:15px -10px 0}.rm-pt{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;background:#f1f1f1;filter:grayscale(1);opacity:.55}.rm-pt.on{background:#ede7fb;filter:none;opacity:1;box-shadow:0 0 0 2px #7a5cf0}'
     + '.rm-et{font-weight:800;font-size:13.5px;color:#4a2f8f}.rm-et.e3{color:#0a7a45}.att .rm-et{color:#888}'
-    + '.rm-note{font-size:13px;background:var(--bg,#f6f6f6);border-radius:10px;padding:6px 9px;margin-top:6px}'
+    + '.rm-note{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;width:100%;box-sizing:border-box;text-align:left;border:0;font:600 13px var(--font,inherit);color:inherit;background:var(--bg,#f6f6f6);border-radius:10px;padding:7px 10px;margin-top:6px;cursor:pointer}'
+    + '.rm-note span{flex:1;min-width:0;white-space:pre-wrap;word-break:break-word}.rm-note i{font-style:normal;flex:none}.rm-note small{flex-basis:100%;font-size:11px;color:var(--text3,#888);font-weight:600}'
+    + '.rm-note.vide{color:#4a2f8f;font-weight:700;background:transparent;border:1.5px dashed rgba(74,47,143,.35)}'
     + '.rm-l3{font-size:12px;color:var(--text3,#777);margin-top:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}'
     + '.rm-bts{display:flex;gap:8px;margin-top:10px}.rm-bts .rm-btn{margin:0;padding:9px;font-size:13px}'
     + '.rm-vide{text-align:center;color:var(--text3,#888);padding:26px 10px;font-size:14px}'
