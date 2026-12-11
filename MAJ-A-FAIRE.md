@@ -7848,3 +7848,9 @@ Abdoulaye : « pour les Barigo ramadan c'est possible de faire une carte pour vo
 - On touche les clients (vert ✓), on choisit la date, « 🚚 Créer la journée ».
 - departs.js (DEP_VERSION v2.22.156) `_depCreerJourneeRamadan` : crée (ou reprend) la livraison de fûts du jour ; fiche « fût Ramadan offert » prise sur les lots Ramadan (refus si stock insuffisant) ; une fiche « À placer » est déplacée ; un camion au nom de la personne, ordre de passage du plus proche en partant d'Émerainville. Tout reste dans clientsLiv / dispatchLiv.
 - Testé : 7 inscrits (1 sans adresse, 1 déjà « À placer », 1 à 2 fûts) → 6 points ; 4 choisis → livraison + camion « Ousmane > Placee > Moussa > Awa », stock 9 → 6, « À placer » vidé, la collecte voisine intacte ; 2e ouverture : 3 clients restants ; refus si stock insuffisant ; test séparation collecte / livraison des cartes OK ; balayage sans erreur.
+
+## 11/12/2026 — v3.99.476 — Carte des livraisons Ramadan : petit « i » et adresses manquantes
+Cobey : « dans les collectes, on a un petit i à côté de chaque point. Tu peux pas faire la même chose ? » ; « Ok pour les sans adresse ».
+- ramadan.js : à côté de chaque point, le même « i » que sur la carte des collectes → nom, téléphone, adresse, nombre de fûts, note, inscrit par / le. Toucher le point lui-même sélectionne, comme avant.
+- En bas de la carte, les clients sans adresse (ou introuvable) sont des boutons : on écrit l'adresse (complétion + code postal → ville), elle est enregistrée sur l'inscription (`adresse`, `cp`, `villeFr`, `adressePar`, `adresseLe`) et le client arrive aussitôt sur la carte.
+- Testé : bulle du « i » sans sélectionner ; adresse ajoutée → 7 points, liste vide ; balayage sans erreur.

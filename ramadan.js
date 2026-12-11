@@ -360,35 +360,90 @@
     return window.L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17],
       html: '<div class="rmc-pt' + (on ? ' on' : '') + '">' + (on ? '✓' : x.nb > 1 ? x.nb : '🛢️') + '</div>' });
   }
+  var carteSans = [], cartePts = [];
+  function poserPoint(x, lat, lng){
+    var L = window.L, r = x.r;
+    geo[cleGeo(r)] = [lat, lng]; x.lat = lat; x.lng = lng; cartePts.push(x);
+    var mk = L.marker([lat, lng], { icon: icone(x) }).addTo(carteMap);
+    mk.bindTooltip(esc(nomAff(r)) + (x.nb > 1 ? ' · ' + x.nb + ' fûts' : ''), { direction: 'top', offset: [0, -16] });
+    mk.on('click', function(){ if(carteSel[r.id]) delete carteSel[r.id]; else carteSel[r.id] = x; mk.setIcon(icone(x)); majTotal(); });
+    // 11/12/2026 — Cobey : « dans les collectes, on a un petit i à côté de chaque point » : le même, avec les infos du client.
+    L.marker([lat, lng], { zIndexOffset: 500, icon: L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [-8, 30], html: '<div class="rmc-i">i</div>' }) })
+      .addTo(carteMap).bindPopup('<div class="rmc-pop"><b>' + esc(nomAff(r)) + '</b>'
+        + (r.tel ? '<div>📞 ' + esc(r.tel) + '</div>' : '')
+        + (adrAff(r) ? '<div>📍 ' + esc(adrAff(r)) + '</div>' : '')
+        + '<div>🛢️ ' + x.nb + ' fût' + (x.nb > 1 ? 's' : '') + (x.fiche ? ' · déjà « À placer »' : '') + '</div>'
+        + (r.note ? '<div>📝 ' + esc(r.note) + '</div>' : '')
+        + '<div class="rmc-par">Inscrit par ' + esc(r.par || '?') + ' le ' + esc(tsFr(r.creeLe)) + '</div></div>', { maxWidth: 240 });
+    return mk;
+  }
+  function geocoder(r, cb){
+    var k = cleGeo(r);
+    if(!String(r.adresse || r.cp || '').trim()) return cb(null, null);
+    if(geo[k]) return cb(geo[k][0], geo[k][1]);
+    if(typeof window._geocodeAdresse !== 'function') return cb(null, null);
+    window._geocodeAdresse([r.adresse, r.villeFr || r.ville].filter(Boolean).join(' '), r.cp || '', cb);
+  }
+  function majBasCarte(){
+    var so = $('rmc-sous'); if(so) so.textContent = cartePts.length + ' client' + (cartePts.length > 1 ? 's' : '') + ' à livrer sur la carte';
+    var sa = $('rmc-sans'); if(!sa) return;
+    // 11/12/2026 — Cobey : « ok pour les sans adresse » : toucher le nom pour écrire son adresse ; le client arrive sur la carte.
+    sa.innerHTML = carteSans.length ? '<b>📍 Adresse manquante ou introuvable (' + carteSans.length + ')</b> · touche un nom pour écrire l’adresse :<div class="rmc-sl">'
+      + carteSans.map(function(x){ return '<button type="button" data-rmc-adr="' + esc(x.r.id) + '">' + esc(nomAff(x.r)) + ' ✏️</button>'; }).join('') + '</div>' : '';
+    Array.prototype.forEach.call(sa.querySelectorAll('[data-rmc-adr]'), function(b){ b.onclick = function(){ ouvrirAdresse(b.getAttribute('data-rmc-adr')); }; });
+  }
   function dessinerCarte(l){
     var el = $('rmc-map'); if(!el) return;
     var L = window.L;
+    carteSans = []; cartePts = [];
     carteMap = L.map(el, { zoomControl: true }).setView([48.8566, 2.3522], 9);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OSM', maxZoom: 18 }).addTo(carteMap);
     L.marker([48.7739, 2.6158], { icon: L.divIcon({ className: '', iconAnchor: [40, 14], html: '<div class="rmc-dep">🚛 Émerainville</div>' }), zIndexOffset: -1000, interactive: false }).addTo(carteMap);
-    var faits = 0, sans = [], pts = [];
+    var faits = 0;
     var fini = function(){
       if(++faits < l.length) return;
-      $('rmc-sous').textContent = pts.length + ' client' + (pts.length > 1 ? 's' : '') + ' à livrer sur la carte';
-      $('rmc-sans').innerHTML = sans.length ? '<b>📍 Adresse manquante ou introuvable (' + sans.length + ')</b> : ' + sans.map(function(x){ return esc(nomAff(x.r)); }).join(', ') : '';
-      if(pts.length){ try{ carteMap.fitBounds(pts.map(function(x){ return [x.lat, x.lng]; }).concat([[48.7739, 2.6158]]), { padding: [40, 40] }); }catch(e){} }
+      majBasCarte();
+      if(cartePts.length){ try{ carteMap.fitBounds(cartePts.map(function(x){ return [x.lat, x.lng]; }).concat([[48.7739, 2.6158]]), { padding: [40, 40] }); }catch(e){} }
     };
     l.forEach(function(x){
-      var r = x.r, k = cleGeo(r);
-      var poser = function(lat, lng){
+      geocoder(x.r, function(lat, lng){
         if(!carteMap) return;
-        if(!(lat && lng)){ sans.push(x); fini(); return; }
-        geo[k] = [lat, lng]; x.lat = lat; x.lng = lng; pts.push(x);
-        var mk = L.marker([lat, lng], { icon: icone(x) }).addTo(carteMap);
-        mk.bindTooltip(esc(nomAff(r)) + (x.nb > 1 ? ' · ' + x.nb + ' fûts' : ''), { direction: 'top', offset: [0, -16] });
-        mk.on('click', function(){ if(carteSel[r.id]) delete carteSel[r.id]; else carteSel[r.id] = x; mk.setIcon(icone(x)); majTotal(); });
+        if(lat && lng) poserPoint(x, lat, lng); else carteSans.push(x);
         fini();
-      };
-      if(!String(r.adresse || r.cp || '').trim()){ poser(null, null); return; }
-      if(geo[k]){ poser(geo[k][0], geo[k][1]); return; }
-      if(typeof window._geocodeAdresse !== 'function'){ poser(null, null); return; }
-      window._geocodeAdresse([r.adresse, r.villeFr || r.ville].filter(Boolean).join(' '), r.cp || '', poser);
+      });
     });
+  }
+  function ouvrirAdresse(id){
+    var x = carteSans.filter(function(z){ return z.r.id === id; })[0]; if(!x) return;
+    var r = data[id] || x.r;
+    fenetre('<h2>📍 Adresse · ' + esc(nomAff(r)) + '</h2>'
+      + (r.tel ? '<div class="rm-aide">📞 ' + esc(r.tel) + '</div>' : '')
+      + champ('rm-adresse', 'Adresse', 'text', 'ex. 4 allée des Lilas') + champ('rm-cp', 'Code postal', 'text', 'ex. 77184') + champ('rm-ville', 'Ville', 'text', 'ex. Émerainville')
+      + '<button type="button" class="rm-btn" id="rm-adr-ok">Enregistrer</button><button type="button" class="rm-btn g" id="rm-annul">Annuler</button>');
+    $('rm-adresse').value = r.adresse || ''; $('rm-cp').value = r.cp || ''; $('rm-ville').value = r.villeFr || r.ville || '';
+    try{ var cp = $('rm-cp'); cp.setAttribute('inputmode', 'numeric'); cp.maxLength = 5;
+      if(typeof window._depAdresseAutocompleteInit === 'function') window._depAdresseAutocompleteInit('rm', 'rm-adresse');
+      if(typeof window._depCpVilleInit === 'function') window._depCpVilleInit('rm'); }catch(e){}
+    $('rm-annul').onclick = fermer;
+    $('rm-adr-ok').onclick = function(){
+      if(!pret()){ toast('⚠️ Connexion indisponible, réessaie.'); return; }
+      var v = { adresse: val('rm-adresse'), cp: val('rm-cp'), villeFr: val('rm-ville') };
+      if(!v.adresse && !v.cp){ toast('⚠️ Écris au moins l’adresse ou le code postal.'); return; }
+      var b = this; b.disabled = true; b.textContent = 'Enregistrement…';
+      var m = moi(); v.adressePar = m.nom; v.adresseLe = Date.now();
+      ref(id).update(v).then(function(){
+        fermer();
+        Object.keys(v).forEach(function(k){ x.r[k] = v[k]; });
+        geocoder(x.r, function(lat, lng){
+          if(!carteMap) return;
+          if(!(lat && lng)){ toast('⚠️ Adresse enregistrée, mais introuvable sur la carte : vérifie le code postal.'); return; }
+          carteSans = carteSans.filter(function(z){ return z !== x; });
+          poserPoint(x, lat, lng); majBasCarte();
+          try{ carteMap.setView([lat, lng], Math.max(carteMap.getZoom(), 11)); }catch(e){}
+          toast('📍 ' + nomAff(x.r) + ' est sur la carte');
+        });
+      }).catch(function(e){ b.disabled = false; b.textContent = 'Enregistrer'; toast('❌ Échec : ' + ((e && e.message) || 'refusé')); });
+    };
   }
   function majTotal(){
     var ids = Object.keys(carteSel), nb = ids.reduce(function(t, i){ return t + carteSel[i].nb; }, 0);
@@ -424,6 +479,9 @@
     + '.rmc-ligne button{flex:none;background:#1a7a40;color:#fff;border:0;border-radius:10px;padding:10px 14px;font:800 14px var(--font,inherit)}.rmc-ligne button:disabled{opacity:.4}'
     + '#rmc-sans{font-size:12px;color:#a04800;margin-top:4px}'
     + '.rmc-pt{width:30px;height:30px;border-radius:50%;background:#4a2f8f;color:#fff;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;font:800 14px/1 sans-serif}'
+    + '.rmc-i{background:#546e7a;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);cursor:pointer;font-family:serif;font-style:italic}'
+    + '.rmc-pop{font-size:12.5px;line-height:1.45;color:#333}.rmc-pop b{display:block;font-size:14px;color:#111;margin-bottom:2px}.rmc-par{font-size:11px;color:#888;margin-top:3px}'
+    + '.rmc-sl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.rmc-sl button{border:1.5px solid #e0b088;background:#fff7ef;color:#a04800;border-radius:999px;padding:6px 10px;font:700 12.5px var(--font,inherit)}'
     + '.rmc-pt.on{background:#1a7a40;transform:scale(1.15)}'
     + '.rmc-dep{background:#00c853;color:#003d00;border-radius:10px;padding:4px 10px;font-size:12px;font-weight:800;white-space:nowrap;border:2px solid #fff}'
     + '.rm-2b{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rm-2b .rm-nouveau{font-size:14px;padding:13px 8px}.rm-carte-b{background:#fff!important;color:#4a2f8f!important;box-shadow:inset 0 0 0 2px #4a2f8f}'
