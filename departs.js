@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.155';
+var DEP_VERSION = 'v2.22.156';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25498,6 +25498,83 @@ window.depRemettreAPlacerFut = function(clientId, fromId){
   depRenderFuts();
 };
 
+/* CARTE RAMADAN → JOURNÉE DE LIVRAISON (Cobey / Abdoulaye, 11/12/2026) : « une carte où on voit tous les clients qui sont enregistrés, et lui, par rapport
+   à sa visibilité, il se crée une journée avec les clients qu'il a sélectionnés » ; « ça crée son camion aussi ».
+   clients : [{ prenom, nom, tel, adresse, cp, ville, nb, lat, lng, fiche }] — `fiche` = identifiant d'une fiche déjà dans « À placer » (elle est déplacée),
+   sinon une fiche « fût Ramadan offert » est créée, prise sur les lots Ramadan (les plus anciens d'abord).
+   La livraison du jour est créée (ou reprise si elle existe), avec un camion qui contient ces clients, du plus proche au plus loin en partant d'Émerainville.
+   Tout reste dans la livraison (clientsLiv / dispatchLiv) : rien ne touche aux collectes. Retourne l'identifiant de la livraison, ou '' si refusé. */
+window._depCreerJourneeRamadan = function(dateIso, clients, nomCamion){
+  if(!_depPeutCase('futs')){ toast('⛔ Seul le bureau peut sortir des fûts du stock : demande-lui.'); return ''; }
+  if(!window.db || !window.firebaseReady){ toast('⚠️ Connexion indisponible, réessayez.'); return ''; }
+  clients = (clients || []).filter(Boolean);
+  if(!clients.length){ toast('⚠️ Touche d’abord les clients à livrer.'); return ''; }
+  var dt = new Date(String(dateIso || '') + 'T12:00:00');
+  if(!dateIso || isNaN(dt.getTime())){ toast('⚠️ Choisis la date de la livraison.'); return ''; }
+  var label = _depJoursLib[dt.getDay()] + ' ' + dt.getDate() + ' ' + _depMoisLib[dt.getMonth()] + ' ' + dt.getFullYear();
+  // stock Ramadan : seulement pour les fiches à créer (celles « À placer » ont déjà leur fût)
+  var lots = _depLotsFuts().filter(function(l){ return _depLotRamadan(l) && l.restants > 0; });
+  var besoin = 0, dispo = lots.reduce(function(t, l){ return t + l.restants; }, 0);
+  clients.forEach(function(c){ c.nb = Math.max(1, parseInt(c.nb, 10) || 1); if(!c.fiche) besoin += c.nb; });
+  if(besoin > dispo){ toast('⛔ Il reste ' + dispo + ' fût' + (dispo > 1 ? 's' : '') + ' Ramadan en stock pour ' + besoin + ' à donner : ajoutez l’achat des fûts Ramadan (type « Fût 270 L Ramadan ») ou sélectionnez moins de clients.'); return ''; }
+  if(_livOuverte) window.depSortirLivraison();
+  var L = _depLivraisonsReelles().filter(function(k){ return !k.archivee && k.statut !== 'terminee' && String(k.date).toLowerCase() === label.toLowerCase(); })[0];
+  var id = L ? L.id : 'liv_' + Date.now(), nouvelle = !L;
+  if(nouvelle){
+    var now = new Date(), dow = now.getDay(), deb = new Date(now); deb.setDate(now.getDate() + (dow === 0 ? -6 : 1 - dow)); deb.setHours(0, 0, 0, 0);
+    var fin = new Date(deb); fin.setDate(deb.getDate() + 6); fin.setHours(23, 59, 59, 999);
+    window._livRecentes = window._livRecentes || {}; window._livRecentes[id] = Date.now();
+    window.livsFuts.unshift({ id: id, date: label, type: 'futs', statut: (dt >= deb && dt <= fin) ? 'en_cours' : 'a_venir' });
+  }
+  if(!window.clientsLiv[id]) window.clientsLiv[id] = {};
+  if(!window.dispatchLiv[id]) window.dispatchLiv[id] = { trucks: {}, assigned: {} };
+  var D = window.dispatchLiv[id]; if(!D.trucks) D.trucks = {}; if(!D.assigned) D.assigned = {};
+  var u = window.currentUser || {}, pris = {}, places = [], nbFuts = 0;
+  Object.keys(window.clientsParCollecte || {}).forEach(function(k){ Object.keys(window.clientsParCollecte[k] || {}).forEach(function(i){ pris[i] = 1; }); });
+  Object.keys(window.clientsLiv || {}).forEach(function(k){ Object.keys(window.clientsLiv[k] || {}).forEach(function(i){ pris[i] = 1; }); });
+  clients.forEach(function(c){
+    if(c.fiche){
+      if(_depDeplacerFicheLiv(c.fiche, DEP_LIV_ATTENTE, id)){ places.push({ id: c.fiche, lat: c.lat, lng: c.lng }); nbFuts += c.nb; }
+      return;
+    }
+    var futLots = {}, reste = c.nb;
+    lots.forEach(function(l){ if(reste <= 0 || l.restants <= 0) return; var n = Math.min(l.restants, reste); futLots[l.id] = n; l.restants -= n; reste -= n; });
+    var cid = (typeof window._idUnique === 'function') ? window._idUnique('C', pris) : ('C' + Date.now().toString(36).toUpperCase() + places.length);
+    pris[cid] = 1;
+    var lignes = [{ nom: DEP_NOM_FUT_RAMADAN, qte: c.nb, pu: 0, total: 0 }], tr = _depColisTransportes(null, lignes);
+    var prenom = String(c.prenom || '').trim(), nom = String(c.nom || '').trim(), cp = String(c.cp || '').trim();
+    var fiche = {
+      civilite: '', prenom: prenom, nom: nom, name: _composeNom('', prenom, nom) || String(c.tel || 'Client'),
+      tel: String(c.tel || ''), tel2: '', adresse: String(c.adresse || ''), infos: '', ville: String(c.ville || ''), cp: cp, dept: cp.substring(0, 2),
+      futDepose: dateIso, futLots: futLots, colis: tr.colis, nbColis: tr.nb || c.nb, prix: 0, prixADefinir: false,
+      departId: '', futLiv: id, paysDestination: 'SN', destinataireNom: '', destinataireTel: '', destinataireTel2: '',
+      livraisonDakar: false, livraisonAdresse: '', prixLivraison: 0, livraisonVille: '', livraisonVilleAutre: '',
+      note: '', colisDetail: lignes, ramadan: true, aPhotoColis: false,
+      bg: u.bg || '#eee', color: u.color || '#333', by: u.name || '', creeLe: Date.now()
+    };
+    try{ _depMajDepuisLignes(fiche); }catch(e){}
+    window.clientsLiv[id][cid] = fiche;
+    places.push({ id: cid, lat: c.lat, lng: c.lng }); nbFuts += c.nb;
+  });
+  if(!places.length){ toast('⚠️ Aucun client n’a pu être placé.'); return ''; }
+  // ordre de passage : toujours le plus proche, en partant d'Émerainville
+  var ordre = [], pos = { lat: 48.7739, lng: 2.6158 }, rest = places.slice();
+  while(rest.length){
+    var best = 0, bd = Infinity;
+    rest.forEach(function(p, i){ var d = (p.lat && p.lng) ? Math.pow(p.lat - pos.lat, 2) + Math.pow((p.lng - pos.lng) * 0.66, 2) : 1e9 + i; if(d < bd){ bd = d; best = i; } });
+    var p = rest.splice(best, 1)[0]; ordre.push(p.id); if(p.lat && p.lng) pos = p;
+  }
+  var num = 1; while(D.trucks['T' + String(num).padStart(2, '0')]) num++;
+  var k = 'T' + String(num).padStart(2, '0');
+  var couleurs = ['#0d47a1', '#e65100', '#6b21a8', '#1a7a40', '#c0392b', '#00838f', '#4a148c', '#f57f17'];
+  D.trucks[k] = { name: nomCamion || u.name || 'Camion', clients: ordre, validated: [], refused: [], hours: {}, cancelled: [], wazeTs: {}, finTs: {}, color: couleurs[(num - 1) % couleurs.length] };
+  ordre.forEach(function(cid){ D.assigned[cid] = k; });
+  _depEcrireLivraison(id);
+  try{ depActivite('&#127769;', (nouvelle ? 'a cr&eacute;&eacute;' : 'a compl&eacute;t&eacute;') + ' la livraison Ramadan du <strong>' + esc(label) + '</strong> : ' + ordre.length + ' client' + (ordre.length > 1 ? 's' : '') + ', ' + nbFuts + ' f&ucirc;t' + (nbFuts > 1 ? 's' : '') + ' (camion ' + esc(D.trucks[k].name) + ')'); }catch(e){}
+  toast('🚚 Livraison du ' + label + ' : ' + ordre.length + ' client' + (ordre.length > 1 ? 's' : '') + ', ' + nbFuts + ' fût' + (nbFuts > 1 ? 's' : ''));
+  return id;
+};
+window._depLivAttenteId = DEP_LIV_ATTENTE;
 window.depOuvrirLivraisonFuts = function(id){
   if(!depEntrerLivraison(id)){ toast('⚠️ Livraison introuvable.'); return; }
   try{ ouvrirCollecte(id); }catch(e){ console.error('livraison', e); toast('⚠️ Livraison indisponible.'); }

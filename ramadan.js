@@ -153,7 +153,8 @@
       + '<div class="rm-barre"><span style="width:' + Math.round(n / NB_FUTS * 100) + '%"></span></div>'
       + (n >= NB_FUTS ? '<div class="rm-plein">Les 50 fûts sont attribués. Les nouveaux inscrits vont en liste d’attente.</div>'
           : att ? '<div class="rm-plein">Le 1er en attente veut plus de fûts qu’il n’en reste : réduis son nombre de fûts ou attends un désistement.</div>' : '')
-      + '<button type="button" class="rm-nouveau" id="rm-nouveau">＋ Inscrire un client</button>'
+      + '<div class="rm-2b"><button type="button" class="rm-nouveau" id="rm-nouveau">＋ Inscrire un client</button>'
+      +   '<button type="button" class="rm-nouveau rm-carte-b" id="rm-carte">🗺️ Carte des livraisons</button></div>'
       + '<select class="dep-select-filtre rm-select" id="rm-filtre" aria-label="Filtrer par étape">'
       +   '<option value=""' + (filtre === '' ? ' selected' : '') + '>Tous les clients (' + l.length + ')</option>'
       +   ETAPES.map(function(x, i){ return '<option value="' + x.k + '"' + (filtre === x.k ? ' selected' : '') + '>' + x.ico + ' ' + esc(FILTRE_LIB[i]) + ' (' + parEt[i] + ')</option>'; }).join('')
@@ -302,16 +303,109 @@
     if(e.target && e.target.id === 'rm-filtre'){ filtre = e.target.value; rendre(true); }
   });
   document.addEventListener('click', function(e){
-    var t = e.target.closest ? e.target.closest('#rm-nouveau,[data-rm-f],[data-rm-etape],[data-rm-suppr],[data-rm-donner],[data-rm-partage],[data-rm-note],[data-rm-nb]') : null; if(!t) return;
+    var t = e.target.closest ? e.target.closest('#rm-nouveau,#rm-carte,[data-rm-f],[data-rm-etape],[data-rm-suppr],[data-rm-donner],[data-rm-partage],[data-rm-note],[data-rm-nb]') : null; if(!t) return;
     if(t.hasAttribute('data-rm-nb')) return ouvrirNb(t.getAttribute('data-rm-nb'));
     if(t.hasAttribute('data-rm-note')) return ouvrirNote(t.getAttribute('data-rm-note'));
     if(t.hasAttribute('data-rm-partage')) return partager(t.getAttribute('data-rm-partage'));
     if(t.hasAttribute('data-rm-donner')) return donner(t.getAttribute('data-rm-donner'));
     if(t.id === 'rm-nouveau') return ouvrirInscription();
+    if(t.id === 'rm-carte') return ouvrirCarte();
     if(t.hasAttribute('data-rm-f')){ filtre = t.getAttribute('data-rm-f'); return rendre(true); }
     if(t.hasAttribute('data-rm-etape')) return ouvrirEtape(t.getAttribute('data-rm-etape'));
     if(t.hasAttribute('data-rm-suppr')) return supprimer(t.getAttribute('data-rm-suppr'));
   });
+
+  /* ---------- carte des livraisons (Cobey / Abdoulaye, 11/12/2026) ----------
+     « une carte où on voit tous les clients qui sont enregistrés ; il sélectionne, se crée une journée et fait la livraison ; ça crée son camion aussi ».
+     Sur la carte : les clients qui ont un fût promis (pas en liste d'attente) et pas encore de journée de livraison — inscrits, ou déjà « À placer ». */
+  var geo = {}, carteSel = {}, carteMap = null;
+  function ficheAttente(r){
+    try{
+      var m = (window.clientsLiv || {})[window._depLivAttenteId || 'liv_attente'] || {};
+      for(var id in m){ var c = m[id]; if(c && (memeTel(c.tel, r.tel) || memeTel(c.tel2, r.tel)) && aFutVendu(c) && (c.ramadan || (+c.creeLe || 0) >= (r.creeLe || 0) - 86400000)) return { id: id, c: c }; }
+    }catch(e){}
+    return null;
+  }
+  function aLivrer(){
+    return places().filter(function(x){ return !x.att; }).map(function(x){
+      var r = x.r, fa = ficheAttente(r);
+      if(fa) return { r: r, nb: (window._depNbFutsFiche ? window._depNbFutsFiche(fa.c) : 0) || x.nb, fiche: fa.id };
+      if(etapeDe(r) === 0) return { r: r, nb: x.nb, fiche: '' };
+      return null;
+    }).filter(Boolean);
+  }
+  function cleGeo(r){ return [r.adresse || '', r.cp || '', r.villeFr || r.ville || ''].join('|').toLowerCase(); }
+  function demain(){ var d = new Date(); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function ouvrirCarte(){
+    var l = aLivrer();
+    if(!l.length){ toast('Aucun client à livrer : tous ont déjà une journée (ou personne n’a de fût promis).'); return; }
+    carteSel = {};
+    var m = $('rm-carte-modal'); if(m) m.remove();
+    m = document.createElement('div'); m.id = 'rm-carte-modal';
+    m.innerHTML = '<div class="rmc-tete"><div><b>🌙 Livraisons Ramadan</b><small id="rmc-sous"></small></div><button type="button" id="rmc-fermer">✕ Fermer</button></div>'
+      + '<div class="rmc-aide">👆 Touche les clients à livrer le même jour, puis « Créer la journée ».</div>'
+      + '<div id="rmc-map"></div>'
+      + '<div class="rmc-bas"><div id="rmc-total">Aucun client sélectionné</div>'
+      +   '<div class="rmc-ligne"><input type="date" id="rmc-date" value="' + demain() + '"><button type="button" id="rmc-creer" disabled>🚚 Créer la journée</button></div>'
+      +   '<div id="rmc-sans"></div></div>';
+    document.body.appendChild(m);
+    $('rmc-fermer').onclick = fermerCarte;
+    $('rmc-creer').onclick = creerJournee;
+    var go = function(){ if(window.L) dessinerCarte(l); else setTimeout(go, 150); };
+    if(typeof window._chargerLeaflet === 'function') window._chargerLeaflet(go); else go();
+  }
+  function fermerCarte(){ var m = $('rm-carte-modal'); if(m) m.remove(); try{ if(carteMap) carteMap.remove(); }catch(e){} carteMap = null; }
+  function icone(x){
+    var on = !!carteSel[x.r.id];
+    return window.L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17],
+      html: '<div class="rmc-pt' + (on ? ' on' : '') + '">' + (on ? '✓' : x.nb > 1 ? x.nb : '🛢️') + '</div>' });
+  }
+  function dessinerCarte(l){
+    var el = $('rmc-map'); if(!el) return;
+    var L = window.L;
+    carteMap = L.map(el, { zoomControl: true }).setView([48.8566, 2.3522], 9);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OSM', maxZoom: 18 }).addTo(carteMap);
+    L.marker([48.7739, 2.6158], { icon: L.divIcon({ className: '', iconAnchor: [40, 14], html: '<div class="rmc-dep">🚛 Émerainville</div>' }), zIndexOffset: -1000, interactive: false }).addTo(carteMap);
+    var faits = 0, sans = [], pts = [];
+    var fini = function(){
+      if(++faits < l.length) return;
+      $('rmc-sous').textContent = pts.length + ' client' + (pts.length > 1 ? 's' : '') + ' à livrer sur la carte';
+      $('rmc-sans').innerHTML = sans.length ? '<b>📍 Adresse manquante ou introuvable (' + sans.length + ')</b> : ' + sans.map(function(x){ return esc(nomAff(x.r)); }).join(', ') : '';
+      if(pts.length){ try{ carteMap.fitBounds(pts.map(function(x){ return [x.lat, x.lng]; }).concat([[48.7739, 2.6158]]), { padding: [40, 40] }); }catch(e){} }
+    };
+    l.forEach(function(x){
+      var r = x.r, k = cleGeo(r);
+      var poser = function(lat, lng){
+        if(!carteMap) return;
+        if(!(lat && lng)){ sans.push(x); fini(); return; }
+        geo[k] = [lat, lng]; x.lat = lat; x.lng = lng; pts.push(x);
+        var mk = L.marker([lat, lng], { icon: icone(x) }).addTo(carteMap);
+        mk.bindTooltip(esc(nomAff(r)) + (x.nb > 1 ? ' · ' + x.nb + ' fûts' : ''), { direction: 'top', offset: [0, -16] });
+        mk.on('click', function(){ if(carteSel[r.id]) delete carteSel[r.id]; else carteSel[r.id] = x; mk.setIcon(icone(x)); majTotal(); });
+        fini();
+      };
+      if(!String(r.adresse || r.cp || '').trim()){ poser(null, null); return; }
+      if(geo[k]){ poser(geo[k][0], geo[k][1]); return; }
+      if(typeof window._geocodeAdresse !== 'function'){ poser(null, null); return; }
+      window._geocodeAdresse([r.adresse, r.villeFr || r.ville].filter(Boolean).join(' '), r.cp || '', poser);
+    });
+  }
+  function majTotal(){
+    var ids = Object.keys(carteSel), nb = ids.reduce(function(t, i){ return t + carteSel[i].nb; }, 0);
+    var e = $('rmc-total'); if(e) e.innerHTML = ids.length ? '<b>' + ids.length + ' client' + (ids.length > 1 ? 's' : '') + ' · ' + nb + ' fût' + (nb > 1 ? 's' : '') + '</b> : ' + ids.map(function(i){ return esc(nomAff(carteSel[i].r)); }).join(', ') : 'Aucun client sélectionné';
+    var b = $('rmc-creer'); if(b) b.disabled = !ids.length;
+  }
+  function creerJournee(){
+    var ids = Object.keys(carteSel); if(!ids.length) return;
+    if(typeof window._depCreerJourneeRamadan !== 'function'){ toast('⚠️ Livraisons indisponibles, rouvre l’appli.'); return; }
+    var date = val('rmc-date');
+    var cl = ids.map(function(i){ var x = carteSel[i], r = x.r;
+      return { prenom: r.prenom, nom: r.nom, tel: r.tel, adresse: r.adresse, cp: r.cp, ville: r.villeFr || r.ville, nb: x.nb, lat: x.lat, lng: x.lng, fiche: x.fiche }; });
+    var id = window._depCreerJourneeRamadan(date, cl, moi().nom);
+    if(!id) return;
+    fermerCarte();
+    setTimeout(function(){ try{ window.depOuvrirLivraisonFuts(id); }catch(e){ console.error('ramadan: ouvrir livraison', e); } }, 80);
+  }
 
   /* ---------- styles ---------- */
   var st = document.createElement('style');
@@ -319,6 +413,20 @@
     + '.rm-lune{font-size:34px}.rm-gros{font-size:30px;font-weight:800;line-height:1.05;letter-spacing:-.02em}.rm-gros.plein{color:#ffd166}.rm-sous{font-size:13px;opacity:.9}'
     + '.rm-barre{height:8px;border-radius:8px;background:rgba(74,47,143,.15);overflow:hidden;margin:0 2px 12px}.rm-barre span{display:block;height:100%;background:linear-gradient(90deg,#7a5cf0,#4a2f8f);border-radius:8px}'
     + '.rm-plein{background:#fff3e0;color:#a04800;border-radius:12px;padding:9px 12px;font-weight:700;font-size:13px;margin-bottom:10px}'
+    + '#rm-carte-modal{position:fixed;inset:0;z-index:9999;background:#fff;display:flex;flex-direction:column;font-family:var(--font,inherit)}'
+    + '.rmc-tete{background:#2b1d5c;color:#fff;padding:12px 14px;padding-top:max(12px,env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none}'
+    + '.rmc-tete b{display:block;font-size:15px}.rmc-tete small{display:block;font-size:11.5px;opacity:.85;margin-top:2px}'
+    + '.rmc-tete button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:8px;padding:8px 12px;font:700 13px var(--font,inherit)}'
+    + '.rmc-aide{background:#ede7f6;color:#2b1d5c;font-size:12px;font-weight:700;padding:7px 14px;flex:none}'
+    + '#rmc-map{flex:1;min-height:0}'
+    + '.rmc-bas{flex:none;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:2px solid #e3e3e3;max-height:34vh;overflow-y:auto;font-size:13px;color:#222;background:#fff}'
+    + '.rmc-ligne{display:flex;gap:8px;margin:8px 0 4px}.rmc-ligne input{flex:1;min-width:0;padding:10px;border:1.5px solid #ccc;border-radius:10px;font:700 14px var(--font,inherit)}'
+    + '.rmc-ligne button{flex:none;background:#1a7a40;color:#fff;border:0;border-radius:10px;padding:10px 14px;font:800 14px var(--font,inherit)}.rmc-ligne button:disabled{opacity:.4}'
+    + '#rmc-sans{font-size:12px;color:#a04800;margin-top:4px}'
+    + '.rmc-pt{width:30px;height:30px;border-radius:50%;background:#4a2f8f;color:#fff;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;font:800 14px/1 sans-serif}'
+    + '.rmc-pt.on{background:#1a7a40;transform:scale(1.15)}'
+    + '.rmc-dep{background:#00c853;color:#003d00;border-radius:10px;padding:4px 10px;font-size:12px;font-weight:800;white-space:nowrap;border:2px solid #fff}'
+    + '.rm-2b{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rm-2b .rm-nouveau{font-size:14px;padding:13px 8px}.rm-carte-b{background:#fff!important;color:#4a2f8f!important;box-shadow:inset 0 0 0 2px #4a2f8f}'
     + '.rm-nouveau{width:100%;padding:14px;border:0;border-radius:16px;background:#4a2f8f;color:#fff;font:800 15px var(--font,inherit);margin-bottom:12px;cursor:pointer}'
     + '.rm-select,#rm-filtre{display:block;width:100%;max-width:100%;margin:0 0 12px;font-weight:700;font-size:15px;padding:10px 12px}.rm-filtres{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.rm-filtres button{border:1.5px solid var(--border,#ddd);background:var(--white,#fff);color:var(--text,#222);border-radius:20px;padding:6px 11px;font:700 13px var(--font,inherit);cursor:pointer}.rm-filtres button.on{background:#4a2f8f;border-color:#4a2f8f;color:#fff}'
     + '.rm-carte{background:var(--white,#fff);border:1px solid var(--border,#e3e3e3);border-radius:18px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.05)}.rm-carte.att{opacity:.8;border-style:dashed}'

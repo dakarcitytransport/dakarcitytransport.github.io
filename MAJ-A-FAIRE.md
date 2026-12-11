@@ -7841,3 +7841,10 @@ Cobey : « On peut donner plusieurs fûts à un client s'il en prend plusieurs p
 - Dans l'ordre d'inscription : dès que les 50 fûts sont promis, les suivants vont en liste d'attente (si le 1er en attente veut plus de fûts qu'il n'en reste, un message le dit).
 - Carte : « FÛT 5 / 50 » pour un fût, « 2 FÛTS 3-4 / 50 » pour plusieurs. Toucher ce badge = changer le nombre de fûts (`nbFutsPar`, `nbFutsLe`).
 - Testé : 47 clients dont un à 2 fûts + un à 3 fûts → 48/50, 2 en attente ; passage à 1 fût → 50/50 ; inscription avec 2 fûts enregistrée ; balayage sans erreur.
+
+## 11/12/2026 — v3.99.475 — Offre Ramadan : carte des livraisons → journée + camion
+Abdoulaye : « pour les Barigo ramadan c'est possible de faire une carte pour voir toute les personnes à qui on doit livrer ? » ; Cobey : « une carte où on voit tous les clients qui sont enregistrés. Et lui […] il se crée une journée avec les clients qu'il a sélectionnés » ; « ça crée son camion aussi » ; « il faut pas mélanger les clients de livraison et les clients collecte ! ».
+- ramadan.js : bouton « 🗺️ Carte des livraisons » (à côté de « Inscrire un client »). Sur la carte : les clients qui ont un fût promis (pas en liste d'attente) et pas encore de journée (inscrits, ou déjà « À placer »). Clients sans adresse listés en bas.
+- On touche les clients (vert ✓), on choisit la date, « 🚚 Créer la journée ».
+- departs.js (DEP_VERSION v2.22.156) `_depCreerJourneeRamadan` : crée (ou reprend) la livraison de fûts du jour ; fiche « fût Ramadan offert » prise sur les lots Ramadan (refus si stock insuffisant) ; une fiche « À placer » est déplacée ; un camion au nom de la personne, ordre de passage du plus proche en partant d'Émerainville. Tout reste dans clientsLiv / dispatchLiv.
+- Testé : 7 inscrits (1 sans adresse, 1 déjà « À placer », 1 à 2 fûts) → 6 points ; 4 choisis → livraison + camion « Ousmane > Placee > Moussa > Awa », stock 9 → 6, « À placer » vidé, la collecte voisine intacte ; 2e ouverture : 3 clients restants ; refus si stock insuffisant ; test séparation collecte / livraison des cartes OK ; balayage sans erreur.
