@@ -7986,3 +7986,11 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 > « Les clients qu'on a déjà ramassés, ils ne devraient plus être ici… Ça portera confusion. » puis « Ok vas-y supprime la section »
 - Écran Fûts > Chez eux : la section « Basculés en collecte ou partis » est supprimée. L'onglet ne montre que les clients
   qui ont encore leur fût à la maison. Les clients ramassés se retrouvent dans leur collecte / container. Les chiffres du stock ne changent pas.
+
+## 11/12/2026 — v3.99.495 (DEP v2.22.171) : lots de fûts « libres · réservés · vendus », plus lisible
+> « Dans les réservés, il y en a qui ont été vendus… des clients qui peuvent se désister » puis « Ok vas-y sépare réservés et vendus »,
+> « une interface un peu plus logique… », « C'est trop gros… il faut trouver un truc plus minimaliste. »
+- Chaque lot : titre + « X achetés », une barre fine (vert = vendus, orange = réservés, bleu = libres) et une petite ligne
+  « ● 19 libres ● 4 réservés ● 9 vendus ». Réservé = client inscrit, fût pas encore déposé (à placer / en transit) ; vendu = déposé, ramassé ou parti.
+- La petite ligne grise du haut suit les mêmes mots : « 70 achetés · N réservés (x à placer, y en transit) · M vendus ».
+- Calcul : `_depLotsFuts` compte `l.res` par lot (les anciennes ventes sans lot comptent d'abord comme vendues).

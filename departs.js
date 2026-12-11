@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.169';
+var DEP_VERSION = 'v2.22.171';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25289,22 +25289,28 @@ function _depLotsFuts(){
     return { id: o._id, type: o.futType || 'Fût 270 L', pu: pu, achetes: n, vendus: 0, restants: n, date: o.date || '', ts: o.ts || 0 };
   });
   lots.sort(function(a, b){ return String(a.date).localeCompare(String(b.date)) || (a.ts - b.ts); });
-  var sansLot = 0;
+  // « réservés » (Cobey, 11/12/2026) : fût pris par un client inscrit mais pas encore déposé chez lui (à placer / en transit) ; il peut se désister.
+  // Le reste des fûts pris est « vendu » (déposé chez le client, ramassé ou parti). l.vendus garde le total des fûts pris.
+  var sansLot = 0, sansLotRes = 0;
+  lots.forEach(function(l){ l.res = 0; });
   _depFichesFuts().forEach(function(f){
-    var pl = f.c.futLots || {}, deja = 0;
+    var pl = f.c.futLots || {}, deja = 0, et = '';
+    try{ et = _depEtatFut(f); }catch(e){}
+    var estRes = (et === 'a_placer' || et === 'a_livrer');
     Object.keys(pl).forEach(function(k){
       var n = parseInt(pl[k], 10) || 0, L = lots.filter(function(l){ return l.id === k; })[0];
-      if(L){ L.vendus += n; deja += n; }
+      if(L){ L.vendus += n; deja += n; if(estRes) L.res += n; }
     });
-    if(f.nb - deja > 0) sansLot += f.nb - deja;
+    if(f.nb - deja > 0){ sansLot += f.nb - deja; if(estRes) sansLotRes += f.nb - deja; }
   });
+  var prendreRes = function(pris){ var r = Math.max(0, Math.min(sansLotRes, pris - (sansLot - sansLotRes))); sansLotRes -= r; return r; };
   lots.forEach(function(l){
     if(sansLot <= 0 || _depLotRamadan(l)) return;   // une ancienne vente sans lot est une vente à 35 € : jamais prise sur un lot Ramadan
-    var pris = Math.min(Math.max(0, l.achetes - l.vendus), sansLot); l.vendus += pris; sansLot -= pris;
+    var pris = Math.min(Math.max(0, l.achetes - l.vendus), sansLot); l.res += prendreRes(pris); l.vendus += pris; sansLot -= pris;
   });
   lots.forEach(function(l){ l.restants = l.achetes - l.vendus; });
   var lotsCl = lots.filter(function(l){ return !_depLotRamadan(l); });
-  if(sansLot > 0 && lotsCl.length){ var dl = lotsCl[lotsCl.length - 1]; dl.vendus += sansLot; dl.restants -= sansLot; }
+  if(sansLot > 0 && lotsCl.length){ var dl = lotsCl[lotsCl.length - 1]; dl.res += prendreRes(sansLot); dl.vendus += sansLot; dl.restants -= sansLot; }
   return lots;
 }
 /* LIVRAISONS DE FÛTS (Cobey, 13/11/2026) : on reprend le système de collecte (camions, dispatch, carte, dépenses de tournée, validation à l'arrivée)
@@ -26512,14 +26518,24 @@ function depRenderFuts(){
     +     '<b style="font-size:32px;color:#B8720C;">' + st.chezNb + '</b>'
     +     '<div style="font-size:11.5px;font-weight:700;color:var(--text3);">' + st.chezClients + ' client' + (st.chezClients>1?'s':'') + '</div></div>'
     + '</div>'
-    + '<div class="dep-meta"><span>' + st.achetes + ' achet&eacute;' + (st.achetes>1?'s':'') + ' &middot; ' + st.vendus + ' r&eacute;serv&eacute;' + (st.vendus>1?'s':'') + ' (inscrits) &middot; ' + st.aLivrerNb + ' en transit &middot; ' + st.aPlacerNb + ' &agrave; placer &middot; ' + (st.vendus - st.chezNb - st.aLivrerNb - st.aPlacerNb) + ' en collecte ou parti' + ((st.vendus - st.chezNb - st.aLivrerNb - st.aPlacerNb)>1?'s':'') + '</span></div>'
+    + (function(){ var r = st.aPlacerNb + st.aLivrerNb, v = st.vendus - r;
+        return '<div class="dep-meta"><span>' + st.achetes + ' achet&eacute;' + (st.achetes>1?'s':'') + ' &middot; ' + r + ' r&eacute;serv&eacute;' + (r>1?'s':'') + ' (' + st.aPlacerNb + ' &agrave; placer, ' + st.aLivrerNb + ' en transit) &middot; ' + v + ' vendu' + (v>1?'s':'') + '</span></div>'; })()
     + (st.restants < 0 ? '<div style="font-size:11.5px;color:#B3261E;font-weight:700;margin-top:6px;">Plus de f&ucirc;ts vendus que d\'achats saisis : ajoutez l\'achat manquant.</div>' : '')
-    + (st.lots.length ? '<div style="margin-top:10px;border-top:1px solid rgba(0,0,0,.1);padding-top:6px;">' + st.lots.map(function(l){
-        var _res = l.achetes - l.restants, _pl = function(n){ return (n>1||n<-1)?'s':''; };
-        return '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;font-size:12.5px;padding:3px 0;font-weight:700;">'
-          + '<span>' + esc(l.type) + ' &middot; lot du ' + esc(l.date ? dateFr(l.date) : '') + (estDirection() ? ' &middot; achet&eacute; ' + _depEuros(l.pu) + ' &euro;' : '') + '</span>'
-          + '<span style="color:' + (l.restants < 0 ? '#B3261E' : (l.restants === 0 ? 'var(--text3)' : '#1565A8')) + ';white-space:nowrap;">' + l.restants + ' libre' + _pl(l.restants) + ' &middot; ' + _res + ' r&eacute;serv&eacute;' + _pl(_res) + ' &middot; ' + l.achetes + ' achet&eacute;' + _pl(l.achetes) + '</span></div>';
-      }).join('') + '</div>' : '')
+    + (st.lots.length ? '<div style="margin-top:10px;">' + st.lots.map(function(l){
+        // Une petite carte par lot (Cobey, 11/12/2026) : titre + « X achetés », barre de couleur, puis Libres / Réservés / Vendus.
+        var _res = l.res || 0, _vdu = l.vendus - _res, _lib = l.restants, _pl = function(n){ return (n>1||n<-1)?'s':''; };
+        var _tot = Math.max(l.achetes, l.vendus, 1), _pc = function(n){ return Math.max(0, n) * 100 / _tot; };
+        var _pt = function(n, lib, coul){ return '<span style="white-space:nowrap;"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:' + coul + ';margin-right:4px;vertical-align:1px;"></i><span style="font-size:12.5px;font-weight:800;color:' + coul + ';">' + n + '</span> ' + lib + '</span>'; };
+        return '<div style="padding:7px 0 6px;border-top:1px solid rgba(0,0,0,.08);">'
+          + '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700;">'
+          +   '<span style="min-width:0;">' + esc(l.type) + ' <span style="color:var(--text3);font-weight:600;">&middot; ' + esc(l.date ? dateFr(l.date) : '') + (estDirection() ? ' &middot; ' + _depEuros(l.pu) + ' &euro;' : '') + '</span></span>'
+          +   '<span style="color:var(--text3);white-space:nowrap;">' + l.achetes + ' achet&eacute;' + _pl(l.achetes) + '</span></div>'
+          + '<div style="display:flex;height:5px;border-radius:3px;overflow:hidden;background:rgba(0,0,0,.08);margin:5px 0 4px;">'
+          +   '<div style="width:' + _pc(_vdu) + '%;background:#2E7D32;"></div><div style="width:' + _pc(_res) + '%;background:#E08A00;"></div><div style="width:' + _pc(_lib) + '%;background:#1565A8;"></div></div>'
+          + '<div style="display:flex;flex-wrap:wrap;gap:2px 12px;font-size:11.5px;font-weight:700;color:var(--text3);">'
+          +   _pt(_lib, 'libre' + _pl(_lib), _lib < 0 ? '#B3261E' : '#1565A8') + _pt(_res, 'r&eacute;serv&eacute;' + _pl(_res), '#E08A00') + _pt(_vdu, 'vendu' + _pl(_vdu), '#2E7D32') + '</div>'
+          + '</div>';
+      }).join('') + '<div style="font-size:11px;font-weight:600;color:var(--text3);line-height:1.4;margin-top:6px;">R&eacute;serv&eacute; = pas encore d&eacute;pos&eacute; chez le client &middot; Vendu = d&eacute;pos&eacute; ou parti.</div></div>' : '')
     + '</div>'
     + (st.restants < 1
       ? '<button class="btn btn-gray" style="margin-bottom:6px;opacity:.6;" onclick="depOuvrirVenteFut()">+ Inscrire un client f&ucirc;t</button>'
