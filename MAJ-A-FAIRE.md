@@ -7854,3 +7854,8 @@ Cobey : « dans les collectes, on a un petit i à côté de chaque point. Tu peu
 - ramadan.js : à côté de chaque point, le même « i » que sur la carte des collectes → nom, téléphone, adresse, nombre de fûts, note, inscrit par / le. Toucher le point lui-même sélectionne, comme avant.
 - En bas de la carte, les clients sans adresse (ou introuvable) sont des boutons : on écrit l'adresse (complétion + code postal → ville), elle est enregistrée sur l'inscription (`adresse`, `cp`, `villeFr`, `adressePar`, `adresseLe`) et le client arrive aussitôt sur la carte.
 - Testé : bulle du « i » sans sélectionner ; adresse ajoutée → 7 points, liste vide ; balayage sans erreur.
+
+## 11/12/2026 — v3.99.477 — Offre Ramadan : plus de bouton « Donner le fût vide »
+Cobey : « c'est mieux de le retirer, parce que même si on va faire une livraison d'un seul client, on le fera dans une tournée de livraison ».
+- ramadan.js : le bouton disparaît des cartes clients. Un seul chemin : « 🗺️ Carte des livraisons » → sélection → journée + camion. Les clients déjà « À placer » restent sur la carte.
+- Testé : compteur et carte des livraisons inchangés ; balayage sans erreur.

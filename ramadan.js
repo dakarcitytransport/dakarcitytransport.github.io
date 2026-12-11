@@ -138,7 +138,8 @@
           + (r.noteLe ? '<small>modifiée par ' + esc(r.notePar || '?') + ' le ' + esc(tsFr(r.noteLe)) + '</small>' : '') + '</button>'
         : '<button type="button" class="rm-note vide" data-rm-note="' + esc(r.id) + '">📝 Ajouter une note</button>')
       + '<div class="rm-l3">Inscrit par <b>' + esc(r.par || '?') + '</b> le ' + esc(tsFr(r.creeLe)) + '</div>'
-      + (e === 0 && !attente ? '<button type="button" class="rm-btn" data-rm-donner="' + esc(r.id) + '">🛢️ Donner le fût vide</button>' : '')
+      // 11/12/2026 — Cobey : « même si on va faire une livraison d'un seul client, on le fera dans une tournée de livraison » : plus de « Donner le fût vide »,
+      // le fût se donne par « 🗺️ Carte des livraisons » (journée + camion).
       + '<div class="rm-bts"><button type="button" class="rm-btn g" data-rm-etape="' + esc(r.id) + '">Changer l’étape</button>'
       + '<button type="button" class="rm-btn g" data-rm-suppr="' + esc(r.id) + '">🗑️ Désistement</button></div>'
       + (typeof window.dcPartager === 'function' ? '<button type="button" class="dc-env-b large" data-rm-partage="' + esc(r.id) + '">💬 Envoyer à…</button>' : '')
