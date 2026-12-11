@@ -7976,3 +7976,8 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
   - Fûts : livrés dans la livraison (LT01), argent rattaché au même container. Ils ne sont pas dans la collecte ni dans la liste / les comptes du container, comme le veut la règle du 21/11.
   - Écran Fûts : « Chez eux 2 ». Ramadan : la cliente livrée n'est plus « à livrer ».
   - Camion : « 4/4 clients · 🛢️ 2/2 fûts livrés ». Balayage sans erreur.
+
+## 11/12/2026 — v3.99.492 (DEP v2.22.168) : lignes des lots de fûts plus claires
+> « Les deux lignes sont identiques physiquement sur l'application, mais elles ne veulent pas dire la même chose… » puis « Ok vas-y change l'affichage »
+- Écran Fûts, sous les compteurs : chaque lot affiche maintenant « N libres · M réservés · X achetés » au lieu de « N / X »
+  (réservés = achetés − libres).

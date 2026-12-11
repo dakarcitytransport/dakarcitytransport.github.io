@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.167';
+var DEP_VERSION = 'v2.22.168';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -26515,9 +26515,10 @@ function depRenderFuts(){
     + '<div class="dep-meta"><span>' + st.achetes + ' achet&eacute;' + (st.achetes>1?'s':'') + ' &middot; ' + st.vendus + ' r&eacute;serv&eacute;' + (st.vendus>1?'s':'') + ' (inscrits) &middot; ' + st.aLivrerNb + ' en transit &middot; ' + st.aPlacerNb + ' &agrave; placer &middot; ' + (st.vendus - st.chezNb - st.aLivrerNb - st.aPlacerNb) + ' en collecte ou parti' + ((st.vendus - st.chezNb - st.aLivrerNb - st.aPlacerNb)>1?'s':'') + '</span></div>'
     + (st.restants < 0 ? '<div style="font-size:11.5px;color:#B3261E;font-weight:700;margin-top:6px;">Plus de f&ucirc;ts vendus que d\'achats saisis : ajoutez l\'achat manquant.</div>' : '')
     + (st.lots.length ? '<div style="margin-top:10px;border-top:1px solid rgba(0,0,0,.1);padding-top:6px;">' + st.lots.map(function(l){
-        return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:3px 0;font-weight:700;">'
+        var _res = l.achetes - l.restants, _pl = function(n){ return (n>1||n<-1)?'s':''; };
+        return '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;font-size:12.5px;padding:3px 0;font-weight:700;">'
           + '<span>' + esc(l.type) + ' &middot; lot du ' + esc(l.date ? dateFr(l.date) : '') + (estDirection() ? ' &middot; achet&eacute; ' + _depEuros(l.pu) + ' &euro;' : '') + '</span>'
-          + '<span style="color:' + (l.restants < 0 ? '#B3261E' : (l.restants === 0 ? 'var(--text3)' : '#1565A8')) + ';white-space:nowrap;">' + l.restants + ' / ' + l.achetes + '</span></div>';
+          + '<span style="color:' + (l.restants < 0 ? '#B3261E' : (l.restants === 0 ? 'var(--text3)' : '#1565A8')) + ';white-space:nowrap;">' + l.restants + ' libre' + _pl(l.restants) + ' &middot; ' + _res + ' r&eacute;serv&eacute;' + _pl(_res) + ' &middot; ' + l.achetes + ' achet&eacute;' + _pl(l.achetes) + '</span></div>';
       }).join('') + '</div>' : '')
     + '</div>'
     + (st.restants < 1
