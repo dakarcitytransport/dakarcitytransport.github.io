@@ -7890,3 +7890,9 @@ Cobey : « Ok vas-y fais la carte du dispatch ».
 Cobey : « Il est où le bouton ajouter les fuites là quand j'appuie sur organiser la carte ? » ; « Oui vas-y mets le bouton sur la carte ».
 - departs.js (DEP v2.22.159) : sur « Organiser sur la carte » (collecte), bouton marron sous la liste des camions. On choisit le camion dans la liste, on appuie → la même carte des fûts que dans le camion. Après « Ajouter à la tournée », on revient sur la carte du dispatch avec les nouveaux carrés (légende recalculée).
 - Testé : sans camion choisi → message ; avec T01 → 3 fûts ajoutés, carrés sur la carte, collecte intacte ; balayage sans erreur.
+
+## 11/12/2026 — v3.99.483 — Carte du dispatch : les fûts en attente apparaissent avec les colis
+Cobey (capture de la carte) : « Les fut n'apparaissent pas avec les colis ».
+- Avant, la carte ne montrait que les fûts déjà ajoutés à un camion (aucun ici). Maintenant, les fûts qui attendent (inscrits Ramadan, « À placer », fiches du jour sans camion) sont des carrés marron 🛢️ avec une bulle (nom, nb, adresse, « choisis le camion en bas, puis le bouton marron »). Ceux déjà dans la tournée gardent la couleur du camion. Légende : « marron : en attente (n) · couleur du camion : dans la tournée (m) ». Filtres : en attente visibles sur « Tous » et « Non affectés ».
+- departs.js (DEP v2.22.160) : liste commune `_depTourneeCandidats(col)` (même liste que la carte des fûts du camion).
+- Testé : 3 carrés marron avant, 0 après ajout et 3 de la couleur du camion ; filtres ; balayage sans erreur.

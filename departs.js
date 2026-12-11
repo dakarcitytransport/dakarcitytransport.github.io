@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.159';
+var DEP_VERSION = 'v2.22.160';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25843,10 +25843,8 @@ window.depTourneeRetirer = function(k, id){
 
 // La carte pour choisir les fûts à livrer pendant la tournée.
 var _dtfMap = null, _dtfSel = {};
-window.depTourneeAjouterFuts = function(k){
-  var col = _depTourneeCollecte(); if(!col){ toast('⚠️ Ouvre d’abord le camion d’une collecte.'); return; }
-  if(!_depPeutCase('futs')){ toast('⛔ Seul le bureau peut sortir des fûts du stock : demande-lui.'); return; }
-  var tk = (getTrucks() || {})[k]; if(!tk){ toast('⚠️ Camion introuvable.'); return; }
+// Les fûts qui attendent un camion pour ce jour (fiches pas encore dans un camion, « À placer », inscrits Ramadan).
+function _depTourneeCandidats(col){
   var cand = [], vus = {};
   var ajout = function(x){ var cle = x.fiche ? 'f:' + x.fiche : 't:' + String(x.tel || '').replace(/\D/g, '').slice(-9); if(vus[cle]) return; vus[cle] = 1; cand.push(x); };
   var L = _depLivraisonDuJour(col.date);
@@ -25858,6 +25856,13 @@ window.depTourneeAjouterFuts = function(k){
     ajout({ fiche: id, nom: c.name, tel: c.tel, adresse: c.adresse, cp: c.cp, ville: c.ville, nb: window._depNbFutsFiche(c) || 1, ramadan: !!c.ramadan, note: c.note }); });
   try{ (typeof window._ramadanALivrer === 'function' ? window._ramadanALivrer() : []).forEach(function(x){ if(x.fiche) return;
     ajout({ prenom: x.prenom, nomP: x.nom, nom: x.nomAff, tel: x.tel, adresse: x.adresse, cp: x.cp, ville: x.ville, nb: x.nb, ramadan: true, note: x.note }); }); }catch(e){ console.error('tournée : ramadan', e); }
+  return cand;
+}
+window.depTourneeAjouterFuts = function(k){
+  var col = _depTourneeCollecte(); if(!col){ toast('⚠️ Ouvre d’abord le camion d’une collecte.'); return; }
+  if(!_depPeutCase('futs')){ toast('⛔ Seul le bureau peut sortir des fûts du stock : demande-lui.'); return; }
+  var tk = (getTrucks() || {})[k]; if(!tk){ toast('⚠️ Camion introuvable.'); return; }
+  var cand = _depTourneeCandidats(col);
   _dtfSel = {};
   var m = $('dtf-modal'); if(m) m.remove();
   m = document.createElement('div'); m.id = 'dtf-modal';
@@ -26004,7 +26009,26 @@ function _depCarteDispFuts(essai){
       else if(typeof window._geocodeAdresse === 'function' && String(c.adresse || c.cp || '').trim()) window._geocodeAdresse([c.adresse, c.ville].filter(Boolean).join(' '), c.cp || '', poser);
     });
   });
-  if(total){
+  // Les fûts qui attendent encore un camion : carrés marron, pour les voir à côté des colis.
+  var attente = 0;
+  try{
+    var colA = _depTourneeCollecte();
+    (colA ? _depTourneeCandidats(colA) : []).forEach(function(x){
+      attente += x.nb || 1;
+      var poserA = function(lat, lng){
+        if(!lat || !lng || _mapInstance !== map || !document.getElementById('modal-carte-dispatch')) return;
+        var m = L.marker([lat, lng], { zIndexOffset: 400, icon: L.divIcon({ className: 'dep-cdf dep-cdf-att', iconSize: [34, 34], iconAnchor: [17, 17],
+          html: '<div style="background:#8d5524;color:#fff;width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:14px;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);">&#128738;&#65039;</div>' }) })
+          .bindPopup('<b>' + esc(x.nom || '') + '</b><br>&#128738;&#65039; ' + (x.nb || 1) + ' f&ucirc;t' + ((x.nb || 1) > 1 ? 's' : '') + ' en attente' + (x.ramadan ? ' &middot; Ramadan' : '')
+            + '<br><span style="font-size:11px;color:#777;">' + esc([x.adresse, x.cp, x.ville].filter(Boolean).join(' ')) + '</span>'
+            + '<br><span style="font-size:11px;color:#8d5524;font-weight:700;">Pour l&rsquo;ajouter : choisis le camion en bas, puis le bouton marron.</span>');
+        m.addTo(map);
+        _depCdF.push({ k: '__attente__', m: m });
+      };
+      if(typeof window._geocodeAdresse === 'function' && String(x.adresse || x.cp || '').trim()) window._geocodeAdresse([x.adresse, x.ville].filter(Boolean).join(' '), x.cp || '', poserA);
+    });
+  }catch(eA){ console.error('departs: fûts en attente (carte dispatch)', eA); }
+  if(total || attente){
     var leg = modal.querySelector('#carte-filtres');
     var d = document.getElementById('dep-cdf-leg');
     if(leg && !d){
@@ -26012,7 +26036,7 @@ function _depCarteDispFuts(essai){
       d.style.cssText = 'background:#f6ece4;color:#5a3412;padding:6px 14px;font-size:11px;font-weight:700;flex-shrink:0;';
       leg.parentNode.insertBefore(d, leg);
     }
-    if(d) d.innerHTML = '&#9632; Carr&eacute;s &#128738;&#65039; = f&ucirc;ts &agrave; livrer (' + total + ')';
+    if(d) d.innerHTML = '&#9632; Carr&eacute;s &#128738;&#65039; = f&ucirc;ts' + (attente ? ' &middot; marron : en attente (' + attente + ')' : '') + (total ? ' &middot; couleur du camion : dans la tourn&eacute;e (' + total + ')' : '');
   }
 }
 // Le bouton « Ajouter des fûts » sur la carte du dispatch : pour le camion choisi dans la liste du bas.
@@ -26033,7 +26057,7 @@ function _depCarteDispBouton(){
 }
 function _depCarteDispFiltre(truckKey){
   _depCdF.forEach(function(x){
-    var voir = !truckKey || truckKey === x.k;
+    var voir = !truckKey || truckKey === x.k || (truckKey === '__aucun__' && x.k === '__attente__');
     try{ if(voir) x.m.addTo(_mapInstance); else x.m.remove(); }catch(e){}
   });
 }
