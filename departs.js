@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.161';
+var DEP_VERSION = 'v2.22.162';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -19220,7 +19220,7 @@ function greffer(){
     var origGCM = window._getCouleurMarqueur;
     if(typeof origGCM === 'function'){
       window._getCouleurMarqueur = function(id, isAff, asgn, trks){
-        if(_depCdEst(id)){ var e = _depCdFuts[id]; if(e && e.k){ var a2 = {}; a2[id] = e.k; return origGCM(id, true, a2, trks || getTrucks()); } return origGCM(id, false, asgn, trks); }
+        if(_depCdEst(id)){ var e = _depCdFuts[id]; if(e && e.k){ var a2 = {}; a2[id] = e.k; return origGCM(id, true, a2, trks || getTrucks()); } return { bg: '#8d5524', border: '#fff' }; }   // fût sans camion : marron (colis : rouge)
         return origGCM.apply(this, arguments);
       };
     }
@@ -26027,7 +26027,9 @@ var _depCdOn = false, _depCdFuts = {}, _depCdGen = 0;
 function _depCdEst(id){ return String(id || '').indexOf('F:') === 0; }
 function _depCdBadge(m){
   try{
-    if(!m || !m._depFut || !m._icon || m._icon.querySelector('.dep-cd-b')) return;
+    if(!m || !m._depFut || !m._icon) return;
+    var rond = m._icon.firstElementChild; if(rond) rond.style.borderRadius = '9px';   // fût = carré arrondi, colis = rond
+    if(m._icon.querySelector('.dep-cd-b')) return;
     var b = document.createElement('span'); b.className = 'dep-cd-b';
     b.style.cssText = 'position:absolute;top:-10px;left:-10px;width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #8d5524;display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.35);';
     b.innerHTML = '&#128738;&#65039;';
@@ -26136,6 +26138,15 @@ function _depCdBoutonMaj(n, sansAdr, enCours){
   var b = $('dep-cdf-btn'); if(!b) return;
   b.innerHTML = _depCdOn ? '&#128738;&#65039; Cacher les f&ucirc;ts' + (n ? ' (' + n + ')' : '') + (enCours ? '…' : '') : '&#128738;&#65039; Afficher les f&ucirc;ts';
   b.style.background = _depCdOn ? '#5d3711' : '#8d5524';
+  var leg = $('dep-cd-leg'), filtres = $('carte-filtres');
+  if(_depCdOn && !leg && filtres){
+    leg = document.createElement('div'); leg.id = 'dep-cd-leg';
+    leg.style.cssText = 'background:#f6ece4;color:#5a3412;padding:6px 14px;font-size:11.5px;font-weight:700;flex-shrink:0;display:flex;gap:12px;flex-wrap:wrap;align-items:center;';
+    leg.innerHTML = '<span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#c0392b;vertical-align:-2px;"></span> Colis</span>'
+      + '<span><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:#8d5524;vertical-align:-2px;"></span> F&ucirc;t &#128738;&#65039;</span>'
+      + '<span style="font-weight:600;">rouge / marron = pas encore dans un camion</span>';
+    filtres.parentNode.insertBefore(leg, filtres);
+  } else if(!_depCdOn && leg) leg.remove();
   if(sansAdr) toast('📍 ' + sansAdr + ' client' + (sansAdr > 1 ? 's' : '') + ' fût sans adresse : pas sur la carte.');
 }
 function _depCdBouton(){

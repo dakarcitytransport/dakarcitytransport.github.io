@@ -7902,3 +7902,8 @@ Cobey : « dans la carte, moi, je voulais qu'on ait des clients FUT et des clien
 - departs.js (DEP v2.22.161) : à l'ouverture, la carte est comme avant (colis seuls). Bouton marron « 🛢️ Afficher les fûts » → les clients fûts (en attente et déjà dans un camion) apparaissent comme les colis : même rond, initiales, « i », rouge si pas de camion / couleur du camion sinon, + petit 🛢️ en haut à gauche. « Cacher les fûts (n) » les retire. Remplace les carrés et la carte à part (v3.99.481–483).
 - Sélection mêlée → camion → « Affecter » : les colis vont dans la collecte (même code qu'avant), les fûts dans la livraison du jour, camion « L » (`_depTourneePlacer`, heure proposée = arrêt colis le plus proche + 10 min). Toucher un fût déjà dans un camion le sort du camion (comme un colis). Numéros et tracé du camion suivent l'ordre mêlé de la feuille de route. Filtres par camion / « Non affectés » suivent les fûts. « Annuler dernière action » ne concerne que les colis.
 - Testé : 1 colis + 2 fûts affectés ensemble (collecte sans aucun fût, livraison avec les 2 fûts et leurs heures), numéros 1–6 mêlés, filtres, sortir un fût du camion, cacher / rouvrir ; feuille de route du camion inchangée ; balayage sans erreur.
+
+## 11/12/2026 — v3.99.485 — Carte du dispatch : fûts en marron et en carré
+Cobey (capture, 28 fûts affichés) : « Pas facile à distinguer entre les fûts et les colis niveau couleur ».
+- departs.js (DEP v2.22.162) : un fût sans camion est MARRON (colis : rouge) ; tous les fûts sont des CARRÉS arrondis (colis : ronds), y compris dans la couleur du camion et en sélection ; le petit 🛢️ reste. Légende quand les fûts sont affichés : « ● Colis ■ Fût 🛢️ · rouge / marron = pas encore dans un camion ».
+- Testé : test carte mêlée OK ; balayage sans erreur.
