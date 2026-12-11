@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.157';
+var DEP_VERSION = 'v2.22.158';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -19190,6 +19190,25 @@ function greffer(){
     };
     window.renderCamion._depPatch = true;
   }
+  // 11/12/2026 : carte « Organiser sur la carte » du dispatch — les fûts de la tournée combinée en carrés.
+  if(typeof window._ouvrirCarteModal === 'function' && !window._ouvrirCarteModal._depFuts){
+    var origOCM = window._ouvrirCarteModal;
+    window._ouvrirCarteModal = function(){
+      var r = origOCM.apply(this, arguments);
+      try{ _depCdF = []; setTimeout(function(){ _depCarteDispFuts(0); }, 60); }catch(e){ console.error('departs: fûts carte dispatch', e); }
+      return r;
+    };
+    window._ouvrirCarteModal._depFuts = true;
+  }
+  if(typeof window._filtrerCarte === 'function' && !window._filtrerCarte._depFuts){
+    var origFC = window._filtrerCarte;
+    window._filtrerCarte = function(tk){
+      var r = origFC.apply(this, arguments);
+      try{ _depCarteDispFiltre(tk === 'none' ? '__aucun__' : tk); }catch(e){}
+      return r;
+    };
+    window._filtrerCarte._depFuts = true;
+  }
   // Tournée combinée : après la validation d'un fût (faite dans la livraison), retour au camion de la collecte.
   if(typeof window.goTo === 'function' && !window.goTo._depTournee){
     var origGoToT = window.goTo;
@@ -25947,6 +25966,59 @@ function _dtfValider(k){
   _dtfFermer();
   renderCamion(k);
 }
+// 11/12/2026 — Carte « Organiser sur la carte » du dispatch : les fûts ajoutés aux camions
+// apparaissent en carrés (couleur du camion, bord marron, 🛢️). Ils ne se sélectionnent pas :
+// on les déplace depuis le camion (« … » → Retirer). Le filtre par camion les suit.
+var _depCdF = [];
+function _depCarteDispFuts(essai){
+  essai = essai || 0;
+  var modal = document.getElementById('modal-carte-dispatch');
+  if(!modal) return;
+  if(typeof _mapInstance === 'undefined' || !_mapInstance || typeof L === 'undefined'){ if(essai < 40) setTimeout(function(){ _depCarteDispFuts(essai + 1); }, 150); return; }
+  var map = _mapInstance;
+  _depCdF.forEach(function(x){ try{ x.m.remove(); }catch(e){} }); _depCdF = [];
+  var trks = {}; try{ trks = getTrucks() || {}; }catch(e){}
+  var total = 0;
+  Object.keys(trks).forEach(function(k){
+    var F = null; try{ F = _depTourneeFuts(k); }catch(e){}
+    if(!F || !F.ids.length) return;
+    var tc = {}; try{ tc = getTc(k) || {}; }catch(e){}
+    var coul = trks[k].color || tc.color || '#8d5524';
+    F.ids.forEach(function(id){
+      var c = F.cl[id], fait = F.valides.indexOf(id) !== -1, h = (F.T.hours || {})[id] || '';
+      var nb = 0; try{ Object.keys(c.futLots || {}).forEach(function(l){ nb += (+c.futLots[l]) || 0; }); }catch(e){}
+      nb = nb || 1; total += nb;
+      var poser = function(lat, lng){
+        if(!lat || !lng || _mapInstance !== map || !document.getElementById('modal-carte-dispatch')) return;
+        var m = L.marker([lat, lng], { zIndexOffset: 500, icon: L.divIcon({ className: 'dep-cdf', iconSize: [34, 34], iconAnchor: [17, 17],
+          html: '<div style="background:' + (fait ? '#006b2d' : coul) + ';color:#fff;width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:14px;border:3px solid #8d5524;box-shadow:0 2px 8px rgba(0,0,0,.4);">' + (fait ? '&#10003;' : '&#128738;&#65039;') + '</div>' }) })
+          .bindPopup('<b>' + esc(c.name || '') + '</b><br>&#128738;&#65039; ' + nb + ' f&ucirc;t' + (nb > 1 ? 's' : '') + (fait ? ' &middot; livr&eacute;' : ' &agrave; livrer')
+            + '<br>&#128666; ' + esc(trks[k].name || k) + (h ? ' &middot; ' + esc(h) : '')
+            + '<br><span style="font-size:11px;color:#777;">' + esc([c.adresse, c.cp, c.ville].filter(Boolean).join(' ')) + '</span>');
+        m.addTo(map);
+        _depCdF.push({ k: k, m: m });
+      };
+      if(c.lat && c.lng) poser(c.lat, c.lng);
+      else if(typeof window._geocodeAdresse === 'function' && String(c.adresse || c.cp || '').trim()) window._geocodeAdresse([c.adresse, c.ville].filter(Boolean).join(' '), c.cp || '', poser);
+    });
+  });
+  if(total){
+    var leg = modal.querySelector('#carte-filtres');
+    if(leg && !document.getElementById('dep-cdf-leg')){
+      var d = document.createElement('div'); d.id = 'dep-cdf-leg';
+      d.style.cssText = 'background:#f6ece4;color:#5a3412;padding:6px 14px;font-size:11px;font-weight:700;flex-shrink:0;';
+      d.innerHTML = '&#9632; Carr&eacute;s &#128738;&#65039; = f&ucirc;ts &agrave; livrer (' + total + ') &middot; on les change depuis le camion';
+      leg.parentNode.insertBefore(d, leg);
+    }
+  }
+}
+function _depCarteDispFiltre(truckKey){
+  _depCdF.forEach(function(x){
+    var voir = !truckKey || truckKey === x.k;
+    try{ if(voir) x.m.addTo(_mapInstance); else x.m.remove(); }catch(e){}
+  });
+}
+
 window._depLivAttenteId = DEP_LIV_ATTENTE;
 window.depOuvrirLivraisonFuts = function(id){
   if(!depEntrerLivraison(id)){ toast('⚠️ Livraison introuvable.'); return; }

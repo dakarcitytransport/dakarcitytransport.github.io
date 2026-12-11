@@ -7880,3 +7880,8 @@ Cobey : « Pour ce dimanche… Ishaka veut également mélanger les clients coll
 - look V2 : l'étiquette « LIVRER UN FÛT » n'est plus remplacée par « Tap pour modifier ».
 - Pas couvert : chauffeur.html (chauffeurs extérieurs) et la carte « Organiser sur la carte » du dispatch.
 - Testé : 3 fûts ajoutés (4 fûts), feuille 1 colis / 2 fût / 3 colis / 4 fût / 5 colis / 6 fût, collecte intacte, « Livré » → validé dans la livraison et retour au camion, retirer → « À placer », carte du trajet ; carte Ramadan inchangée ; balayage sans erreur.
+
+## 11/12/2026 — v3.99.481 — Carte « Organiser sur la carte » du dispatch : les fûts de la tournée combinée
+Cobey : « Ok vas-y fais la carte du dispatch ».
+- departs.js (DEP v2.22.158) : les fûts ajoutés à un camion de collecte apparaissent en carrés 🛢️ (couleur du camion, bord marron ; vert ✓ si livré), avec une bulle (nom, nb de fûts, camion, heure, adresse) et une ligne de légende. Ils ne se sélectionnent pas : on les change depuis le camion. Le filtre par camion les suit (cachés dans « Non affectés »).
+- Testé : 3 carrés sur la carte, filtres OK, tournée combinée inchangée ; balayage sans erreur.
