@@ -7865,3 +7865,9 @@ Cobey : « quand j'appelle un collaborateur via l'application, il reçoit juste 
 - appels.js : pendant que ça sonne, la notification part toutes les 5 s (`RELANCE_MS`) vers ceux qui n'ont pas l'appli ouverte et n'ont pas rejoint ; même sujet `appel-<id>` → elle remplace la précédente (renotify : le son repart). Arrêt à la réponse (appel à deux), au refus, au raccroché ou à la fin des 60 s.
 - Un site ne peut pas faire sonner un iPhone fermé comme un vrai appel : c'est le son des notifications, répété. À vérifier sur de vrais iPhone (Apple peut freiner des envois rapprochés ; sinon espacer à 8 s).
 - Testé : 3 relances en 16 s, un seul sujet, 0 après le raccroché ; test complet des appels sans erreur ; balayage sans erreur.
+
+## 11/12/2026 — v3.99.479 — Offre Ramadan : modifier un client déjà inscrit
+Cobey : « on ne peut pas modifier les clients qui sont déjà enregistrés. Par exemple, les premiers clients n'ont pas d'adresse. Il faudrait qu'on puisse cliquer dessus pour pouvoir revalider leur adresse » ; « Ok vas-y fais-le ».
+- ramadan.js : le nom du client (avec ✏️) se touche → formulaire de l'inscription déjà rempli (téléphone, prénom, nom, adresse avec complétion, code postal → ville, nombre de fûts) → « Enregistrer » (`modifPar`, `modifParId`, `modifLe`).
+- Numéro déjà inscrit chez un autre client → refusé. Client déjà relié à une fiche de livraison/collecte (même numéro) → le téléphone ne peut plus changer (sinon le suivi des étapes se perd).
+- Testé : adresse ajoutée à un ancien inscrit, doublon refusé, téléphone bloqué pour un client « fût remis » ; balayage sans erreur.

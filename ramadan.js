@@ -129,7 +129,7 @@
       + '<div class="rm-l1"><button type="button" class="rm-rang' + (x.nb > 1 && !attente ? ' multi' : '') + '" data-rm-nb="' + esc(r.id) + '" title="Nombre de fûts">'
         + (attente ? '<small>ATTENTE</small><b>' + x.att + '</b>' + (x.nb > 1 ? '<small>' + x.nb + ' fûts</small>' : '')
           : x.nb > 1 ? '<small>' + x.nb + ' FÛTS</small><b>' + x.de + '-' + x.a + '</b><small>/ ' + NB_FUTS + '</small>'
-          : '<small>FÛT</small><b>' + x.a + '</b><small>/ ' + NB_FUTS + '</small>') + '</button><b class="rm-nom">' + esc(nomAff(r)) + '</b></div>'
+          : '<small>FÛT</small><b>' + x.a + '</b><small>/ ' + NB_FUTS + '</small>') + '</button><button type="button" class="rm-nom" data-rm-modif="' + esc(r.id) + '" title="Modifier le client">' + esc(nomAff(r)) + ' <i>✏️</i></button></div>'
       + '<div class="rm-tel">📞 ' + esc(r.tel || '—') + (adrAff(r) ? ' · 📍 ' + esc(adrAff(r)) : '') + '</div>'
       + '<div class="rm-etapes">' + ETAPES.map(function(x, i){ return '<span class="rm-st' + (i <= e ? ' on' : '') + '"><span class="rm-pt' + (i <= e ? ' on' : '') + '" title="' + esc(x.lib) + '">' + x.ico + '</span><small>' + MOTS[i] + '</small></span>'; }).join('<i></i>') + '</div>'
       + '<div class="rm-et e' + e + '">' + (attente ? '⏳ Liste d’attente : pas de fût pour l’instant' + (x.nb > 1 ? ' (' + x.nb + ' fûts demandés)' : '') : et.ico + ' ' + esc(et.lib)) + '</div>'
@@ -221,6 +221,43 @@
       toast(att ? '⏳ Inscrit en liste d’attente' : '🌙 Inscrit : ' + placeTxt(pl).replace(/^F/, 'f'));
     }).catch(function(e){ if(b){ b.disabled = false; b.textContent = 'Inscrire'; } toast('❌ Échec : ' + ((e && e.message) || 'refusé')); });
   }
+  // 11/12/2026 — Cobey : « on ne peut pas modifier les clients qui sont déjà enregistrés […] il faudrait qu'on puisse cliquer dessus pour revalider leur adresse ».
+  // Toucher le nom : le formulaire de l'inscription, déjà rempli.
+  function ouvrirModif(id){
+    var r = data[id]; if(!r) return;
+    var lie = etapeAuto(r) > 0;   // une fiche de livraison / collecte est reliée par le numéro : il ne doit plus changer
+    fenetre('<h2>✏️ Modifier · ' + esc(nomAff(r)) + '</h2>'
+      + champ('rm-tel', 'Téléphone *', 'tel', 'ex. 06 12 34 56 78')
+      + (lie ? '<div class="rm-aide">Le numéro relie ce client à sa fiche de livraison : il ne peut plus changer ici.</div>' : '')
+      + champ('rm-prenom', 'Prénom') + champ('rm-nom', 'Nom')
+      + champ('rm-adresse', 'Adresse', 'text', 'ex. 4 allée des Lilas') + champ('rm-cp', 'Code postal', 'text', 'ex. 77184') + champ('rm-ville', 'Ville', 'text', 'ex. Émerainville')
+      + champ('rm-nb', 'Nombre de fûts', 'number')
+      + (r.modifLe ? '<div class="rm-aide">Dernière modification par <b>' + esc(r.modifPar || '?') + '</b> le ' + esc(tsFr(r.modifLe)) + '</div>' : '')
+      + '<button type="button" class="rm-btn" id="rm-modif-ok">Enregistrer</button><button type="button" class="rm-btn g" id="rm-annul">Annuler</button>');
+    var mettre = function(i, v){ var e = $(i); if(e) e.value = v == null ? '' : String(v); };
+    mettre('rm-tel', r.tel); mettre('rm-prenom', r.prenom); mettre('rm-nom', r.nom); mettre('rm-adresse', r.adresse);
+    mettre('rm-cp', r.cp); mettre('rm-ville', r.villeFr || r.ville); mettre('rm-nb', nbDe(r));
+    try{ var nbi = $('rm-nb'); nbi.min = '1'; nbi.max = String(NB_FUTS); nbi.setAttribute('inputmode', 'numeric'); if(lie) $('rm-tel').disabled = true; }catch(e){}
+    try{ var cp = $('rm-cp'); cp.setAttribute('inputmode', 'numeric'); cp.maxLength = 5;
+      if(typeof window._depAdresseAutocompleteInit === 'function') window._depAdresseAutocompleteInit('rm', 'rm-adresse');
+      if(typeof window._depCpVilleInit === 'function') window._depCpVilleInit('rm'); }catch(e){ console.error('ramadan: adresse', e); }
+    $('rm-annul').onclick = fermer;
+    $('rm-modif-ok').onclick = function(){
+      if(!pret()){ toast('⚠️ Connexion indisponible, réessaie.'); return; }
+      var tel = lie ? r.tel : val('rm-tel');
+      if(chiffres(tel).length < 6){ toast('⚠️ Écris le numéro de téléphone.'); return; }
+      var deja = liste().filter(function(x){ return x.id !== id && memeTel(x.tel, tel); })[0];
+      if(deja){ toast('⚠️ Ce numéro est déjà inscrit (' + nomAff(deja) + ').'); return; }
+      var v = { tel: tel, prenom: val('rm-prenom'), nom: val('rm-nom'), adresse: val('rm-adresse'), cp: val('rm-cp'), villeFr: val('rm-ville'),
+        nbFuts: Math.max(1, Math.min(NB_FUTS, parseInt(val('rm-nb'), 10) || 1)) };
+      var change = Object.keys(v).some(function(k){ return String(v[k]) !== String(k === 'nbFuts' ? nbDe(r) : k === 'villeFr' ? (r.villeFr || r.ville || '') : (r[k] == null ? '' : r[k])); });
+      if(!change){ fermer(); return; }
+      var m = moi(), b = this; v.modifPar = m.nom; v.modifParId = m.id; v.modifLe = Date.now();
+      b.disabled = true; b.textContent = 'Enregistrement…';
+      ref(id).update(v).then(function(){ fermer(); toast('✅ ' + nomAff(Object.assign({}, r, v)) + ' modifié'); })
+        .catch(function(e){ b.disabled = false; b.textContent = 'Enregistrer'; toast('❌ Échec : ' + ((e && e.message) || 'refusé')); });
+    };
+  }
   function ouvrirNote(id){
     var r = data[id]; if(!r) return;
     fenetre('<h2>📝 Note · ' + esc(nomAff(r)) + '</h2>'
@@ -304,7 +341,8 @@
     if(e.target && e.target.id === 'rm-filtre'){ filtre = e.target.value; rendre(true); }
   });
   document.addEventListener('click', function(e){
-    var t = e.target.closest ? e.target.closest('#rm-nouveau,#rm-carte,[data-rm-f],[data-rm-etape],[data-rm-suppr],[data-rm-donner],[data-rm-partage],[data-rm-note],[data-rm-nb]') : null; if(!t) return;
+    var t = e.target.closest ? e.target.closest('#rm-nouveau,#rm-carte,[data-rm-f],[data-rm-etape],[data-rm-suppr],[data-rm-donner],[data-rm-partage],[data-rm-note],[data-rm-nb],[data-rm-modif]') : null; if(!t) return;
+    if(t.hasAttribute('data-rm-modif')) return ouvrirModif(t.getAttribute('data-rm-modif'));
     if(t.hasAttribute('data-rm-nb')) return ouvrirNb(t.getAttribute('data-rm-nb'));
     if(t.hasAttribute('data-rm-note')) return ouvrirNote(t.getAttribute('data-rm-note'));
     if(t.hasAttribute('data-rm-partage')) return partager(t.getAttribute('data-rm-partage'));
@@ -483,13 +521,14 @@
     + '.rmc-i{background:#546e7a;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);cursor:pointer;font-family:serif;font-style:italic}'
     + '.rmc-pop{font-size:12.5px;line-height:1.45;color:#333}.rmc-pop b{display:block;font-size:14px;color:#111;margin-bottom:2px}.rmc-par{font-size:11px;color:#888;margin-top:3px}'
     + '.rmc-sl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.rmc-sl button{border:1.5px solid #e0b088;background:#fff7ef;color:#a04800;border-radius:999px;padding:6px 10px;font:700 12.5px var(--font,inherit)}'
+    + '.rm-in:disabled{opacity:.55;background:#eee}'
     + '.rmc-pt.on{background:#1a7a40;transform:scale(1.15)}'
     + '.rmc-dep{background:#00c853;color:#003d00;border-radius:10px;padding:4px 10px;font-size:12px;font-weight:800;white-space:nowrap;border:2px solid #fff}'
     + '.rm-2b{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rm-2b .rm-nouveau{font-size:14px;padding:13px 8px}.rm-carte-b{background:#fff!important;color:#4a2f8f!important;box-shadow:inset 0 0 0 2px #4a2f8f}'
     + '.rm-nouveau{width:100%;padding:14px;border:0;border-radius:16px;background:#4a2f8f;color:#fff;font:800 15px var(--font,inherit);margin-bottom:12px;cursor:pointer}'
     + '.rm-select,#rm-filtre{display:block;width:100%;max-width:100%;margin:0 0 12px;font-weight:700;font-size:15px;padding:10px 12px}.rm-filtres{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.rm-filtres button{border:1.5px solid var(--border,#ddd);background:var(--white,#fff);color:var(--text,#222);border-radius:20px;padding:6px 11px;font:700 13px var(--font,inherit);cursor:pointer}.rm-filtres button.on{background:#4a2f8f;border-color:#4a2f8f;color:#fff}'
     + '.rm-carte{background:var(--white,#fff);border:1px solid var(--border,#e3e3e3);border-radius:18px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.05)}.rm-carte.att{opacity:.8;border-style:dashed}'
-    + '.rm-l1{display:flex;gap:12px;align-items:center;font-size:16px}.rm-nom{min-width:0}.rm-rang{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:54px;height:54px;background:#4a2f8f;color:#fff;font-weight:800;border-radius:14px;line-height:1;padding:0 4px}.rm-rang b{font-size:22px}.rm-rang small{font-size:9px;opacity:.85;letter-spacing:.04em}button.rm-rang{border:0;font-family:inherit;cursor:pointer}.rm-rang.multi{min-width:64px}.rm-rang.multi b{font-size:17px}.att .rm-rang{background:#e9e9e9;color:#555}'
+    + '.rm-l1{display:flex;gap:12px;align-items:center;font-size:16px}.rm-nom{min-width:0;flex:1;text-align:left;border:0;background:none;padding:4px 0;font:800 16px var(--font,inherit);color:inherit;cursor:pointer}.rm-nom i{font-style:normal;font-size:13px;opacity:.6}.rm-rang{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:54px;height:54px;background:#4a2f8f;color:#fff;font-weight:800;border-radius:14px;line-height:1;padding:0 4px}.rm-rang b{font-size:22px}.rm-rang small{font-size:9px;opacity:.85;letter-spacing:.04em}button.rm-rang{border:0;font-family:inherit;cursor:pointer}.rm-rang.multi{min-width:64px}.rm-rang.multi b{font-size:17px}.att .rm-rang{background:#e9e9e9;color:#555}'
     + '.rm-tel{font-size:13.5px;margin:4px 0 8px;color:var(--text2,#444)}'
     + '.rm-etapes{display:flex;align-items:flex-start;margin:6px 0 6px}.rm-st{display:flex;flex-direction:column;align-items:center;gap:3px;width:58px;flex:none}.rm-st small{font-size:10.5px;font-weight:700;color:var(--text3,#888);white-space:nowrap}.rm-st.on small{color:#4a2f8f}.rm-etapes i{flex:1;height:2px;background:var(--border,#ddd);margin:15px -10px 0}.rm-pt{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;background:#f1f1f1;filter:grayscale(1);opacity:.55}.rm-pt.on{background:#ede7fb;filter:none;opacity:1;box-shadow:0 0 0 2px #7a5cf0}'
     + '.rm-et{font-weight:800;font-size:13.5px;color:#4a2f8f}.rm-et.e3{color:#0a7a45}.att .rm-et{color:#888}'
