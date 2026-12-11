@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.162';
+var DEP_VERSION = 'v2.22.163';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -26026,14 +26026,21 @@ function _dtfValider(k){
 var _depCdOn = false, _depCdFuts = {}, _depCdGen = 0;
 function _depCdEst(id){ return String(id || '').indexOf('F:') === 0; }
 function _depCdBadge(m){
+  // Comme sur la carte des livraisons Ramadan : un rond avec le fût dedans (marron sans camion,
+  // couleur du camion sinon). Le numéro d'ordre, s'il y en a un, passe dans une petite pastille.
   try{
     if(!m || !m._depFut || !m._icon) return;
-    var rond = m._icon.firstElementChild; if(rond) rond.style.borderRadius = '9px';   // fût = carré arrondi, colis = rond
-    if(m._icon.querySelector('.dep-cd-b')) return;
-    var b = document.createElement('span'); b.className = 'dep-cd-b';
-    b.style.cssText = 'position:absolute;top:-10px;left:-10px;width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #8d5524;display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.35);';
-    b.innerHTML = '&#128738;&#65039;';
-    var cible = m._icon.firstElementChild || m._icon; cible.style.position = 'relative'; cible.appendChild(b);
+    var rond = m._icon.firstElementChild; if(!rond || rond.getAttribute('data-fut')) return;
+    var label = String(rond.textContent || '').trim();
+    rond.setAttribute('data-fut', '1');
+    rond.style.position = 'relative'; rond.style.fontSize = '18px';
+    rond.innerHTML = '&#128738;&#65039;';
+    if(/^\d+$/.test(label)){
+      var b = document.createElement('span'); b.className = 'dep-cd-b';
+      b.style.cssText = 'position:absolute;top:-10px;left:-10px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:10px;background:#fff;color:#222;border:2px solid ' + (rond.style.background || '#8d5524') + ';display:flex;align-items:center;justify-content:center;font:800 11px/1 sans-serif;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.35);';
+      b.textContent = label;
+      rond.appendChild(b);
+    }
   }catch(e){}
 }
 function _depCdBadges(){ try{ Object.keys(_mapMarkers || {}).forEach(function(id){ if(_depCdEst(id)) _depCdBadge(_mapMarkers[id]); }); }catch(e){} }
@@ -26143,7 +26150,7 @@ function _depCdBoutonMaj(n, sansAdr, enCours){
     leg = document.createElement('div'); leg.id = 'dep-cd-leg';
     leg.style.cssText = 'background:#f6ece4;color:#5a3412;padding:6px 14px;font-size:11.5px;font-weight:700;flex-shrink:0;display:flex;gap:12px;flex-wrap:wrap;align-items:center;';
     leg.innerHTML = '<span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#c0392b;vertical-align:-2px;"></span> Colis</span>'
-      + '<span><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:#8d5524;vertical-align:-2px;"></span> F&ucirc;t &#128738;&#65039;</span>'
+      + '<span><span style="display:inline-flex;width:18px;height:18px;border-radius:50%;background:#8d5524;align-items:center;justify-content:center;font-size:10px;vertical-align:-4px;">&#128738;&#65039;</span> F&ucirc;t</span>'
       + '<span style="font-weight:600;">rouge / marron = pas encore dans un camion</span>';
     filtres.parentNode.insertBefore(leg, filtres);
   } else if(!_depCdOn && leg) leg.remove();

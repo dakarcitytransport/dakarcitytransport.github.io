@@ -7907,3 +7907,8 @@ Cobey : « dans la carte, moi, je voulais qu'on ait des clients FUT et des clien
 Cobey (capture, 28 fûts affichés) : « Pas facile à distinguer entre les fûts et les colis niveau couleur ».
 - departs.js (DEP v2.22.162) : un fût sans camion est MARRON (colis : rouge) ; tous les fûts sont des CARRÉS arrondis (colis : ronds), y compris dans la couleur du camion et en sélection ; le petit 🛢️ reste. Légende quand les fûts sont affichés : « ● Colis ■ Fût 🛢️ · rouge / marron = pas encore dans un camion ».
 - Testé : test carte mêlée OK ; balayage sans erreur.
+
+## 11/12/2026 — v3.99.486 — Carte du dispatch : les fûts comme sur la carte des livraisons Ramadan
+Cobey (capture de la carte Ramadan) : « des clients fûts, c'est pas mieux de mettre comme ça, là, comme il y a sur la carte des livraisons, au lieu de ce que tu as mis ».
+- departs.js (DEP v2.22.163) : un client fût = un ROND avec le fût 🛢️ dedans (marron sans camion, couleur du camion sinon, orange en sélection) ; le numéro d'ordre passe dans une petite pastille blanche en haut à gauche. Plus de carré ni d'initiales pour les fûts. Légende mise à jour.
+- Testé : carte mêlée (affecter, filtres, sortir, cacher) OK ; balayage sans erreur.
