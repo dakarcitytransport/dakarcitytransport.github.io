@@ -7981,3 +7981,8 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 > « Les deux lignes sont identiques physiquement sur l'application, mais elles ne veulent pas dire la même chose… » puis « Ok vas-y change l'affichage »
 - Écran Fûts, sous les compteurs : chaque lot affiche maintenant « N libres · M réservés · X achetés » au lieu de « N / X »
   (réservés = achetés − libres).
+
+## 11/12/2026 — v3.99.493 (DEP v2.22.169) : onglet « Chez eux » sans les clients déjà ramassés
+> « Les clients qu'on a déjà ramassés, ils ne devraient plus être ici… Ça portera confusion. » puis « Ok vas-y supprime la section »
+- Écran Fûts > Chez eux : la section « Basculés en collecte ou partis » est supprimée. L'onglet ne montre que les clients
+  qui ont encore leur fût à la maison. Les clients ramassés se retrouvent dans leur collecte / container. Les chiffres du stock ne changent pas.

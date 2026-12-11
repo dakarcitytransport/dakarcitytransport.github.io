@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.168';
+var DEP_VERSION = 'v2.22.169';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -26601,7 +26601,6 @@ function depRenderFuts(){
   var aL = fiches.filter(function(o){ return _depEtatFut(o) === 'a_livrer'; });
   var aPlL = fiches.filter(function(o){ return _depEtatFut(o) === 'a_placer'; });
   var chezL = fiches.filter(function(o){ return _depEtatFut(o) === 'chez'; });
-  var apresL = fiches.filter(function(o){ return _depEtatFut(o) === 'collecte'; });
   // Clients inscrits sans journée : on les coche, on choisit la journée, on les place (Cobey, 17/11/2026).
   Object.keys(_depPlaceSel).forEach(function(i){ if(!aPlL.some(function(o){ return o.x.clientId === i; })) delete _depPlaceSel[i]; });
   var nSel = Object.keys(_depPlaceSel).length, joursOuv = _depLivraisonsActives().filter(function(k){ return k.statut !== 'terminee'; })
@@ -26618,7 +26617,7 @@ function depRenderFuts(){
     + (aL.length ? aL.map(carteFut).join('') : '<div class="dep-vide" style="padding:14px;">Aucun fût en transit (placé dans une journée, pas encore déposé).</div>');
   hChez += '<div class="dep-sec" style="border-top:none;padding-top:0;">&#127968; Chez les clients (' + chezL.length + ')</div>'
     + (chezL.length ? chezL.map(carteFut).join('') : '<div class="dep-vide" style="padding:16px;">Aucun f&ucirc;t chez un client pour l\'instant.</div>');
-  if(apresL.length) hChez += '<div class="dep-sec">&#128197; Bascul&eacute;s en collecte ou partis (' + apresL.length + ')</div>' + apresL.map(carteFut).join('');
+  // Les clients déjà ramassés (basculés en collecte ou partis) ne sont plus listés ici : on les retrouve dans leur collecte / container (Cobey, 11/12/2026).
 
   if(archLivs.length) hLiv += '<div style="text-align:center;font-size:12px;color:#888;padding:14px 10px;">&#128230; ' + archLivs.length + ' journ&eacute;e' + (archLivs.length > 1 ? 's' : '') + ' archiv&eacute;e' + (archLivs.length > 1 ? 's' : '') + ' : voir <b>Archives</b> &rsaquo; Livraisons de f&ucirc;ts.</div>';
   // Trois onglets, dans l'ordre du travail : Clients (à placer) → Livraisons (journées + en transit) → Chez les clients (Cobey, 18/11/2026).
