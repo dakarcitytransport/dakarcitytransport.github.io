@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.164';
+var DEP_VERSION = 'v2.22.165';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25434,6 +25434,28 @@ function _depEcrireLivraison(id){
   var u = {};
   u['dct/clients/' + id] = window.clientsLiv[id] || null;
   u['dct/dispatch/' + id] = window.dispatchLiv[id] || null;
+  // 11/12/2026 — Cobey : « dans le camion d'Issyaka on voit que les clients fûts et le camion
+  // d'Abdoulaye on voit rien du tout ». Les colis affectés juste avant (carte du dispatch) partent
+  // en différé (sauvegarderFirebase) ; l'écriture des fûts, immédiate, faisait revenir la base dans
+  // le téléphone AVANT ce départ, et la fusion remplaçait les camions locaux par ceux de la base :
+  // les colis affectés étaient perdus. On envoie donc dans la MÊME écriture ce que ce téléphone a
+  // changé dans les collectes et pas encore envoyé.
+  try{
+    var bs = window._baseSync, ex = {};
+    (window.collectes || []).forEach(function(c){ if(c && c.id) ex[c.id] = true; });
+    if(bs && bs.dispatch && bs.clients){
+      Object.keys(window.dispatchParCollecte || {}).forEach(function(cid){
+        if(!ex[cid] || String(cid).indexOf('liv_') === 0 || cid === id) return;
+        var js = JSON.stringify(window.dispatchParCollecte[cid]);
+        if(js !== bs.dispatch[cid]){ u['dct/dispatch/' + cid] = window.dispatchParCollecte[cid]; bs.dispatch[cid] = js; }
+      });
+      Object.keys(window.clientsParCollecte || {}).forEach(function(cid){
+        if(!ex[cid] || String(cid).indexOf('liv_') === 0 || cid === id) return;
+        var js = JSON.stringify(window.clientsParCollecte[cid]);
+        if(js !== bs.clients[cid]){ try{ if(typeof window._prevuAvantEcriture === 'function') window._prevuAvantEcriture(cid, bs.clients[cid]); }catch(e){} u['dct/clients/' + cid] = window.clientsParCollecte[cid]; bs.clients[cid] = js; }
+      });
+    }
+  }catch(eF){ console.error('livraison: envoi des collectes en attente', eF); }
   window._lastWriteTime = Date.now();
   db.ref().update(u).catch(function(e){ console.error('livraison: écriture', e); });
   db.ref('dct/collectes').transaction(function(distant){ return _fusionnerListeCollectes(distant, _depListeComplete(), {}); });

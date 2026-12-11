@@ -7927,3 +7927,17 @@ Cobey : « Dans tous les cas on veut recommencer la dispatch ».
 - departs.js (DEP v2.22.164) : `_depTourneeLiberer(col, k)`. Supprimer un camion de collecte → ses fûts (camion « L<clé> » de la livraison du jour) redeviennent « en attente » (fiches du jour sans camion) ; les fûts déjà livrés restent. Créer un camion qui reprend une clé (T01…) dont l'ancien camion a été supprimé (même sur un autre téléphone) → les fûts de l'ancien sont d'abord remis en attente : le nouveau camion part vide. Message « 🛢️ n fûts … remis en attente ».
 - Cas réel : les 11 fûts de « Issyaka + Eric » (LT01) seront remis en attente à la création du premier nouveau camion.
 - Testé : suppression → fûts en attente ; nouveau camion vide ; camion supprimé ailleurs puis nouveau camion → fûts libérés ; balayage sans erreur.
+
+## 11/12/2026 — v3.99.489 — Dispatch mêlée : les colis affectés étaient perdus
+Cobey : « Abdoulaye a fait la dispatch à l'instant, alors dans le camion d'Issyaka on voit que les clients fûts et le camion d'Abdoulaye on voit rien du tout ».
+- Ce que montre la base (lecture seule) :
+  - Abdoulaye a affecté, à 20:14 et 20:15, des colis et 11 fûts.
+  - Les fûts sont bien enregistrés : livraison liv_1797019022710, camion LT01, 11 fûts.
+  - La collecte (col_1795956067793) a ses camions T01 « Issyaka + Eric » et T02 « Abdoulaye », mais 0 colis affecté.
+- Cause :
+  - Les colis partent en différé (`sauvegarderFirebase`, envoi groupé). L'écriture des fûts part tout de suite.
+  - La base revenait donc dans le téléphone AVANT l'envoi des colis.
+  - La fusion (ancienne) remplace alors les camions locaux par ceux de la base : les colis affectés étaient effacés avant d'être envoyés.
+- departs.js (DEP v2.22.165) : `_depEcrireLivraison` envoie dans la MÊME écriture ce que le téléphone a changé dans les collectes (camions et clients) et pas encore envoyé (`_baseSync`).
+- Testé : affectation mêlée → la collecte est écrite en même temps que les fûts ; tests tournée, libération et balayage OK.
+- À refaire par l'équipe : réaffecter les colis du 13/12. Les 11 fûts sont déjà dans « Issyaka + Eric ».
