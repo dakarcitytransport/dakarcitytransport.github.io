@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.165';
+var DEP_VERSION = 'v2.22.166';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25723,6 +25723,7 @@ function _depPlacerFutsJour(label, clients, opts){
   if(opts.truckName) T.name = opts.truckName;
   // ordre de passage : le plus proche à chaque fois, en partant d'Émerainville
   var ordre = [], pos = { lat: 48.7739, lng: 2.6158 }, rest = places.slice();
+  if(opts.garderOrdre){ ordre = rest.map(function(p){ return p.id; }); rest = []; }   // carte du dispatch : l'ordre où on a touché les clients
   while(rest.length){
     var best = 0, bd = Infinity;
     rest.forEach(function(p, i){ var d = (p.lat && p.lng) ? Math.pow(p.lat - pos.lat, 2) + Math.pow((p.lng - pos.lng) * 0.66, 2) : 1e9 + i; if(d < bd){ bd = d; best = i; } });
@@ -25772,12 +25773,23 @@ function _depTourneeHeureMin(h){ var m = /^(\d{1,2})\D(\d{2})$/.exec(String(h ||
 function _depTourneeHeureTxt(min){ min = Math.max(0, Math.min(23 * 60 + 59, min)); return String(Math.floor(min / 60)).padStart(2, '0') + 'h' + String(min % 60).padStart(2, '0'); }
 // Ordre de passage mêlé : les heures d'abord (collecte et fûts ensemble), puis ceux sans heure (collecte, puis fûts).
 function _depTourneeOrdre(k){
+  // Sans heure : l'ordre où on a choisi les clients sur la carte — chaque fût est rangé juste après le
+  // colis touché avant lui (T.apres[fût] = id du colis, '' = en tête) ; fûts sans repère : à la fin.
+  // Les arrêts qui ont une heure passent d'abord, classés par heure (comme avant).
   var tk = (getTrucks() || {})[k]; if(!tk) return [];
   var cls = getClients() || {}, hours = tk.hours || {};
-  var C = (tk.clients || []).filter(function(id){ return cls[id]; }).map(function(id, i){ return { t: 'c', id: id, h: hours[id] || '', o: i }; });
-  var F = _depTourneeFuts(k);
-  var Fx = F ? F.ids.map(function(id, i){ return { t: 'f', id: id, h: (F.T.hours || {})[id] || '', o: 1000 + i }; }) : [];
-  return C.concat(Fx).sort(function(a, b){
+  var C = (tk.clients || []).filter(function(id){ return cls[id]; });
+  var F = _depTourneeFuts(k), apres = (F && F.T.apres) || {}, fh = (F && F.T.hours) || {};
+  var base = [], fin = [], tete = [], par = {};
+  if(F) F.ids.forEach(function(id){
+    var a = apres[id], x = { t: 'f', id: id, h: fh[id] || '' };
+    if(a === '') tete.push(x); else if(a && C.indexOf(a) !== -1) (par[a] = par[a] || []).push(x); else fin.push(x);
+  });
+  base = tete.slice();
+  C.forEach(function(id){ base.push({ t: 'c', id: id, h: hours[id] || '' }); (par[id] || []).forEach(function(x){ base.push(x); }); });
+  base = base.concat(fin);
+  base.forEach(function(x, i){ x.o = i; });
+  return base.sort(function(a, b){
     if(a.h && b.h) return a.h.localeCompare(b.h) || a.o - b.o;
     if(a.h) return -1; if(b.h) return 1;
     return a.o - b.o;
@@ -26038,7 +26050,7 @@ function _dtfMaj(){
 }
 // Place des fûts choisis (sel : candidats avec lat/lng) dans la tournée du camion k ; heure proposée =
 // 10 min après l'arrêt colis le plus proche qui a une heure (arrets : [{t:'c', lat, lng, h}]).
-function _depTourneePlacer(k, sel, arrets){
+function _depTourneePlacer(k, sel, arrets, opts2){
   var col = _depTourneeCollecte(), tk = (getTrucks() || {})[k]; if(!col || !tk || !sel.length) return null;
   arrets = (arrets || []).filter(function(x){ return x.t === 'c' && x.lat && x.h; });
   sel.forEach(function(x){
@@ -26047,13 +26059,17 @@ function _depTourneePlacer(k, sel, arrets){
     var mn = best ? _depTourneeHeureMin(best.h) : -1; if(mn >= 0) x.heure = _depTourneeHeureTxt(mn + 10);
   });
   var cl = sel.map(function(x){ return { prenom: x.prenom || '', nom: x.nomP || '', tel: x.tel, adresse: x.adresse, cp: x.cp, ville: x.ville, nb: x.nb, lat: x.lat, lng: x.lng, fiche: x.fiche || '', dansLiv: !!x.dansLiv, heure: x.heure }; });
-  var r = _depPlacerFutsJour(col.date, cl, { truckKey: 'L' + k, truckName: tk.name, color: tk.color || getTc(k).bar });
+  sel.forEach(function(x, i){ if(cl[i]) cl[i].apres = x.apres; });
+  var r = _depPlacerFutsJour(col.date, cl, { truckKey: 'L' + k, truckName: tk.name, color: tk.color || getTc(k).bar, garderOrdre: !!opts2 && !!opts2.garderOrdre });
   if(!r) return null;
   var T = window.dispatchLiv[r.id].trucks[r.k]; if(!T.hours) T.hours = {};
+  if(!T.apres || typeof T.apres !== 'object') T.apres = {};
   var u = {};
   r.ids.forEach(function(cid){ var x = cl.filter(function(z){ return z.fiche === cid; })[0] || null;
     if(!x){ var fi = window.clientsLiv[r.id][cid]; x = cl.filter(function(z){ return !z.fiche && fi && String(z.tel) === String(fi.tel); })[0]; }
-    if(x && x.heure && !T.hours[cid]){ T.hours[cid] = x.heure; u['dct/dispatch/' + r.id + '/trucks/' + r.k + '/hours/' + cid] = x.heure; } });
+    if(x && x.heure && !T.hours[cid]){ T.hours[cid] = x.heure; u['dct/dispatch/' + r.id + '/trucks/' + r.k + '/hours/' + cid] = x.heure; }
+    if(x && x.apres !== undefined){ T.apres[cid] = x.apres || ''; u['dct/dispatch/' + r.id + '/trucks/' + r.k + '/apres/' + cid] = x.apres || ''; }
+    else if(T.apres[cid] !== undefined){ delete T.apres[cid]; u['dct/dispatch/' + r.id + '/trucks/' + r.k + '/apres/' + cid] = null; } });
   if(Object.keys(u).length){ try{ db.ref().update(u); }catch(e){} }
   try{ depActivite('&#128738;&#65039;', 'a ajout&eacute; ' + r.ids.length + ' livraison' + (r.ids.length > 1 ? 's' : '') + ' de f&ucirc;ts (' + r.nbFuts + ' f&ucirc;t' + (r.nbFuts > 1 ? 's' : '') + ') &agrave; la tourn&eacute;e du camion <strong>' + esc(tk.name || '') + '</strong> &middot; ' + esc(col.date || '')); }catch(e){}
   return r;
@@ -26254,12 +26270,20 @@ function _depCdAffecter(origV){
   if(!selF.length) return origV();
   if(!k) return origV();   // message habituel « Choisissez un camion »
   var selC = _mapSelection.filter(function(s){ return !_depCdEst(s.id); });
-  var fut = selF.map(function(s){ return (_depCdFuts[s.id] || {}).x; }).filter(Boolean);
+  // Repère de chaque fût : le colis touché juste avant lui (ou le dernier colis déjà dans le camion).
+  var tk0 = (getTrucks() || {})[k] || {}, idsC = selC.map(function(s){ return s.id; });
+  var dernier = ((tk0.clients || []).filter(function(id){ return idsC.indexOf(id) === -1; }).slice(-1)[0]) || '';
+  var fut = [];
+  _mapSelection.forEach(function(s){
+    if(!_depCdEst(s.id)){ dernier = s.id; return; }
+    var x = (_depCdFuts[s.id] || {}).x; if(!x) return;
+    x.apres = dernier; fut.push(x);
+  });
   if(selC.length){ _mapSelection = selC; origV(); }
   else { _mapSelection = []; _updateSelectionUI(); }
   var arrets = [], tk = (getTrucks() || {})[k] || {};
   (tk.clients || []).forEach(function(id){ var m = _mapMarkers[id], h = (tk.hours || {})[id]; if(m && h){ var p = m.getLatLng(); arrets.push({ t: 'c', lat: p.lat, lng: p.lng, h: h }); } });
-  var r = _depTourneePlacer(k, fut, arrets);
+  var r = _depTourneePlacer(k, fut, arrets, { garderOrdre: true });
   if(r) toast('✅ ' + (selC.length ? selC.length + ' colis + ' : '') + r.ids.length + ' fût' + (r.ids.length > 1 ? 's' : '') + ' → ' + (tk.name || k));
   if(selEl && selEl.value !== k){ try{ selEl.value = k; }catch(e){} }
   _depCdAfficher();   // redessine les fûts (les nouvelles fiches ont un nouvel identifiant)

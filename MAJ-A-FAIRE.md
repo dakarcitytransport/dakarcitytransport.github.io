@@ -7941,3 +7941,17 @@ Cobey : « Abdoulaye a fait la dispatch à l'instant, alors dans le camion d'Iss
 - departs.js (DEP v2.22.165) : `_depEcrireLivraison` envoie dans la MÊME écriture ce que le téléphone a changé dans les collectes (camions et clients) et pas encore envoyé (`_baseSync`).
 - Testé : affectation mêlée → la collecte est écrite en même temps que les fûts ; tests tournée, libération et balayage OK.
 - À refaire par l'équipe : réaffecter les colis du 13/12. Les 11 fûts sont déjà dans « Issyaka + Eric ».
+
+## 11/12/2026 — v3.99.490 — Tournée mêlée : l'ordre suit l'ordre où on a touché les clients
+Cobey (capture du trajet du camion « Abdoulaye ») : « Abdoulaye a fait un camion, mais tout a été mélangé, l'ordre n'est pas bon ».
+- Ce que montre la base : l'enregistrement est bon depuis v3.99.489.
+  - Camion T02 « Abdoulaye » : 2 colis.
+  - Camion LT02 de la livraison : 13 fûts, sans heure.
+- Cause : sans heure, la tournée mettait tous les colis d'abord, puis les fûts (rangés au plus proche depuis Émerainville). L'ordre de sélection sur la carte était perdu.
+- departs.js (DEP v2.22.166) :
+  - Depuis la carte du dispatch, les fûts gardent l'ordre de sélection (`garderOrdre`).
+  - Chaque fût retient le colis touché juste avant lui (`trucks/L<k>/apres/<fiche>`, '' = en tête).
+  - `_depTourneeOrdre` les range juste après ce colis. Les arrêts avec une heure passent toujours d'abord, par heure.
+  - Feuille de route, carte du trajet et carte du dispatch suivent cet ordre.
+- Testé : sélection fût, colis, fût → tournée « … colis existants > fût > colis > fût » ; tests tournée, libération, écriture et balayage OK.
+- Camion d'Abdoulaye : à refaire (supprimer le camion → les 13 fûts repassent en attente → recréer → toucher colis et fûts dans l'ordre voulu).
