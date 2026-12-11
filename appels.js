@@ -26,6 +26,7 @@
 (function(){
   'use strict';
   var WORKER = 'https://dct-notifications.eric-koy77.workers.dev';
+  var RELANCE_MS = 5000;   // 11/12/2026 — Cobey : « pas un moyen de faire sonner quand l'appli est fermée ? » → la notification est renvoyée toutes les 5 s
   var SONNE_MS = 60000;   // 60 s (12/12/2026) : laisse le temps de toucher la notification et de se connecter
   var ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
   var MAX_CONF = 4;
@@ -126,6 +127,12 @@
         db().ref().update(u);
         invites.forEach(function(m){ try{ db().ref('dct_appel_sonne/' + m + '/' + id).onDisconnect().remove(); }catch(e){} });
         notifierAppel(a, false);
+        // Appli fermée chez l'autre : la même notification (même sujet → elle remplace la précédente) repart toutes les 5 s et refait le son,
+        // jusqu'à la réponse, le refus, la fin de la sonnerie ou le raccroché.
+        a.tRelance = setInterval(function(){
+          if(appel !== a || Date.now() >= a.finSonne - 1000 || (a.rejoint && !a.groupe)){ clearInterval(a.tRelance); return; }
+          notifierAppel(a, false, true);
+        }, RELANCE_MS);
         a.tSonne = setTimeout(function(){ finSonnerie(a); }, SONNE_MS);
         a.finSonne = Date.now() + SONNE_MS; majStatut();   // compte à rebours affiché (12/12/2026)
         connecter(a);
@@ -134,11 +141,11 @@
   }
 
   // Notification sur le téléphone de ceux qui n'ont pas l'appli ouverte (envoyée tout de suite).
-  function notifierAppel(a, manque){
+  function notifierAppel(a, manque, relance){
     var A = api(); if(!A) return;
     try{
       var cibles = (a.invites || []).filter(function(m){ return manque || !A.enLigne(m); });
-      if(manque){ var p = a.parts || {}; cibles = cibles.filter(function(m){ return !p[m]; }); }
+      if(manque || relance){ var p = a.parts || {}; cibles = cibles.filter(function(m){ return !p[m]; }); }
       if(!cibles.length) return;
       var nom = A.nomDe(moi()), quoi = a.video ? 'vidéo' : 'audio';
       var titre = manque ? '📵 Appel manqué de ' + nom : (a.groupe ? (a.video ? '🎥 ' : '📞 ') + nom + ' lance une conférence' : (a.video ? '🎥 ' : '📞 ') + nom + ' t’appelle');

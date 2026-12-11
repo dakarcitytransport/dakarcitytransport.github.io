@@ -7859,3 +7859,9 @@ Cobey : « dans les collectes, on a un petit i à côté de chaque point. Tu peu
 Cobey : « c'est mieux de le retirer, parce que même si on va faire une livraison d'un seul client, on le fera dans une tournée de livraison ».
 - ramadan.js : le bouton disparaît des cartes clients. Un seul chemin : « 🗺️ Carte des livraisons » → sélection → journée + camion. Les clients déjà « À placer » restent sur la carte.
 - Testé : compteur et carte des livraisons inchangés ; balayage sans erreur.
+
+## 11/12/2026 — v3.99.478 — Appels : la notification « t'appelle » est renvoyée toutes les 5 s
+Cobey : « quand j'appelle un collaborateur via l'application, il reçoit juste une notif ou ça sonne ? » ; « Pas un moyen de faire sonner quand l'appli est fermée ? » ; « Il y a possibilité d'envoyer plus de notifications ? » ; « Ok vas-y fais-le ».
+- appels.js : pendant que ça sonne, la notification part toutes les 5 s (`RELANCE_MS`) vers ceux qui n'ont pas l'appli ouverte et n'ont pas rejoint ; même sujet `appel-<id>` → elle remplace la précédente (renotify : le son repart). Arrêt à la réponse (appel à deux), au refus, au raccroché ou à la fin des 60 s.
+- Un site ne peut pas faire sonner un iPhone fermé comme un vrai appel : c'est le son des notifications, répété. À vérifier sur de vrais iPhone (Apple peut freiner des envois rapprochés ; sinon espacer à 8 s).
+- Testé : 3 relances en 16 s, un seul sujet, 0 après le raccroché ; test complet des appels sans erreur ; balayage sans erreur.
