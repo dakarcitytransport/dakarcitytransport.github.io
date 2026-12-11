@@ -7955,3 +7955,24 @@ Cobey (capture du trajet du camion « Abdoulaye ») : « Abdoulaye a fait un cam
   - Feuille de route, carte du trajet et carte du dispatch suivent cet ordre.
 - Testé : sélection fût, colis, fût → tournée « … colis existants > fût > colis > fût » ; tests tournée, libération, écriture et balayage OK.
 - Camion d'Abdoulaye : à refaire (supprimer le camion → les 13 fûts repassent en attente → recréer → toucher colis et fûts dans l'ordre voulu).
+
+## 11/12/2026 — v3.99.491 — Onglet Dispatch : les fûts dans la carte du camion + simulation complète du jour J
+Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquement les clients colis, pas fûts » ; « fais-le et fais aussi un test, une simulation comme si on était le jour de la collecte et livraison, quand on valide, voir si tout le monde va bien à la finalité de son parcours… un client fût va bien là où il doit aller et un client collecte, son colis va bien dans le conteneur ».
+- Base (lecture seule) : camion « Issyaka » = 2 colis (collecte) + 3 fûts (livraison LT01, ordre enregistré).
+- departs.js (DEP v2.22.167), `_depDispatchFutsCartes` (après renderDispatchTab) :
+  - compteur « 2 colis + 3 fûts » ;
+  - liste dans l'ordre de la tournée, fûts en marron avec 🛢️ ;
+  - « Prochain » colis ou fût ;
+  - « Voir les N arrêts ».
+  - Prévu / Ramasse restent ceux des colis.
+- Simulation de bout en bout (faux Firebase, vrais écrans) :
+  - dispatch sur la carte (fût, colis, fût) ;
+  - carte de l'onglet Dispatch « 4 colis + 2 fûts » ;
+  - feuille de route 1 → 6 dans l'ordre.
+  - Chaque arrêt est validé par le vrai parcours : écran Valider (photo, container « Chargement DKR 20/12 » proposé), confirmation du prix, facture, « Valider la facture ».
+  - Après chaque arrêt, retour au camion de la collecte.
+- Résultats de la simulation :
+  - Colis : validés dans le camion, rattachés au container, photo, comptés dans le container (4 clients, 7 colis).
+  - Fûts : livrés dans la livraison (LT01), argent rattaché au même container. Ils ne sont pas dans la collecte ni dans la liste / les comptes du container, comme le veut la règle du 21/11.
+  - Écran Fûts : « Chez eux 2 ». Ramadan : la cliente livrée n'est plus « à livrer ».
+  - Camion : « 4/4 clients · 🛢️ 2/2 fûts livrés ». Balayage sans erreur.

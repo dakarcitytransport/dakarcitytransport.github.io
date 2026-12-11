@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.166';
+var DEP_VERSION = 'v2.22.167';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -20017,6 +20017,7 @@ function greffer(){
     var origRenderDispatchTab = window.renderDispatchTab;
     window.renderDispatchTab = function(){
       origRenderDispatchTab.apply(this, arguments);
+      try{ _depDispatchFutsCartes(); }catch(e){ console.error('departs: fûts dans les cartes camion', e); }
       try{ _depAjouterBoutonCamionExterne(); }catch(e){ console.error('departs: bouton chauffeur externe', e); }
       try{ _depAfficherSectionExterne(); }catch(e){ console.error('departs: section chauffeurs externes', e); }
       try{ _depInjecterEncaisseGlobalDispatch(); }catch(e){ console.error('departs: encaissé global dispatch', e); }
@@ -26261,6 +26262,53 @@ function _depTourneeLiberer(col, k){
   else { T.clients = cl.filter(function(id){ return v.indexOf(id) !== -1; }); if(T.hours) Object.keys(T.hours).forEach(function(id){ if(v.indexOf(id) === -1) delete T.hours[id]; }); }
   try{ _depEcrireLivraison(L.id); }catch(e){ console.error('tournée : libérer fûts', e); }
   return n;
+}
+// 11/12/2026 — Onglet Dispatch, carte de chaque camion : les fûts de la tournée combinée comptent et
+// s'affichent (compteur « 2 colis + 3 fûts », liste dans l'ordre de la tournée avec 🛢️, « Prochain »).
+// Prévu / Ramasse restent ceux des colis.
+function _depDispatchFutsCartes(){
+  var container = $('collecte-content'); if(!container) return;
+  var trks = getTrucks() || {}, cles = Object.keys(trks), cartes = container.querySelectorAll('.truck-card');
+  var cls = getClients() || {};
+  cles.forEach(function(k, i){
+    var F = null; try{ F = _depTourneeFuts(k); }catch(e){}
+    if(!F || !F.ids.length) return;
+    var carte = cartes[i]; if(!carte) return;
+    var tk = trks[k], nbC = (tk.clients || []).length, nbF = F.ids.length;
+    var faitsC = [].concat(tk.validated || [], tk.refused || [], tk.cancelled || [], tk.reported || []);
+    var ordre = _depTourneeOrdre(k), prochain = null, lignes = '', pills = '';
+    ordre.forEach(function(x){
+      if(x.t === 'c'){
+        var c = cls[x.id]; if(!c) return;
+        var fait = faitsC.indexOf(x.id) !== -1;
+        if(!fait && !prochain) prochain = { nom: c.name, h: x.h };
+        lignes += '<div class="cam-r"><span class="cam-h">' + (x.h || '--h--') + '</span>' + esc(c.name || '') + (fait ? ' \u2705' : '') + '</div>';
+      } else {
+        var f = F.cl[x.id]; if(!f) return;
+        var livre = F.valides.indexOf(x.id) !== -1;
+        if(!livre && !prochain) prochain = { nom: '\ud83d\udee2\ufe0f ' + (f.name || ''), h: x.h };
+        lignes += '<div class="cam-r dep-cam-fut" style="color:#8d5524;"><span class="cam-h">' + (x.h || '--h--') + '</span>\ud83d\udee2\ufe0f ' + esc(f.name || '') + (livre ? ' \u2705' : '') + '</div>';
+        pills += '<span class="truck-pill-item" style="background:' + (livre ? '#d4f0e0' : '#f6ece4') + ';color:' + (livre ? '#006b2d' : '#8d5524') + ';border-color:#8d5524;">\ud83d\udee2\ufe0f ' + esc(f.name || '') + (x.h ? ' · ' + x.h : '') + (livre ? ' \u2705' : '') + '</span>';
+      }
+    });
+    var cnt = carte.querySelector('.truck-count');
+    if(cnt) cnt.textContent = (nbC ? nbC + ' colis + ' : '') + nbF + ' f\u00fbt' + (nbF > 1 ? 's' : '');
+    var pw = carte.querySelector('.truck-pills-wrap');
+    if(pw){ if(!nbC) pw.innerHTML = ''; pw.insertAdjacentHTML('beforeend', pills); }
+    var nextHtml = prochain ? '\u279c Prochain : <b>' + esc(prochain.nom) + (prochain.h ? ' \u00b7 ' + prochain.h : '') + '</b>' : '\u2713 <b>Tourn\u00e9e termin\u00e9e</b>';
+    var nx = carte.querySelector('.cam-next');
+    if(nx) nx.innerHTML = nextHtml;
+    else { nx = document.createElement('div'); nx.className = 'cam-next'; nx.innerHTML = nextHtml; carte.appendChild(nx); }
+    var n = nbC + nbF, lst = carte.querySelector('.cam-list'), tg = carte.querySelector('.cam-toggle');
+    if(!lst){ lst = document.createElement('div'); lst.className = 'cam-list'; carte.appendChild(lst); }
+    lst.innerHTML = lignes;
+    if(!tg){
+      tg = document.createElement('div'); tg.className = 'cam-toggle'; carte.appendChild(tg);
+      tg.onclick = function(e){ e.stopPropagation(); var ouvert = carte.classList.contains('ouvert'); document.querySelectorAll('.truck-card.ouvert').forEach(function(x){ x.classList.remove('ouvert'); }); if(!ouvert) carte.classList.add('ouvert'); };
+    }
+    tg.setAttribute('data-n', n);
+    tg.innerHTML = '<span class="cam-t-o">Voir les ' + n + ' arr\u00eats \u25be</span><span class="cam-t-f">Masquer la liste \u25b4</span>';
+  });
 }
 window._depCdInfo = function(id){ return _depCdFuts[id] || null; };
 // « Affecter » avec des fûts dans la sélection.
