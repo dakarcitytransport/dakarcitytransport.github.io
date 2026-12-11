@@ -7912,3 +7912,12 @@ Cobey (capture, 28 fûts affichés) : « Pas facile à distinguer entre les fût
 Cobey (capture de la carte Ramadan) : « des clients fûts, c'est pas mieux de mettre comme ça, là, comme il y a sur la carte des livraisons, au lieu de ce que tu as mis ».
 - departs.js (DEP v2.22.163) : un client fût = un ROND avec le fût 🛢️ dedans (marron sans camion, couleur du camion sinon, orange en sélection) ; le numéro d'ordre passe dans une petite pastille blanche en haut à gauche. Plus de carré ni d'initiales pour les fûts. Légende mise à jour.
 - Testé : carte mêlée (affecter, filtres, sortir, cacher) OK ; balayage sans erreur.
+
+## 11/12/2026 — v3.99.487 — Camions supprimés encore visibles chez les autres (et réécrits dans la base)
+Cobey : « On est en train de faire la dispatch, y a eu des bugs, du coup j'ai supprimé les camions, mais les autres collaborateurs voient encore les camions, vérifie ».
+- Vérifié dans la base (lecture seule) : la collecte du 13/12 (col_1795956067793) n'a plus aucun camion. La livraison de fûts du 13/12 (liv_1797019022710) a encore son camion LT01 « Issyaka + Eric » avec 11 fûts (16 fiches).
+- Cause (ancienne) : la synchronisation ne faisait qu'AJOUTER. Un camion supprimé, ou tout le dispatch d'une collecte, restait dans la mémoire et le localStorage des autres téléphones, même après réouverture. Au geste suivant, ces téléphones pouvaient le réécrire dans la base.
+- dct-app.html : `_dctOublierSupprimes(remote, strict)`.
+  - Au chargement (strict), la base fait foi.
+  - En temps réel, on retire ce qui était déjà synchronisé (`_baseSync`) et a disparu de la base. Un camion tout juste créé sur le téléphone et pas encore envoyé est gardé. Les livraisons `liv_` ne sont pas touchées.
+- Testé : camion supprimé ailleurs retiré, camion créé localement gardé, dispatch supprimé vidé, chargement strict, livraison intacte ; carte mêlée et tournée OK ; balayage sans erreur.

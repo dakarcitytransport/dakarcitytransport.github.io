@@ -72,7 +72,7 @@ if(/[?&]facture=/.test(location.search)){
 (function(){ try{ var t=localStorage.getItem('dct_look_test'), c=localStorage.getItem('dct_look_cache'), v=(t==='v1'||t==='v2')?t:c;
   var h=document.documentElement; if(v==='v2') h.classList.add('look-v2'); h.setAttribute('data-mode', localStorage.getItem('dct_look_mode')||'auto'); }catch(e){} })();
 </script>
-<link rel="stylesheet" href="look-v2.css?v=3.99.486">
+<link rel="stylesheet" href="look-v2.css?v=3.99.487">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -1882,8 +1882,9 @@ function ecouterChangements(){
           });
           dispatchParCollecte[colId] = d;
         });
-        localStorage.setItem('dct_v3_dispatch', JSON.stringify(dispatchParCollecte));
       }
+      try{ _dctOublierSupprimes(dataInit.dispatch, true); }catch(e){}
+      localStorage.setItem('dct_v3_dispatch', JSON.stringify(dispatchParCollecte));
       try{ if(window._depSeparerLivraisons) window._depSeparerLivraisons(); }catch(e){}   // les livraisons de fûts sont rangées à part (departs.js)
       _noterBaseSync(dataInit, false);
       if(colsN().length){
@@ -1998,6 +1999,7 @@ function ecouterChangements(){
         }
       });
     }
+    try{ _dctOublierSupprimes(data.dispatch); }catch(e){ console.error('oubli camions supprimés', e); }
     try{ if(window._depSeparerLivraisons) window._depSeparerLivraisons(); }catch(e){}   // les livraisons de fûts sont rangées à part (departs.js)
     // Toujours mettre à jour dctContacts, même si null (contact supprimé)
     if(data.contacts && typeof data.contacts==='object'){
@@ -2036,6 +2038,28 @@ function ecouterChangements(){
 // v3.78.0 : la dernière photo des données déjà traitées — voir le garde
 // en tête du listener ci-dessus.
 var _dctEmpreinteSync = '';
+// v3.99.487 — Cobey, 11/12/2026 : « j'ai supprimé les camions, mais les autres collaborateurs voient
+// encore les camions ». La fusion ne faisait qu'AJOUTER : un camion (ou tout le dispatch d'une
+// collecte) supprimé dans la base restait dans la mémoire des autres téléphones (et dans leur
+// localStorage), qui pouvaient même le réécrire dans la base au geste suivant. La base fait foi :
+// ce qui n'y est plus est retiré ici. (Les écritures en attente du téléphone lui-même sont déjà
+// incluses dans ce que Firebase renvoie : rien de local n'est perdu.)
+// strict (chargement de départ) : la base fait foi pour tout. Sinon (temps réel) : on ne retire que
+// ce qui était déjà synchronisé (_baseSync) et a disparu de la base — un camion tout juste créé sur
+// ce téléphone, pas encore envoyé (envoi groupé), n'est pas touché.
+function _dctOublierSupprimes(remoteDispatch, strict){
+  remoteDispatch = (remoteDispatch && typeof remoteDispatch === 'object') ? remoteDispatch : {};
+  Object.keys(dispatchParCollecte).forEach(function(colId){
+    if(String(colId).indexOf('liv_') === 0) return;   // livraisons de fûts : rangées à part (departs.js)
+    var localD = dispatchParCollecte[colId]; if(!localD) return;
+    var base = null;
+    if(!strict){ try{ base = JSON.parse(((typeof _baseSync !== 'undefined' && _baseSync && _baseSync.dispatch) || {})[colId] || 'null'); }catch(e){ base = null; } }
+    var remoteD = remoteDispatch[colId];
+    if(!remoteD){ if(strict || base){ dispatchParCollecte[colId] = {trucks:{}, assigned:{}}; try{ _baseSync.dispatch[colId] = JSON.stringify(dispatchParCollecte[colId]); }catch(e){} } return; }
+    var rT = remoteD.trucks || {}, bT = (base && base.trucks) || {};
+    if(localD.trucks) Object.keys(localD.trucks).forEach(function(k){ if(!rT[k] && (strict || bT[k])) delete localD.trucks[k]; });
+  });
+}
 
 // Le fil d'Activité, sorti du listener : c'est la seule chose qui doit
 // encore se mettre à jour quand les données, elles, n'ont pas bougé.
@@ -2300,7 +2324,7 @@ function _fusionnerListeCollectes(distant, local, supprimees){
 
 // ===== FIN FIREBASE =====
 
-var APP_VERSION = 'v3.99.486';
+var APP_VERSION = 'v3.99.487';
 var APP_UPDATE = '19/08/2026 à 13:40';
 var COLLABS = [
   {id:'IS',name:'Issyaka',   bg:'#FFE8CC',color:'#A04800'},
@@ -9878,8 +9902,9 @@ function finalisLogin(collab){
             if(!d.assigned) d.assigned = {};
             dispatchParCollecte[colId] = d;
           });
-          localStorage.setItem('dct_v3_dispatch', JSON.stringify(dispatchParCollecte));
         }
+        try{ _dctOublierSupprimes(data.dispatch, true); }catch(e){}
+        localStorage.setItem('dct_v3_dispatch', JSON.stringify(dispatchParCollecte));
         try{ if(window._depSeparerLivraisons) window._depSeparerLivraisons(); }catch(e){}   // les livraisons de fûts sont rangées à part (departs.js)
         _noterBaseSync(data, false);
         if(colsN().length){
