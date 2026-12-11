@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.156';
+var DEP_VERSION = 'v2.22.157';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -19185,8 +19185,26 @@ function greffer(){
       try{ _depInjecterBoutonDepensesCamion(k); }catch(e){ console.error('departs: bouton dépenses camion', e); }
       // v1.50.0 : chaque camion a sa carte — voir depCarteCamion.
       try{ _depInjecterBoutonCarteCamion(k); }catch(e){ console.error('departs: bouton carte camion', e); }
+      // 11/12/2026 : tournée combinée — les livraisons de fûts mêlées aux arrêts de la collecte (voir _depTourneeRendre).
+      try{ _depTourneeRendre(k); }catch(e){ console.error('departs: tournée combinée', e); }
     };
     window.renderCamion._depPatch = true;
+  }
+  // Tournée combinée : après la validation d'un fût (faite dans la livraison), retour au camion de la collecte.
+  if(typeof window.goTo === 'function' && !window.goTo._depTournee){
+    var origGoToT = window.goTo;
+    window.goTo = function(id){
+      var R = window._depTourneeRetour;
+      if(R && id === 's-camion' && _livOuverte === R.liv){
+        _depTourneeRevenir();
+        var rr = origGoToT.apply(this, arguments);
+        try{ renderCamion(R.k); }catch(e){ console.error('tournée : retour', e); }
+        return rr;
+      }
+      if(R && !_LIV_ECRANS[id]) window._depTourneeRetour = null;
+      return origGoToT.apply(this, arguments);
+    };
+    window.goTo._depTournee = true;
   }
 
   /* --- M. La section "HISTORIQUE" (collectes terminées) sur l'accueil
@@ -22466,16 +22484,36 @@ function _depCarteDessiner(){
   _depCarteBornes();
 
   // Les points : coordonnées déjà connues sinon géocodage, une seule fois.
-  var pts = [], restants = ordre.length;
+  // 11/12/2026 : tournée combinée — les fûts à livrer ont leur place dans l'ordre (carrés marron), la numérotation suit l'ordre mêlé.
+  var Fz = null, fus = null;
+  try{ Fz = _depTourneeFuts(_depCarteCamionK); if(Fz && Fz.ids.length){ fus = {}; _depTourneeOrdre(_depCarteCamionK).forEach(function(x, j){ fus[x.t + ':' + x.id] = j; }); } else Fz = null; }catch(eF){ Fz = null; }
+  var pts = [], restants = ordre.length + (Fz ? Fz.ids.length : 0);
   if(!restants) return;
+  if(Fz) Fz.ids.forEach(function(id){
+    var c = Fz.cl[id], j = fus['f:' + id], fait = Fz.valides.indexOf(id) !== -1;
+    var poserF = function(lat, lng){
+      restants--;
+      if(lat && lng && _depCarteMap){
+        pts.push({ i: j, id: 'f:' + id, lat: lat, lng: lng });
+        L.marker([lat, lng], { icon: L.divIcon({ className: '', iconSize: [30, 30], iconAnchor: [15, 15],
+          html: '<div style="background:' + (fait ? '#006b2d' : '#E58A00') + ';color:#fff;width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;border:2.5px solid #8d5524;box-shadow:0 1px 5px rgba(0,0,0,.4);font-family:var(--font);">' + (j + 1) + '</div>' }) })
+          .addTo(_depCarteMap).bindPopup('<b>' + esc(c.name || '') + '</b><br>&#128738;&#65039; ' + (fait ? 'F&ucirc;t livr&eacute;' : 'F&ucirc;t &agrave; livrer'));
+      }
+      if(restants <= 0) _depCarteTracer(pts);
+    };
+    if(c.lat && c.lng) poserF(c.lat, c.lng);
+    else if(typeof window._geocodeAdresse === 'function' && String(c.adresse || c.cp || '').trim()) window._geocodeAdresse([c.adresse, c.ville].filter(Boolean).join(' '), c.cp || '', poserF);
+    else poserF(null, null);
+  });
   ordre.forEach(function(id, i){
     var c = cls[id];
     if(!c){ restants--; return; }
+    var rang = fus ? fus['c:' + id] : i;
     var poser = function(lat, lng){
       restants--;
       if(lat && lng){
-        pts.push({ i:i, id:id, lat:lat, lng:lng });
-        _depCarteMarqueur(id, c, lat, lng, i + 1, valides.indexOf(id) !== -1);
+        pts.push({ i:rang, id:id, lat:lat, lng:lng });
+        _depCarteMarqueur(id, c, lat, lng, rang + 1, valides.indexOf(id) !== -1);
       }
       if(restants <= 0) _depCarteTracer(pts);
     };
@@ -25504,23 +25542,31 @@ window.depRemettreAPlacerFut = function(clientId, fromId){
    sinon une fiche « fût Ramadan offert » est créée, prise sur les lots Ramadan (les plus anciens d'abord).
    La livraison du jour est créée (ou reprise si elle existe), avec un camion qui contient ces clients, du plus proche au plus loin en partant d'Émerainville.
    Tout reste dans la livraison (clientsLiv / dispatchLiv) : rien ne touche aux collectes. Retourne l'identifiant de la livraison, ou '' si refusé. */
-window._depCreerJourneeRamadan = function(dateIso, clients, nomCamion){
-  if(!_depPeutCase('futs')){ toast('⛔ Seul le bureau peut sortir des fûts du stock : demande-lui.'); return ''; }
-  if(!window.db || !window.firebaseReady){ toast('⚠️ Connexion indisponible, réessayez.'); return ''; }
+function _depLabelJour(dt){ return _depJoursLib[dt.getDay()] + ' ' + dt.getDate() + ' ' + _depMoisLib[dt.getMonth()] + ' ' + dt.getFullYear(); }
+function _depLivraisonDuJour(label){
+  return _depLivraisonsReelles().filter(function(k){ return !k.archivee && k.statut !== 'terminee' && String(k.date).toLowerCase() === String(label).toLowerCase(); })[0] || null;
+}
+/* Place des clients fûts dans la livraison du jour `label` (créée si besoin) et dans un camion de cette livraison.
+   clients : [{ prenom, nom, tel, adresse, cp, ville, nb, lat, lng, fiche, dansLiv }]
+     fiche + dansLiv : fiche déjà dans cette livraison (on l'affecte seulement) ; fiche seule : fiche « À placer » (déplacée) ;
+     sans fiche : nouveau fût Ramadan offert (pris sur les lots Ramadan).
+   opts : { truckKey, truckName, color } — camion à compléter (créé s'il n'existe pas) ; sinon un nouveau camion T0n.
+   Retourne { id, k, ids, nbFuts } ou null. */
+function _depPlacerFutsJour(label, clients, opts){
+  opts = opts || {};
+  if(!_depPeutCase('futs')){ toast('⛔ Seul le bureau peut sortir des fûts du stock : demande-lui.'); return null; }
+  if(!window.db || !window.firebaseReady){ toast('⚠️ Connexion indisponible, réessayez.'); return null; }
   clients = (clients || []).filter(Boolean);
-  if(!clients.length){ toast('⚠️ Touche d’abord les clients à livrer.'); return ''; }
-  var dt = new Date(String(dateIso || '') + 'T12:00:00');
-  if(!dateIso || isNaN(dt.getTime())){ toast('⚠️ Choisis la date de la livraison.'); return ''; }
-  var label = _depJoursLib[dt.getDay()] + ' ' + dt.getDate() + ' ' + _depMoisLib[dt.getMonth()] + ' ' + dt.getFullYear();
-  // stock Ramadan : seulement pour les fiches à créer (celles « À placer » ont déjà leur fût)
+  if(!clients.length){ toast('⚠️ Touche d’abord les clients à livrer.'); return null; }
   var lots = _depLotsFuts().filter(function(l){ return _depLotRamadan(l) && l.restants > 0; });
   var besoin = 0, dispo = lots.reduce(function(t, l){ return t + l.restants; }, 0);
   clients.forEach(function(c){ c.nb = Math.max(1, parseInt(c.nb, 10) || 1); if(!c.fiche) besoin += c.nb; });
-  if(besoin > dispo){ toast('⛔ Il reste ' + dispo + ' fût' + (dispo > 1 ? 's' : '') + ' Ramadan en stock pour ' + besoin + ' à donner : ajoutez l’achat des fûts Ramadan (type « Fût 270 L Ramadan ») ou sélectionnez moins de clients.'); return ''; }
+  if(besoin > dispo){ toast('⛔ Il reste ' + dispo + ' fût' + (dispo > 1 ? 's' : '') + ' Ramadan en stock pour ' + besoin + ' à donner : ajoutez l’achat des fûts Ramadan (type « Fût 270 L Ramadan ») ou sélectionnez moins de clients.'); return null; }
   if(_livOuverte) window.depSortirLivraison();
-  var L = _depLivraisonsReelles().filter(function(k){ return !k.archivee && k.statut !== 'terminee' && String(k.date).toLowerCase() === label.toLowerCase(); })[0];
+  var L = _depLivraisonDuJour(label);
   var id = L ? L.id : 'liv_' + Date.now(), nouvelle = !L;
   if(nouvelle){
+    var dt = _depParseDateSure(label); if(!(dt instanceof Date) || isNaN(dt.getTime())) dt = new Date();
     var now = new Date(), dow = now.getDay(), deb = new Date(now); deb.setDate(now.getDate() + (dow === 0 ? -6 : 1 - dow)); deb.setHours(0, 0, 0, 0);
     var fin = new Date(deb); fin.setDate(deb.getDate() + 6); fin.setHours(23, 59, 59, 999);
     window._livRecentes = window._livRecentes || {}; window._livRecentes[id] = Date.now();
@@ -25530,9 +25576,11 @@ window._depCreerJourneeRamadan = function(dateIso, clients, nomCamion){
   if(!window.dispatchLiv[id]) window.dispatchLiv[id] = { trucks: {}, assigned: {} };
   var D = window.dispatchLiv[id]; if(!D.trucks) D.trucks = {}; if(!D.assigned) D.assigned = {};
   var u = window.currentUser || {}, pris = {}, places = [], nbFuts = 0;
+  var dateIso = (function(){ var d = _depParseDateSure(label); return (d instanceof Date && !isNaN(d.getTime())) ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : new Date().toISOString().slice(0, 10); })();
   Object.keys(window.clientsParCollecte || {}).forEach(function(k){ Object.keys(window.clientsParCollecte[k] || {}).forEach(function(i){ pris[i] = 1; }); });
   Object.keys(window.clientsLiv || {}).forEach(function(k){ Object.keys(window.clientsLiv[k] || {}).forEach(function(i){ pris[i] = 1; }); });
   clients.forEach(function(c){
+    if(c.fiche && c.dansLiv){ if(window.clientsLiv[id][c.fiche]){ places.push({ id: c.fiche, lat: c.lat, lng: c.lng }); nbFuts += c.nb; } return; }
     if(c.fiche){
       if(_depDeplacerFicheLiv(c.fiche, DEP_LIV_ATTENTE, id)){ places.push({ id: c.fiche, lat: c.lat, lng: c.lng }); nbFuts += c.nb; }
       return;
@@ -25556,24 +25604,349 @@ window._depCreerJourneeRamadan = function(dateIso, clients, nomCamion){
     window.clientsLiv[id][cid] = fiche;
     places.push({ id: cid, lat: c.lat, lng: c.lng }); nbFuts += c.nb;
   });
-  if(!places.length){ toast('⚠️ Aucun client n’a pu être placé.'); return ''; }
-  // ordre de passage : toujours le plus proche, en partant d'Émerainville
+  if(!places.length){ toast('⚠️ Aucun client n’a pu être placé.'); return null; }
+  var k = opts.truckKey, couleurs = ['#0d47a1', '#e65100', '#6b21a8', '#1a7a40', '#c0392b', '#00838f', '#4a148c', '#f57f17'];
+  if(!k){ var num = 1; while(D.trucks['T' + String(num).padStart(2, '0')]) num++; k = 'T' + String(num).padStart(2, '0'); }
+  var T = D.trucks[k];
+  if(!T){ var nT = Object.keys(D.trucks).length + 1;
+    T = D.trucks[k] = { name: opts.truckName || u.name || 'Camion', clients: [], validated: [], refused: [], hours: {}, cancelled: [], wazeTs: {}, finTs: {}, color: opts.color || couleurs[(nT - 1) % couleurs.length] }; }
+  if(!Array.isArray(T.clients)) T.clients = Object.values(T.clients || {});
+  if(opts.truckName) T.name = opts.truckName;
+  // ordre de passage : le plus proche à chaque fois, en partant d'Émerainville
   var ordre = [], pos = { lat: 48.7739, lng: 2.6158 }, rest = places.slice();
   while(rest.length){
     var best = 0, bd = Infinity;
     rest.forEach(function(p, i){ var d = (p.lat && p.lng) ? Math.pow(p.lat - pos.lat, 2) + Math.pow((p.lng - pos.lng) * 0.66, 2) : 1e9 + i; if(d < bd){ bd = d; best = i; } });
-    var p = rest.splice(best, 1)[0]; ordre.push(p.id); if(p.lat && p.lng) pos = p;
+    var pp = rest.splice(best, 1)[0]; ordre.push(pp.id); if(pp.lat && pp.lng) pos = pp;
   }
-  var num = 1; while(D.trucks['T' + String(num).padStart(2, '0')]) num++;
-  var k = 'T' + String(num).padStart(2, '0');
-  var couleurs = ['#0d47a1', '#e65100', '#6b21a8', '#1a7a40', '#c0392b', '#00838f', '#4a148c', '#f57f17'];
-  D.trucks[k] = { name: nomCamion || u.name || 'Camion', clients: ordre, validated: [], refused: [], hours: {}, cancelled: [], wazeTs: {}, finTs: {}, color: couleurs[(num - 1) % couleurs.length] };
-  ordre.forEach(function(cid){ D.assigned[cid] = k; });
+  ordre.forEach(function(cid){ Object.keys(D.trucks).forEach(function(kk){ var t = D.trucks[kk]; if(kk !== k && Array.isArray(t.clients)) t.clients = t.clients.filter(function(x){ return x !== cid; }); });
+    if(T.clients.indexOf(cid) < 0) T.clients.push(cid); D.assigned[cid] = k; });
   _depEcrireLivraison(id);
-  try{ depActivite('&#127769;', (nouvelle ? 'a cr&eacute;&eacute;' : 'a compl&eacute;t&eacute;') + ' la livraison Ramadan du <strong>' + esc(label) + '</strong> : ' + ordre.length + ' client' + (ordre.length > 1 ? 's' : '') + ', ' + nbFuts + ' f&ucirc;t' + (nbFuts > 1 ? 's' : '') + ' (camion ' + esc(D.trucks[k].name) + ')'); }catch(e){}
-  toast('🚚 Livraison du ' + label + ' : ' + ordre.length + ' client' + (ordre.length > 1 ? 's' : '') + ', ' + nbFuts + ' fût' + (nbFuts > 1 ? 's' : ''));
-  return id;
+  return { id: id, k: k, ids: ordre, nbFuts: nbFuts, label: label, nouvelle: nouvelle, camion: T.name };
+}
+window._depCreerJourneeRamadan = function(dateIso, clients, nomCamion){
+  var dt = new Date(String(dateIso || '') + 'T12:00:00');
+  if(!dateIso || isNaN(dt.getTime())){ toast('⚠️ Choisis la date de la livraison.'); return ''; }
+  var r = _depPlacerFutsJour(_depLabelJour(dt), clients, { truckName: nomCamion });
+  if(!r) return '';
+  try{ depActivite('&#127769;', (r.nouvelle ? 'a cr&eacute;&eacute;' : 'a compl&eacute;t&eacute;') + ' la livraison Ramadan du <strong>' + esc(r.label) + '</strong> : ' + r.ids.length + ' client' + (r.ids.length > 1 ? 's' : '') + ', ' + r.nbFuts + ' f&ucirc;t' + (r.nbFuts > 1 ? 's' : '') + ' (camion ' + esc(r.camion) + ')'); }catch(e){}
+  toast('🚚 Livraison du ' + r.label + ' : ' + r.ids.length + ' client' + (r.ids.length > 1 ? 's' : '') + ', ' + r.nbFuts + ' fût' + (r.nbFuts > 1 ? 's' : ''));
+  return r.id;
 };
+/* TOURNÉE COMBINÉE COLLECTE + LIVRAISON DE FÛTS (Cobey / Issyaka, 11/12/2026) : « pendant la tournée, livrer les fûts et aussi récupérer des colis […]
+   il ne faudra pas mélanger où vont les clients : la collecte va dans le transport avec le bouton ramasser, la livraison va chez le client ».
+   Ponctuel : dans le camion d'une collecte, « 🛢️ Ajouter des livraisons de fûts ». Les fûts choisis vont dans la livraison de fûts du MÊME JOUR
+   (créée au besoin), dans un camion de cette livraison dont la clé est « L » + la clé du camion de collecte (ex. LT01). Rien n'est écrit dans la
+   collecte : le lien se lit (date de la collecte = date de la livraison, clé L…). Le camion de collecte affiche ces arrêts fûts mêlés aux siens,
+   triés par heure, avec leur propre bouton « Livré » qui passe par la validation d'une livraison (depEntrerLivraison) puis revient au camion. */
+function _depTourneeCollecte(){
+  if(_livOuverte) return null;
+  var id = window.currentCollecteId;
+  var col = (window.collectes || []).filter(function(c){ return c && c.id === id; })[0];
+  if(!col || col.type === 'futs' || String(id || '').indexOf('liv_') === 0) return null;
+  return col;
+}
+function _depTourneeLivraison(col){
+  return _depLivraisonsReelles().filter(function(k){ return String(k.date).toLowerCase() === String(col.date || '').toLowerCase(); })
+    .sort(function(a, b){ return (!!a.archivee) - (!!b.archivee); })[0] || null;
+}
+function _depTourneeFuts(k){
+  var col = _depTourneeCollecte(); if(!col) return null;
+  var L = _depTourneeLivraison(col); if(!L) return null;
+  var D = (window.dispatchLiv || {})[L.id] || {}, T = (D.trucks || {})['L' + k]; if(!T) return null;
+  var cl = (window.clientsLiv || {})[L.id] || {};
+  var ids = (Array.isArray(T.clients) ? T.clients : Object.values(T.clients || {})).filter(function(id){ return cl[id]; });
+  var v = T.validated || []; if(!Array.isArray(v)) v = Object.values(v);
+  return { col: col, liv: L.id, livK: 'L' + k, T: T, cl: cl, ids: ids, valides: v };
+}
+function _depTourneeHeureMin(h){ var m = /^(\d{1,2})\D(\d{2})$/.exec(String(h || '')); return m ? (+m[1]) * 60 + (+m[2]) : -1; }
+function _depTourneeHeureTxt(min){ min = Math.max(0, Math.min(23 * 60 + 59, min)); return String(Math.floor(min / 60)).padStart(2, '0') + 'h' + String(min % 60).padStart(2, '0'); }
+// Ordre de passage mêlé : les heures d'abord (collecte et fûts ensemble), puis ceux sans heure (collecte, puis fûts).
+function _depTourneeOrdre(k){
+  var tk = (getTrucks() || {})[k]; if(!tk) return [];
+  var cls = getClients() || {}, hours = tk.hours || {};
+  var C = (tk.clients || []).filter(function(id){ return cls[id]; }).map(function(id, i){ return { t: 'c', id: id, h: hours[id] || '', o: i }; });
+  var F = _depTourneeFuts(k);
+  var Fx = F ? F.ids.map(function(id, i){ return { t: 'f', id: id, h: (F.T.hours || {})[id] || '', o: 1000 + i }; }) : [];
+  return C.concat(Fx).sort(function(a, b){
+    if(a.h && b.h) return a.h.localeCompare(b.h) || a.o - b.o;
+    if(a.h) return -1; if(b.h) return 1;
+    return a.o - b.o;
+  });
+}
+window._depTourneeOrdre = _depTourneeOrdre;
+
+// Le bouton du camion, et les arrêts fûts dans la feuille de route.
+function _depTourneeRendre(k){
+  var screen = $('s-camion'); if(!screen) return;
+  var col = _depTourneeCollecte();
+  var b = $('dep-btn-tournee-futs');
+  if(!col){ if(b) b.style.display = 'none'; return; }
+  if(!b){
+    var ref = $('dep-btn-carte-camion') || screen.querySelector('.slabel');
+    if(ref && ref.parentNode){
+      b = document.createElement('button'); b.id = 'dep-btn-tournee-futs'; b.type = 'button';
+      b.style.cssText = 'width:100%;padding:12px;background:#f6ece3;color:#6d3f17;border:2px solid #8d5524;border-radius:10px;font-size:13.5px;font-weight:800;cursor:pointer;font-family:var(--font);margin-bottom:10px;';
+      b.onclick = function(){ window.depTourneeAjouterFuts(window.currentCamion); };
+      if(ref.id === 'dep-btn-carte-camion') ref.parentNode.insertBefore(b, ref.nextSibling); else ref.parentNode.insertBefore(b, ref);
+    }
+  }
+  var F = _depTourneeFuts(k);
+  if(b){ b.style.display = isLocked() ? 'none' : ''; b.innerHTML = '&#128738;&#65039; ' + (F && F.ids.length ? 'Ajouter d’autres livraisons de fûts' : 'Ajouter des livraisons de fûts'); }
+  if(!F || !F.ids.length) return;
+  var route = $('camion-route'); if(!route) return;
+  var tk = (getTrucks() || {})[k] || {}, cls = getClients() || {}, tc = getTc(k);
+  // cartes de la collecte, dans l'ordre où renderCamion les a posées
+  var hours = tk.hours || {};
+  var triC = (tk.clients || []).slice().sort(function(a, c2){ var ha = hours[a], hb = hours[c2]; if(ha && hb) return ha.localeCompare(hb); if(ha) return -1; if(hb) return 1; return tk.clients.indexOf(a) - tk.clients.indexOf(c2); })
+    .filter(function(id){ return cls[id]; });
+  var cartes = Array.prototype.filter.call(route.children, function(e){ return e.classList && e.classList.contains('route-card'); });
+  var noeuds = {}; triC.forEach(function(id, i){ if(cartes[i]) noeuds['c:' + id] = cartes[i]; });
+  Array.prototype.slice.call(route.children).forEach(function(e){ if(!(e.classList && e.classList.contains('route-card'))) e.remove(); });   // « Aucun client », bannière 100 %
+  var ordre = _depTourneeOrdre(k), n = 0;
+  ordre.forEach(function(x){
+    var nd = x.t === 'c' ? noeuds['c:' + x.id] : _depTourneeCarteFut(k, F, x.id, tc);
+    if(!nd) return;
+    n++; var num = nd.querySelector('.route-num'); if(num) num.textContent = n;
+    route.appendChild(nd);
+  });
+  var faits = F.ids.filter(function(id){ return F.valides.indexOf(id) >= 0; }).length;
+  var cc = $('c-count'); if(cc && cc.textContent.indexOf('🛢️') < 0) cc.textContent += ' · 🛢️ ' + faits + '/' + F.ids.length + ' fût' + (F.ids.length > 1 ? 's' : '') + ' livré' + (F.ids.length > 1 ? 's' : '');
+}
+function _depTourneeCarteFut(k, F, id, tc){
+  var c = F.cl[id] || {}, fait = F.valides.indexOf(id) >= 0, h = (F.T.hours || {})[id] || '';
+  var nb = 1; try{ nb = window._depNbFutsFiche(c) || 1; }catch(e){}
+  var reste = 0; try{ reste = window.depCalculerPaiement(c).reste || 0; }catch(e){}
+  var card = document.createElement('div'); card.className = 'route-card dep-fut-stop' + (fait ? ' done' : '');
+  card.style.boxShadow = 'inset 8px 0 0 #8d5524';
+  var top = document.createElement('div'); top.className = 'route-top';
+  var num = document.createElement('div'); num.className = 'route-num'; num.style.background = fait ? '#006b2d' : tc.bar; num.style.borderRadius = '9px';
+  var info = document.createElement('div'); info.style.flex = '1';
+  info.innerHTML = '<div class="route-client-name" style="color:' + tc.color + ';">' + esc(c.name || 'Client') + '</div>'
+    + '<div style="font-size:11.5px;font-weight:800;letter-spacing:.05em;color:#8d5524;margin-top:2px;">&#128738;&#65039; ' + (fait ? 'F&Ucirc;T LIVR&Eacute;' : 'LIVRER UN F&Ucirc;T') + '</div>';
+  var hEl;
+  if(!fait && !isLocked()){
+    hEl = document.createElement('button');
+    hEl.style.cssText = 'background:' + (h ? '#d4f0e0' : '#fff3cd') + ';color:' + (h ? '#006b2d' : '#856404') + ';border:2px solid ' + (h ? '#009A44' : '#856404') + ';border-radius:8px;padding:6px 12px;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);flex-shrink:0;';
+    hEl.textContent = h || 'Fixer heure';
+    hEl.onclick = function(e){ e.stopPropagation(); _depTourneeHeure(k, id); };
+  } else {
+    hEl = document.createElement('div'); hEl.style.cssText = 'font-size:13px;font-weight:800;color:' + (fait ? '#006b2d' : '#aaa') + ';flex-shrink:0;'; hEl.textContent = h || '--h--';
+  }
+  top.appendChild(num); top.appendChild(info); top.appendChild(hEl);
+  var det = document.createElement('div'); det.className = 'route-details';
+  var adr = [c.adresse, [c.cp, c.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  var a = document.createElement('div'); a.className = 'route-detail-row rd-adr'; a.style.cursor = 'pointer';
+  a.innerHTML = '<span class="rd-ic">📍</span> <span class="rd-t"><small class="rd-l">Adresse</small><strong style="color:#009A44;text-decoration:underline;">' + esc(adr || '—') + '</strong></span>';
+  a.onclick = function(){ if(adr && typeof ouvrirModalWaze === 'function') ouvrirModalWaze('https://waze.com/ul?q=' + encodeURIComponent(adr) + '&navigate=yes', adr, null); };
+  det.appendChild(a);
+  var t = document.createElement('div'); t.className = 'route-detail-row rd-tel';
+  var tel = String(c.tel || '').replace(/\s/g, '');
+  t.innerHTML = '<span class="rd-ic">📞</span> <span class="rd-t"><small class="rd-l">T&eacute;l&eacute;phone</small>' + (tel ? '<a href="tel:' + esc(tel) + '" style="color:#1a237e;font-weight:700;text-decoration:none;">' + esc(c.tel) + '</a>' : '—') + '</span>';
+  det.appendChild(t);
+  var f = document.createElement('div'); f.className = 'route-detail-row rd-col';
+  f.innerHTML = '<span class="rd-ic">🛢️</span> <span class="rd-t"><small class="rd-l">F&ucirc;t &agrave; d&eacute;poser</small>' + nb + ' f&ucirc;t' + (nb > 1 ? 's' : '') + (c.ramadan ? ' &middot; Offre Ramadan (offert)' : '') + '</span>'
+    + '<span class="rd-px">' + (reste > 0 ? reste + ' € à encaisser' : (c.ramadan ? 'Offert' : 'Payé')) + '</span>';
+  det.appendChild(f);
+  var act = document.createElement('div'); act.className = 'route-actions';
+  if(isLocked()){
+    act.innerHTML = '<div class="route-action-btn" style="background:#f5f5f5;color:#999;border:2px solid #ddd;flex:1;">🔒 Collecte terminée</div>';
+  } else if(fait){
+    var d = document.createElement('div'); d.className = 'route-action-btn route-action-done-g'; d.style.flex = '1'; d.textContent = '✅ Fût livré'; act.appendChild(d);
+  } else {
+    var bv = document.createElement('button'); bv.type = 'button'; bv.className = 'route-action-btn dep-fut-livrer';
+    bv.style.cssText = 'flex:1;background:#8d5524;color:#fff;border:2px solid #8d5524;border-radius:10px;padding:12px;font-size:14px;font-weight:800;cursor:pointer;font-family:var(--font);';
+    bv.textContent = '🛢️ Livré — fût déposé';
+    bv.onclick = function(){ window.depTourneeLivrer(k, id); };
+    var bm = document.createElement('button'); bm.type = 'button'; bm.className = 'route-action-btn route-action-more'; bm.textContent = '⋯';
+    bm.onclick = function(){ window.depTourneeRetirer(k, id); };
+    act.appendChild(bv); act.appendChild(bm);
+  }
+  card.appendChild(top); card.appendChild(det); card.appendChild(act);
+  return card;
+}
+// Retour automatique au camion de la collecte après la validation d'un fût.
+window.depTourneeLivrer = function(k, id){
+  var F = _depTourneeFuts(k); if(!F || !F.cl[id]) return;
+  var c = F.cl[id];
+  window._depTourneeRetour = { col: window.currentCollecteId, k: k, liv: F.liv, livK: F.livK };
+  if(!window.depEntrerLivraison(F.liv)){ window._depTourneeRetour = null; toast('⚠️ Livraison introuvable.'); return; }
+  window.currentCamion = F.livK;
+  try{ window.askValider(id, F.livK, c.name || 'Client', c.prix || 0); }catch(e){ console.error('tournée : livrer', e); }
+};
+function _depTourneeRevenir(){
+  var R = window._depTourneeRetour; if(!R) return false;
+  window._depTourneeRetour = null;
+  if(_livOuverte) window.depSortirLivraison();
+  window.currentCollecteId = R.col; window.currentCamion = R.k;
+  return R;
+}
+window._depTourneeRevenir = _depTourneeRevenir;
+function _depTourneeHeure(k, id){
+  var F = _depTourneeFuts(k); if(!F) return;
+  var c = F.cl[id] || {}, h = (F.T.hours || {})[id] || '';
+  var m = $('modal-tournee-heure'); if(m) m.remove();
+  m = document.createElement('div'); m.id = 'modal-tournee-heure'; m.className = 'modal-overlay';
+  m.innerHTML = '<div class="modal-sheet"><div style="font-size:17px;font-weight:800;color:#1a1a2e;margin-bottom:10px;">Heure — ' + esc(c.name || '') + '</div>'
+    + '<input type="time" id="tournee-heure-input" style="width:100%;padding:12px;border:1.5px solid #ddd;border-radius:10px;font-size:18px;font-weight:700;box-sizing:border-box;margin-bottom:12px;" value="' + esc(String(h).replace('h', ':')) + '">'
+    + '<button type="button" id="tournee-heure-ok" style="width:100%;padding:13px;background:#006b2d;color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:800;margin-bottom:8px;">Enregistrer</button>'
+    + '<button type="button" onclick="closeModal(\'modal-tournee-heure\')" style="width:100%;padding:12px;background:#f0f0f0;color:#333;border:none;border-radius:10px;font-size:13px;font-weight:700;">Annuler</button></div>';
+  document.body.appendChild(m); openModal('modal-tournee-heure');
+  $('tournee-heure-ok').onclick = function(){
+    var v = ($('tournee-heure-input') || {}).value || ''; closeModal('modal-tournee-heure'); if(!v) return;
+    var f = v.replace(':', 'h');
+    if(!F.T.hours) F.T.hours = {};
+    F.T.hours[id] = f;
+    window._lastWriteTime = Date.now();
+    try{ db.ref('dct/dispatch/' + F.liv + '/trucks/' + F.livK + '/hours/' + id).set(f); }catch(e){ console.error('tournée : heure', e); }
+    renderCamion(k);
+  };
+}
+// « ⋯ » d'un arrêt fût : le sortir de la tournée (il revient dans « À placer », rien n'est supprimé).
+window.depTourneeRetirer = function(k, id){
+  var F = _depTourneeFuts(k); if(!F || !F.cl[id]) return;
+  if(!_depPeutCase('futs')){ toast('⛔ Réservé au bureau.'); return; }
+  var c = F.cl[id];
+  if(!confirm('Retirer ' + (c.name || 'ce client') + ' de cette tournée ?\nIl revient dans « À placer » (case Fûts) : rien n’est supprimé.')) return;
+  F.T.clients = (Array.isArray(F.T.clients) ? F.T.clients : Object.values(F.T.clients || {})).filter(function(x){ return x !== id; });
+  if(F.T.hours) delete F.T.hours[id];
+  var D = window.dispatchLiv[F.liv]; if(D && D.assigned) D.assigned[id] = null;
+  window._lastWriteTime = Date.now();
+  var u = {}; u['dct/dispatch/' + F.liv + '/trucks/' + F.livK + '/clients'] = F.T.clients; u['dct/dispatch/' + F.liv + '/trucks/' + F.livK + '/hours/' + id] = null;
+  try{ db.ref().update(u); }catch(e){}
+  _depAssurerAttente();
+  _depDeplacerFicheLiv(id, F.liv, DEP_LIV_ATTENTE);
+  try{ depActivite('&#8617;', 'a retir&eacute; <strong>' + esc(c.name || '') + '</strong> de la tourn&eacute;e du ' + esc(F.col.date || '') + ' (f&ucirc;t remis &agrave; placer)'); }catch(e){}
+  toast('↩️ ' + (c.name || 'Client') + ' retiré de la tournée');
+  renderCamion(k);
+};
+
+// La carte pour choisir les fûts à livrer pendant la tournée.
+var _dtfMap = null, _dtfSel = {};
+window.depTourneeAjouterFuts = function(k){
+  var col = _depTourneeCollecte(); if(!col){ toast('⚠️ Ouvre d’abord le camion d’une collecte.'); return; }
+  if(!_depPeutCase('futs')){ toast('⛔ Seul le bureau peut sortir des fûts du stock : demande-lui.'); return; }
+  var tk = (getTrucks() || {})[k]; if(!tk){ toast('⚠️ Camion introuvable.'); return; }
+  var cand = [], vus = {};
+  var ajout = function(x){ var cle = x.fiche ? 'f:' + x.fiche : 't:' + String(x.tel || '').replace(/\D/g, '').slice(-9); if(vus[cle]) return; vus[cle] = 1; cand.push(x); };
+  var L = _depLivraisonDuJour(col.date);
+  if(L){ var D0 = window.dispatchLiv[L.id] || {}, cl0 = window.clientsLiv[L.id] || {};
+    Object.keys(cl0).forEach(function(id){ var c = cl0[id]; if(!c || (D0.assigned || {})[id] || _depLivreFut(L.id, id)) return;
+      ajout({ fiche: id, dansLiv: true, nom: c.name, tel: c.tel, adresse: c.adresse, cp: c.cp, ville: c.ville, nb: window._depNbFutsFiche(c) || 1, ramadan: !!c.ramadan, note: c.note }); }); }
+  var att = window.clientsLiv[DEP_LIV_ATTENTE] || {};
+  Object.keys(att).forEach(function(id){ var c = att[id]; if(!c) return;
+    ajout({ fiche: id, nom: c.name, tel: c.tel, adresse: c.adresse, cp: c.cp, ville: c.ville, nb: window._depNbFutsFiche(c) || 1, ramadan: !!c.ramadan, note: c.note }); });
+  try{ (typeof window._ramadanALivrer === 'function' ? window._ramadanALivrer() : []).forEach(function(x){ if(x.fiche) return;
+    ajout({ prenom: x.prenom, nomP: x.nom, nom: x.nomAff, tel: x.tel, adresse: x.adresse, cp: x.cp, ville: x.ville, nb: x.nb, ramadan: true, note: x.note }); }); }catch(e){ console.error('tournée : ramadan', e); }
+  _dtfSel = {};
+  var m = $('dtf-modal'); if(m) m.remove();
+  m = document.createElement('div'); m.id = 'dtf-modal';
+  m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#fff;display:flex;flex-direction:column;font-family:var(--font);';
+  m.innerHTML = '<div style="background:#5d3711;color:#fff;padding:12px 14px;padding-top:max(12px,env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none;">'
+    + '<div><div style="font-size:15px;font-weight:800;">&#128738;&#65039; F&ucirc;ts &agrave; livrer &middot; ' + esc(tk.name || 'Camion') + '</div><div id="dtf-sous" style="font-size:11.5px;opacity:.85;margin-top:2px;">' + esc(col.date || '') + '</div></div>'
+    + '<button type="button" id="dtf-fermer" style="background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:700;font-size:13px;font-family:var(--font);">✕ Fermer</button></div>'
+    + '<div style="background:#f6ece3;color:#5d3711;font-size:12px;font-weight:700;padding:7px 14px;flex:none;">● ronds = colis de ce camion · ■ carrés marron = fûts qui attendent : touche ceux qui sont sur le chemin. « i » = infos.</div>'
+    + '<div id="dtf-map" style="flex:1;min-height:0;"></div>'
+    + '<div style="flex:none;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:2px solid #e3e3e3;max-height:34vh;overflow-y:auto;font-size:13px;background:#fff;">'
+    + '<div id="dtf-total">Aucun fût sélectionné</div>'
+    + '<button type="button" id="dtf-ok" disabled style="width:100%;margin-top:8px;padding:13px;background:#8d5524;color:#fff;border:0;border-radius:12px;font-size:15px;font-weight:800;font-family:var(--font);opacity:.4;">&#10133; Ajouter &agrave; la tourn&eacute;e</button>'
+    + '<div id="dtf-sans" style="font-size:12px;color:#a04800;margin-top:6px;"></div></div>';
+  document.body.appendChild(m);
+  $('dtf-fermer').onclick = _dtfFermer;
+  $('dtf-ok').onclick = function(){ _dtfValider(k); };
+  var go = function(){ if(window.L) _dtfDessiner(k, tk, cand); else setTimeout(go, 150); };
+  if(typeof window._chargerLeaflet === 'function') window._chargerLeaflet(go); else go();
+};
+function _dtfFermer(){ var m = $('dtf-modal'); if(m) m.remove(); try{ if(_dtfMap) _dtfMap.remove(); }catch(e){} _dtfMap = null; }
+function _dtfGeo(c, cb){
+  if(c.lat && c.lng) return cb(c.lat, c.lng);
+  if(!String(c.adresse || c.cp || '').trim() || typeof window._geocodeAdresse !== 'function') return cb(null, null);
+  window._geocodeAdresse([c.adresse, c.ville].filter(Boolean).join(' '), c.cp || '', cb);
+}
+function _dtfDessiner(k, tk, cand){
+  var el = $('dtf-map'); if(!el) return;
+  var L = window.L, cls = getClients() || {}, tc = getTc(k);
+  _dtfMap = L.map(el, { zoomControl: true }).setView([48.8566, 2.3522], 9);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OSM', maxZoom: 18 }).addTo(_dtfMap);
+  L.marker([48.7739, 2.6158], { interactive: false, zIndexOffset: -1000, icon: L.divIcon({ className: '', iconAnchor: [40, 14], html: '<div style="background:#00c853;color:#003d00;border-radius:10px;padding:4px 10px;font-size:12px;font-weight:800;white-space:nowrap;border:2px solid #fff;">🚛 Émerainville</div>' }) }).addTo(_dtfMap);
+  var ordre = _depTourneeOrdre(k), dejaF = _depTourneeFuts(k), bornes = [[48.7739, 2.6158]];
+  var total = ordre.length + cand.length, faits = 0, sans = [];
+  var fini = function(){
+    if(++faits < total) return;
+    try{ if(bornes.length > 1) _dtfMap.fitBounds(bornes, { padding: [40, 40] }); }catch(e){}
+    var s = $('dtf-sans'); if(s) s.innerHTML = sans.length ? '<b>📍 Sans adresse (' + sans.length + ')</b> : ' + sans.map(function(x){ return esc(x.nom || x.tel || '?'); }).join(', ') + ' — à compléter dans l’Offre Ramadan ou la fiche.' : '';
+    var so = $('dtf-sous'); if(so) so.textContent = (col0.date || '') + ' · ' + (cand.length - sans.length) + ' fût' + (cand.length - sans.length > 1 ? 's' : '') + ' en attente sur la carte';
+  };
+  var col0 = _depTourneeCollecte() || {};
+  if(!total) fini();
+  // les arrêts déjà dans le camion (repères, non sélectionnables)
+  ordre.forEach(function(x, i){
+    var c = x.t === 'c' ? cls[x.id] : (dejaF ? dejaF.cl[x.id] : null);
+    if(!c){ fini(); return; }
+    var poser = function(lat, lng){
+      if(!_dtfMap){ return; }
+      if(lat && lng){
+        bornes.push([lat, lng]);
+        if(x.t === 'c'){ x.lat = lat; x.lng = lng; }
+        L.marker([lat, lng], { interactive: true, icon: L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13],
+          html: '<div style="width:22px;height:22px;border-radius:' + (x.t === 'c' ? '50%' : '6px') + ';background:' + tc.bar + ';color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font:800 11px sans-serif;opacity:.85">' + (i + 1) + '</div>' }) })
+          .addTo(_dtfMap).bindPopup('<b>' + esc(c.name || '') + '</b><br>' + (x.t === 'c' ? '📦 Colis de ce camion' : '🛢️ Fût déjà dans la tournée') + ((tk.hours || {})[x.id] ? ' · ' + esc(tk.hours[x.id]) : ''));
+      }
+      fini();
+    };
+    if(x.t === 'c' && typeof window._geocodeClientFr === 'function' && !(c.lat && c.lng)) window._geocodeClientFr(c, poser); else _dtfGeo(c, poser);
+  });
+  window._dtfArrets = ordre;
+  cand.forEach(function(x){
+    _dtfGeo(x, function(lat, lng){
+      if(!_dtfMap) return;
+      if(!(lat && lng)){ sans.push(x); fini(); return; }
+      x.lat = lat; x.lng = lng; bornes.push([lat, lng]);
+      var cle = x.fiche ? 'f:' + x.fiche : 't:' + x.tel;
+      var ic = function(){ var on = !!_dtfSel[cle]; return L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17],
+        html: '<div style="width:30px;height:30px;border-radius:8px;background:' + (on ? '#1a7a40' : '#8d5524') + ';color:#fff;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;font:800 14px/1 sans-serif;' + (on ? 'transform:scale(1.15)' : '') + '">' + (on ? '✓' : x.nb > 1 ? x.nb : '🛢️') + '</div>' }); };
+      var mk = L.marker([lat, lng], { icon: ic() }).addTo(_dtfMap);
+      mk.bindTooltip(esc(x.nom || x.tel || '') + (x.nb > 1 ? ' · ' + x.nb + ' fûts' : ''), { direction: 'top', offset: [0, -16] });
+      mk.on('click', function(){ if(_dtfSel[cle]) delete _dtfSel[cle]; else _dtfSel[cle] = x; mk.setIcon(ic()); _dtfMaj(); });
+      L.marker([lat, lng], { zIndexOffset: 500, icon: L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [-8, 30], html: '<div style="background:#546e7a;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);cursor:pointer;font-family:serif;font-style:italic;">i</div>' }) })
+        .addTo(_dtfMap).bindPopup('<div style="font-size:12.5px;line-height:1.45"><b style="font-size:14px">' + esc(x.nom || '') + '</b>'
+          + (x.tel ? '<div>📞 ' + esc(x.tel) + '</div>' : '') + '<div>📍 ' + esc([x.adresse, [x.cp, x.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ')) + '</div>'
+          + '<div>🛢️ ' + x.nb + ' fût' + (x.nb > 1 ? 's' : '') + (x.ramadan ? ' · Offre Ramadan' : '') + (x.dansLiv ? ' · déjà dans la livraison du jour' : x.fiche ? ' · « À placer »' : ' · inscrit Ramadan') + '</div>'
+          + (x.note ? '<div>📝 ' + esc(x.note) + '</div>' : '') + '</div>', { maxWidth: 240 });
+      fini();
+    });
+  });
+}
+function _dtfMaj(){
+  var ids = Object.keys(_dtfSel), nb = ids.reduce(function(t, i){ return t + (_dtfSel[i].nb || 1); }, 0);
+  var e = $('dtf-total'); if(e) e.innerHTML = ids.length ? '<b>' + ids.length + ' client' + (ids.length > 1 ? 's' : '') + ' · ' + nb + ' f&ucirc;t' + (nb > 1 ? 's' : '') + '</b> : ' + ids.map(function(i){ return esc(_dtfSel[i].nom || _dtfSel[i].tel || ''); }).join(', ') : 'Aucun f&ucirc;t s&eacute;lectionn&eacute;';
+  var b = $('dtf-ok'); if(b){ b.disabled = !ids.length; b.style.opacity = ids.length ? '1' : '.4'; }
+}
+function _dtfValider(k){
+  var col = _depTourneeCollecte(), tk = (getTrucks() || {})[k]; if(!col || !tk) return;
+  var sel = Object.keys(_dtfSel).map(function(i){ return _dtfSel[i]; }); if(!sel.length) return;
+  // heure proposée : 10 min après l'arrêt du camion le plus proche qui a une heure
+  var arrets = (window._dtfArrets || []).filter(function(x){ return x.t === 'c' && x.lat && x.h; });
+  var heures = {};
+  sel.forEach(function(x){
+    var best = null, bd = Infinity;
+    arrets.forEach(function(a){ var d = Math.pow(a.lat - x.lat, 2) + Math.pow((a.lng - x.lng) * 0.66, 2); if(d < bd){ bd = d; best = a; } });
+    var mn = best ? _depTourneeHeureMin(best.h) : -1; if(mn >= 0) x.heure = _depTourneeHeureTxt(mn + 10);
+  });
+  var cl = sel.map(function(x){ return { prenom: x.prenom || '', nom: x.nomP || '', tel: x.tel, adresse: x.adresse, cp: x.cp, ville: x.ville, nb: x.nb, lat: x.lat, lng: x.lng, fiche: x.fiche || '', dansLiv: !!x.dansLiv, heure: x.heure }; });
+  var r = _depPlacerFutsJour(col.date, cl, { truckKey: 'L' + k, truckName: tk.name, color: tk.color || getTc(k).bar });
+  if(!r) return;
+  var T = window.dispatchLiv[r.id].trucks[r.k]; if(!T.hours) T.hours = {};
+  var u = {};
+  r.ids.forEach(function(cid, i){ var x = cl.filter(function(z){ return z.fiche === cid; })[0] || null;
+    if(!x){ var fi = window.clientsLiv[r.id][cid]; x = cl.filter(function(z){ return !z.fiche && fi && String(z.tel) === String(fi.tel); })[0]; }
+    if(x && x.heure && !T.hours[cid]){ T.hours[cid] = x.heure; u['dct/dispatch/' + r.id + '/trucks/' + r.k + '/hours/' + cid] = x.heure; } });
+  if(Object.keys(u).length){ try{ db.ref().update(u); }catch(e){} }
+  try{ depActivite('&#128738;&#65039;', 'a ajout&eacute; ' + r.ids.length + ' livraison' + (r.ids.length > 1 ? 's' : '') + ' de f&ucirc;ts (' + r.nbFuts + ' f&ucirc;t' + (r.nbFuts > 1 ? 's' : '') + ') &agrave; la tourn&eacute;e du camion <strong>' + esc(tk.name || '') + '</strong> &middot; ' + esc(col.date || '')); }catch(e){}
+  toast('🛢️ ' + r.ids.length + ' livraison' + (r.ids.length > 1 ? 's' : '') + ' de fûts ajoutée' + (r.ids.length > 1 ? 's' : '') + ' à la tournée');
+  _dtfFermer();
+  renderCamion(k);
+}
 window._depLivAttenteId = DEP_LIV_ATTENTE;
 window.depOuvrirLivraisonFuts = function(id){
   if(!depEntrerLivraison(id)){ toast('⚠️ Livraison introuvable.'); return; }

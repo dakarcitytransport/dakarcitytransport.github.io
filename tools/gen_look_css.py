@@ -667,6 +667,8 @@ html.look-v2 #s-camion .content > button[style*="background:#111"],html.look-v2 
 /* feuille de route : « Ajouté par » en bande + blocs Adresse / Téléphone / Colis et prix */
 html.look-v2 .route-top .by-v1,html.look-v2 .route-top > div:nth-child(2) > div:nth-child(2){display:none}
 html.look-v2 .route-top > div:nth-child(2)::after{content:'Tap pour modifier';display:block;font-size:11px;color:var(--text3);margin-top:2px}
+html.look-v2 .dep-fut-stop .route-top > div:nth-child(2) > div:nth-child(2){display:block}
+html.look-v2 .dep-fut-stop .route-top > div:nth-child(2)::after{content:none;display:none}
 html.look-v2 .route-by{display:flex;align-items:center;gap:9px;padding:9px 14px;background:rgba(255,255,255,.6);border-top:1px solid var(--lk-line)}
 html.look-v2 .rb-l{display:inline;font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--text3)}
 html.look-v2 .route-by .pl{font-size:14px !important;padding:4px 14px 4px 4px !important;box-shadow:0 3px 8px rgba(0,0,0,.1)}

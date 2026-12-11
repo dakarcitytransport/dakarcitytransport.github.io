@@ -373,6 +373,11 @@
       return null;
     }).filter(Boolean);
   }
+  // Pour la tournée combinée (departs.js) : les inscrits qui attendent leur fût.
+  window._ramadanALivrer = function(){
+    return aLivrer().map(function(x){ var r = x.r; return { prenom: r.prenom || '', nom: r.nom || '', nomAff: nomAff(r), tel: r.tel || '', adresse: r.adresse || '', cp: r.cp || '',
+      ville: r.villeFr || r.ville || '', nb: x.nb, fiche: x.fiche || '', note: r.note || '' }; });
+  };
   function cleGeo(r){ return [r.adresse || '', r.cp || '', r.villeFr || r.ville || ''].join('|').toLowerCase(); }
   function demain(){ var d = new Date(); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function ouvrirCarte(){
