@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.163';
+var DEP_VERSION = 'v2.22.164';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -19190,6 +19190,33 @@ function greffer(){
     };
     window.renderCamion._depPatch = true;
   }
+  // 11/12/2026 : supprimer un camion libère ses fûts ; un nouveau camion ne reprend pas ceux d'un ancien (voir _depTourneeLiberer).
+  if(typeof window.confirmerSupprimerCamion === 'function' && !window.confirmerSupprimerCamion._depFuts){
+    var origCSC = window.confirmerSupprimerCamion;
+    window.confirmerSupprimerCamion = function(){
+      var k = window.curSupprimerCamion, col = null; try{ col = _depTourneeCollecte(); }catch(e){}
+      var r = origCSC.apply(this, arguments);
+      try{ var n = _depTourneeLiberer(col, k); if(n) toast('🛢️ ' + n + ' fût' + (n > 1 ? 's' : '') + ' de ce camion remis en attente'); }catch(e){ console.error('departs: libérer fûts', e); }
+      return r;
+    };
+    window.confirmerSupprimerCamion._depFuts = true;
+  }
+  if(typeof window._confirmerAddTruck === 'function' && !window._confirmerAddTruck._depFuts){
+    var origCAT = window._confirmerAddTruck;
+    window._confirmerAddTruck = function(){
+      try{
+        var nom = String(($('new-truck-name') || {}).value || '').trim();
+        var col = _depTourneeCollecte(), trks = getTrucks() || {};
+        if(nom && col){
+          var num = 1; while(trks['T' + String(num).padStart(2, '0')]) num++;
+          var n = _depTourneeLiberer(col, 'T' + String(num).padStart(2, '0'));
+          if(n) setTimeout(function(){ toast('🛢️ ' + n + ' fût' + (n > 1 ? 's' : '') + ' d’un ancien camion remis en attente'); }, 600);
+        }
+      }catch(e){ console.error('departs: nouveau camion / fûts', e); }
+      return origCAT.apply(this, arguments);
+    };
+    window._confirmerAddTruck._depFuts = true;
+  }
   // 11/12/2026 : carte « Organiser sur la carte » du dispatch — bouton « Afficher les fûts » (voir _depCdAfficher).
   if(typeof window._ouvrirCarteModal === 'function' && !window._ouvrirCarteModal._depFuts){
     var origOCM = window._ouvrirCarteModal;
@@ -26177,6 +26204,25 @@ function _depCdSortirDuCamion(id){
   try{ _depEcrireLivraison(e.liv); }catch(err){ console.error('carte dispatch : sortir fût', err); }
   var ancien = e.k; e.k = null; e.x.dansLiv = true; e.x.fiche = fid;
   try{ _redessinerTraceCamion(ancien); }catch(err){}   // puis _depCdRenum (greffe) remet l'ordre mêlé
+}
+// 11/12/2026 — Cobey : « on veut recommencer la dispatch ». Un camion de collecte supprimé libère ses fûts
+// (camion « L<clé> » de la livraison du jour) : ils redeviennent « en attente » (fiches du jour sans camion),
+// sauf ceux déjà livrés. Et un NOUVEAU camion qui reprend la même clé (T01…) ne récupère plus les fûts d'un
+// ancien camion supprimé.
+function _depTourneeLiberer(col, k){
+  if(!col || !k) return 0;
+  var L = _depTourneeLivraison(col); if(!L || L.archivee) return 0;
+  var D = (window.dispatchLiv || {})[L.id]; if(!D || !D.trucks) return 0;
+  var lk = 'L' + k, T = D.trucks[lk]; if(!T) return 0;
+  var v = T.validated || []; if(!Array.isArray(v)) v = Object.values(v);
+  var cl = Array.isArray(T.clients) ? T.clients : Object.values(T.clients || {});
+  var n = 0;
+  if(!D.assigned) D.assigned = {};
+  cl.forEach(function(id){ if(v.indexOf(id) !== -1) return; D.assigned[id] = null; n++; });
+  if(!v.length) delete D.trucks[lk];
+  else { T.clients = cl.filter(function(id){ return v.indexOf(id) !== -1; }); if(T.hours) Object.keys(T.hours).forEach(function(id){ if(v.indexOf(id) === -1) delete T.hours[id]; }); }
+  try{ _depEcrireLivraison(L.id); }catch(e){ console.error('tournée : libérer fûts', e); }
+  return n;
 }
 window._depCdInfo = function(id){ return _depCdFuts[id] || null; };
 // « Affecter » avec des fûts dans la sélection.

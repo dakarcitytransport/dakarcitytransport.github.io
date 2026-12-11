@@ -7921,3 +7921,9 @@ Cobey : « On est en train de faire la dispatch, y a eu des bugs, du coup j'ai s
   - Au chargement (strict), la base fait foi.
   - En temps réel, on retire ce qui était déjà synchronisé (`_baseSync`) et a disparu de la base. Un camion tout juste créé sur le téléphone et pas encore envoyé est gardé. Les livraisons `liv_` ne sont pas touchées.
 - Testé : camion supprimé ailleurs retiré, camion créé localement gardé, dispatch supprimé vidé, chargement strict, livraison intacte ; carte mêlée et tournée OK ; balayage sans erreur.
+
+## 11/12/2026 — v3.99.488 — Recommencer la dispatch : les fûts d'un camion supprimé repassent en attente
+Cobey : « Dans tous les cas on veut recommencer la dispatch ».
+- departs.js (DEP v2.22.164) : `_depTourneeLiberer(col, k)`. Supprimer un camion de collecte → ses fûts (camion « L<clé> » de la livraison du jour) redeviennent « en attente » (fiches du jour sans camion) ; les fûts déjà livrés restent. Créer un camion qui reprend une clé (T01…) dont l'ancien camion a été supprimé (même sur un autre téléphone) → les fûts de l'ancien sont d'abord remis en attente : le nouveau camion part vide. Message « 🛢️ n fûts … remis en attente ».
+- Cas réel : les 11 fûts de « Issyaka + Eric » (LT01) seront remis en attente à la création du premier nouveau camion.
+- Testé : suppression → fûts en attente ; nouveau camion vide ; camion supprimé ailleurs puis nouveau camion → fûts libérés ; balayage sans erreur.
