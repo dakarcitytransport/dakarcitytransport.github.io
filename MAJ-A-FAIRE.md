@@ -7885,3 +7885,8 @@ Cobey : « Pour ce dimanche… Ishaka veut également mélanger les clients coll
 Cobey : « Ok vas-y fais la carte du dispatch ».
 - departs.js (DEP v2.22.158) : les fûts ajoutés à un camion de collecte apparaissent en carrés 🛢️ (couleur du camion, bord marron ; vert ✓ si livré), avec une bulle (nom, nb de fûts, camion, heure, adresse) et une ligne de légende. Ils ne se sélectionnent pas : on les change depuis le camion. Le filtre par camion les suit (cachés dans « Non affectés »).
 - Testé : 3 carrés sur la carte, filtres OK, tournée combinée inchangée ; balayage sans erreur.
+
+## 11/12/2026 — v3.99.482 — Carte du dispatch : bouton « Ajouter des fûts au camion choisi »
+Cobey : « Il est où le bouton ajouter les fuites là quand j'appuie sur organiser la carte ? » ; « Oui vas-y mets le bouton sur la carte ».
+- departs.js (DEP v2.22.159) : sur « Organiser sur la carte » (collecte), bouton marron sous la liste des camions. On choisit le camion dans la liste, on appuie → la même carte des fûts que dans le camion. Après « Ajouter à la tournée », on revient sur la carte du dispatch avec les nouveaux carrés (légende recalculée).
+- Testé : sans camion choisi → message ; avec T01 → 3 fûts ajoutés, carrés sur la carte, collecte intacte ; balayage sans erreur.

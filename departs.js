@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.158';
+var DEP_VERSION = 'v2.22.159';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -19196,6 +19196,7 @@ function greffer(){
     window._ouvrirCarteModal = function(){
       var r = origOCM.apply(this, arguments);
       try{ _depCdF = []; setTimeout(function(){ _depCarteDispFuts(0); }, 60); }catch(e){ console.error('departs: fûts carte dispatch', e); }
+      try{ _depCarteDispBouton(); }catch(e){ console.error('departs: bouton fûts carte dispatch', e); }
       return r;
     };
     window._ouvrirCarteModal._depFuts = true;
@@ -25964,6 +25965,7 @@ function _dtfValider(k){
   try{ depActivite('&#128738;&#65039;', 'a ajout&eacute; ' + r.ids.length + ' livraison' + (r.ids.length > 1 ? 's' : '') + ' de f&ucirc;ts (' + r.nbFuts + ' f&ucirc;t' + (r.nbFuts > 1 ? 's' : '') + ') &agrave; la tourn&eacute;e du camion <strong>' + esc(tk.name || '') + '</strong> &middot; ' + esc(col.date || '')); }catch(e){}
   toast('🛢️ ' + r.ids.length + ' livraison' + (r.ids.length > 1 ? 's' : '') + ' de fûts ajoutée' + (r.ids.length > 1 ? 's' : '') + ' à la tournée');
   _dtfFermer();
+  if($('modal-carte-dispatch')){ _depCarteDispFuts(0); return; }   // ajouté depuis la carte du dispatch
   renderCamion(k);
 }
 // 11/12/2026 — Carte « Organiser sur la carte » du dispatch : les fûts ajoutés aux camions
@@ -26004,13 +26006,30 @@ function _depCarteDispFuts(essai){
   });
   if(total){
     var leg = modal.querySelector('#carte-filtres');
-    if(leg && !document.getElementById('dep-cdf-leg')){
-      var d = document.createElement('div'); d.id = 'dep-cdf-leg';
+    var d = document.getElementById('dep-cdf-leg');
+    if(leg && !d){
+      d = document.createElement('div'); d.id = 'dep-cdf-leg';
       d.style.cssText = 'background:#f6ece4;color:#5a3412;padding:6px 14px;font-size:11px;font-weight:700;flex-shrink:0;';
-      d.innerHTML = '&#9632; Carr&eacute;s &#128738;&#65039; = f&ucirc;ts &agrave; livrer (' + total + ') &middot; on les change depuis le camion';
       leg.parentNode.insertBefore(d, leg);
     }
+    if(d) d.innerHTML = '&#9632; Carr&eacute;s &#128738;&#65039; = f&ucirc;ts &agrave; livrer (' + total + ')';
   }
+}
+// Le bouton « Ajouter des fûts » sur la carte du dispatch : pour le camion choisi dans la liste du bas.
+function _depCarteDispBouton(){
+  var col = null; try{ col = _depTourneeCollecte(); }catch(e){}
+  if(!col || $('dep-cdf-btn')) return;
+  var sel = $('carte-camion-select'); if(!sel) return;
+  var ligne = sel.parentNode;
+  var b = document.createElement('button'); b.type = 'button'; b.id = 'dep-cdf-btn';
+  b.style.cssText = 'width:100%;padding:11px;margin-bottom:8px;background:#8d5524;color:#fff;border:0;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);';
+  b.innerHTML = '&#128738;&#65039; Ajouter des f&ucirc;ts au camion choisi';
+  b.onclick = function(){
+    var k = sel.value;
+    if(!k){ toast('🚚 Choisis d’abord le camion dans la liste, puis appuie ici.'); try{ sel.focus(); }catch(e){} return; }
+    window.depTourneeAjouterFuts(k);
+  };
+  ligne.parentNode.insertBefore(b, ligne.nextSibling);
 }
 function _depCarteDispFiltre(truckKey){
   _depCdF.forEach(function(x){
