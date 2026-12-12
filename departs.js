@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.175';
+var DEP_VERSION = 'v2.22.176';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -20846,9 +20846,11 @@ function _depColorerCarteChauffeurExterne(k){
 function _depCreneauRelance(heure){
   var h = heure ? parseInt(String(heure).split('h')[0], 10) : NaN;
   if(isNaN(h)) return null;
-  if(h >= 8 && h < 13) return 'dans la matinée (entre 8h et 12h)';
-  if(h >= 13 && h <= 20) return 'dans l’après-midi (entre 13h et 18h)';
-  return null;
+  // 13/12/2026 — Aminata : « dès qu'il y a une heure après 18 heures, ça ne met plus d'heure du tout » → la soirée.
+  if(h < 8) return 'tôt le matin (avant 8h)';
+  if(h < 13) return 'dans la matinée (entre 8h et 12h)';
+  if(h < 18) return 'dans l’après-midi (entre 13h et 18h)';
+  return 'en soirée (à partir de 18h)';
 }
 
 // v2.20.45 — modèle remplacé par celui discuté sur le groupe WhatsApp
@@ -21381,7 +21383,7 @@ window._depObservationCtx = null;
 window.depOuvrirObservation = function(collecteId, clientId, src){
   var estFr = (src === 'france');
   var c = estFr ? ((window.franceData||{}).clients||{})[clientId]
-                : ((window.clientsParCollecte||{})[collecteId]||{})[clientId];
+                : (((window.clientsParCollecte||{})[collecteId]||{})[clientId] || ((window.clientsLiv||{})[collecteId]||{})[clientId]);
   if(!c){ toast('⚠️ Client introuvable.'); return; }
   window._depObservationCtx = { collecteId: collecteId, clientId: clientId, src: src || 'collecte' };
   var titre = $('dep-observation-nom'); if(titre) titre.textContent = (estFr ? _nomAffiche(c) : c.name) || 'Client';
@@ -21424,7 +21426,7 @@ window.depEnregistrerObservation = function(){
   if(!ctx){ toast('⚠️ Client introuvable.'); return; }
   var estFr = (ctx.src === 'france');
   var c = estFr ? ((window.franceData||{}).clients||{})[ctx.clientId]
-                : ((window.clientsParCollecte||{})[ctx.collecteId]||{})[ctx.clientId];
+                : (((window.clientsParCollecte||{})[ctx.collecteId]||{})[ctx.clientId] || ((window.clientsLiv||{})[ctx.collecteId]||{})[ctx.clientId]);   // 13/12/2026 : aussi un fût (livraison)
   if(!c){ toast('⚠️ Client introuvable.'); return; }
   var champ = $('dep-observation-texte');
   var texte = (champ && champ.value || '').trim();
@@ -25913,7 +25915,14 @@ function _depTourneeCarteFut(k, F, id, tc){
     bm.onclick = function(){ window.depTourneeRetirer(k, id); };
     act.appendChild(bv); act.appendChild(bm);
   }
-  card.appendChild(top); card.appendChild(det); card.appendChild(act);
+  // 13/12/2026 — Aminata (via Cobey) : « dans la tournée je peux pas mettre de notes » → même bouton Observation que les colis.
+  var obs = []; try{ obs = _depObservationsListe(c); }catch(e){}
+  var bo = document.createElement('button'); bo.type = 'button'; bo.className = 'dep-obs-avant' + (obs.length ? ' dep-obs-lire' : '');
+  bo.style.cssText = 'width:100%;padding:8px;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer;font-family:var(--font);margin-bottom:7px;'
+    + (obs.length ? 'background:#FFF3E0;color:#B45309;border:2px solid #E58A00;' : 'background:#F0F0F0;color:#555;border:2px solid #bbb;');
+  bo.innerHTML = obs.length ? '&#9888;&#65039; Observation &agrave; lire' : '&#128221; Observation';
+  bo.onclick = function(e){ if(e) e.stopPropagation(); window.depOuvrirObservation(F.liv, id, 'collecte'); };
+  card.appendChild(top); card.appendChild(det); card.appendChild(bo); card.appendChild(act);
   return card;
 }
 // 13/12/2026 — Cobey : les boutons WhatsApp / Copier des clients de la collecte, aussi pour les fûts de la tournée.

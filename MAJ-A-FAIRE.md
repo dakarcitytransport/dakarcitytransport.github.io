@@ -8043,3 +8043,12 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 - Chaque camion : compteur colis + fûts (ex. « 0/15 »), ligne « 5 colis · 10 fûts à livrer (x livrés) », barre avec les fûts en marron
   (foncé = livré), « 15 arrêts prévus », « 1 fût livré » dans les statuts. En haut : total de tous les arrêts (ex. 0/30).
 - Test : camion 4 colis + 2 fûts dont 1 livré → « 1/6 », 6 segments ; balayage sans erreur.
+
+## 13/12/2026 — v3.99.501 (DEP v2.22.176) : Observation sur les fûts + créneau « en soirée »
+> Aminata (via Cobey) : « dans la tournée je peux pas mettre de notes donc s'il peut rajouter la case note » et « dès que y a une heure
+> après 18 heures ça met plus d'heures du tout » ; Cobey : « Ok vas-y fais les deux »
+- Écran du camion : chaque fût de la tournée a le bouton « 📝 Observation » comme les colis (enregistré dans la fiche du fût, la carte
+  passe à « ⚠️ Observation à lire »).
+- Message WhatsApp / Copier (colis et fûts) : avant 8h « tôt le matin (avant 8h) », 8h-12h matinée, 13h-17h après-midi,
+  18h et plus « en soirée (à partir de 18h) » (avant : rien après 20h, et 18h-20h affichait « entre 13h et 18h »).
+- Test : fût à 19h10 → « en soirée (à partir de 18h) » ; observation ajoutée sur un fût, enregistrée, bouton mis à jour ; balayage sans erreur.
