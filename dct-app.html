@@ -72,7 +72,7 @@ if(/[?&]facture=/.test(location.search)){
 (function(){ try{ var t=localStorage.getItem('dct_look_test'), c=localStorage.getItem('dct_look_cache'), v=(t==='v1'||t==='v2')?t:c;
   var h=document.documentElement; if(v==='v2') h.classList.add('look-v2'); h.setAttribute('data-mode', localStorage.getItem('dct_look_mode')||'auto'); }catch(e){} })();
 </script>
-<link rel="stylesheet" href="look-v2.css?v=3.99.498">
+<link rel="stylesheet" href="look-v2.css?v=3.99.499">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -2324,7 +2324,7 @@ function _fusionnerListeCollectes(distant, local, supprimees){
 
 // ===== FIN FIREBASE =====
 
-var APP_VERSION = 'v3.99.498';
+var APP_VERSION = 'v3.99.499';
 var APP_UPDATE = '19/08/2026 à 13:40';
 var COLLABS = [
   {id:'IS',name:'Issyaka',   bg:'#FFE8CC',color:'#A04800'},
@@ -11587,60 +11587,82 @@ function ouvrirConfirmClient(){
 }
 
 
+// 13/12/2026 — Cobey : « lui c'est tout mélangé » — sur le téléphone d'Abdoulaye, le service d'adresses n'avait pas
+// répondu pour certains fûts, et l'appli les posait sur le premier code postal du département (Noisiel → Melun).
+// Maintenant : une adresse trouvée est gardée sur le téléphone (elle ne bouge plus), 4 demandes à la fois au plus,
+// jusqu'à 3 essais si le service ne répond pas, puis le centre de la VRAIE commune (code postal) ; jamais une autre ville.
+var _GEO_CACHE = null, _geoFile = [], _geoEnCours = 0;
+function _geoCache(){
+  if(!_GEO_CACHE){ try{ _GEO_CACHE = JSON.parse(localStorage.getItem('dct_geo_cache') || '{}') || {}; }catch(e){ _GEO_CACHE = {}; } }
+  return _GEO_CACHE;
+}
+function _geoCacheMettre(cle, lat, lng){
+  var c = _geoCache(); delete c[cle]; c[cle] = [lat, lng];
+  var ks = Object.keys(c); if(ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function(k){ delete c[k]; });
+  try{ localStorage.setItem('dct_geo_cache', JSON.stringify(c)); }catch(e){}
+}
+function _geoFetch(url){
+  return new Promise(function(res, rej){ _geoFile.push([url, res, rej]); _geoSuite(); });
+}
+function _geoSuite(){
+  while(_geoEnCours < 4 && _geoFile.length){
+    var j = _geoFile.shift(); _geoEnCours++;
+    (function(j){
+      var essai = 0;
+      var go = function(){
+        fetch(j[0]).then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(function(d){ _geoEnCours--; j[1](d); _geoSuite(); })
+          .catch(function(e){
+            if(++essai < 3){ setTimeout(go, 700 * essai + Math.random() * 400); return; }
+            _geoEnCours--; j[2](e); _geoSuite();
+          });
+      };
+      go();
+    })(j);
+  }
+}
 function _geocodeAdresse(adresse, cp, callback){
-  // Construire la requête d'adresse complète
   var fullQuery = (adresse || '').trim();
   if(cp) fullQuery += ' ' + cp;
   fullQuery = fullQuery.trim();
-
-  if(!fullQuery){
-    callback(null, null);
-    return;
-  }
-
-  // Appel à l'API gratuite adresse.data.gouv.fr (géocodage précis France)
+  if(!fullQuery){ callback(null, null); return; }
+  var cle = fullQuery.toLowerCase().replace(/\s+/g, ' ') + '|' + (cp || '');
+  var m = _geoCache()[cle];
+  if(m){ Promise.resolve().then(function(){ callback(m[0], m[1]); }); return; }
   var url = 'https://api-adresse.data.gouv.fr/search/?q=' + encodeURIComponent(fullQuery) + '&limit=1';
   if(cp) url += '&postcode=' + encodeURIComponent(cp);
-
-  fetch(url)
-    .then(function(res){ return res.json(); })
-    .then(function(data){
-      if(data && data.features && data.features.length > 0){
-        var coords = data.features[0].geometry.coordinates;
-        // L'API retourne [longitude, latitude] — inverser pour Leaflet
-        callback(coords[1], coords[0]);
-      } else {
-        // Fallback sur la table locale par CP
-        _geocodeFallbackCP(cp, callback);
-      }
-    })
-    .catch(function(err){
-      console.warn('[GEOCODE] Erreur API, fallback CP:', err);
-      // Fallback sur la table locale par CP en cas d'erreur réseau
+  _geoFetch(url).then(function(data){
+    if(data && data.features && data.features.length > 0){
+      var co = data.features[0].geometry.coordinates;   // [longitude, latitude]
+      _geoCacheMettre(cle, co[1], co[0]);
+      callback(co[1], co[0]);
+    } else {
       _geocodeFallbackCP(cp, callback);
-    });
+    }
+  }).catch(function(err){
+    console.warn('[GEOCODE] service injoignable, repli sur la commune :', err);
+    _geocodeFallbackCP(cp, callback);
+  });
 }
 
+// Repli : le centre de la commune de CE code postal (table locale, sinon le service en mode « commune »). Plus jamais
+// « le premier code postal du département ». Introuvable → pas de point (null), plutôt qu'un point dans une autre ville.
 function _geocodeFallbackCP(cp, callback){
   if(cp && CP_COORDS[cp]){
     var coords = CP_COORDS[cp];
-    var lat = coords[0] + (Math.random()-0.5)*0.004;
-    var lng = coords[1] + (Math.random()-0.5)*0.004;
-    callback(lat, lng);
+    callback(coords[0] + (Math.random()-0.5)*0.004, coords[1] + (Math.random()-0.5)*0.004);
     return;
   }
-  if(cp && cp.length >= 2){
-    var dept = cp.substring(0,2);
-    var keys = Object.keys(CP_COORDS).filter(function(k){ return k.startsWith(dept); });
-    if(keys.length > 0){
-      var coords = CP_COORDS[keys[0]];
-      var lat = coords[0] + (Math.random()-0.5)*0.01;
-      var lng = coords[1] + (Math.random()-0.5)*0.01;
-      callback(lat, lng);
-      return;
-    }
-  }
-  callback(null, null);
+  if(!/^\d{5}$/.test(String(cp || ''))){ callback(null, null); return; }
+  var cle = 'cp|' + cp, m = _geoCache()[cle];
+  if(m){ callback(m[0] + (Math.random()-0.5)*0.004, m[1] + (Math.random()-0.5)*0.004); return; }
+  _geoFetch('https://api-adresse.data.gouv.fr/search/?q=' + cp + '&type=municipality&postcode=' + cp + '&limit=1').then(function(d){
+    if(d && d.features && d.features.length){
+      var co = d.features[0].geometry.coordinates;
+      _geoCacheMettre(cle, co[1], co[0]);
+      callback(co[1] + (Math.random()-0.5)*0.004, co[0] + (Math.random()-0.5)*0.004);
+    } else callback(null, null);
+  }).catch(function(){ callback(null, null); });
 }
 
 function _geocodeParCP(cp, callback){

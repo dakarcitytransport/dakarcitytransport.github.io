@@ -8025,3 +8025,15 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 - Carte d'un camion qui a des fûts à livrer : le titre compte tout (« 15 arrêts · 5 colis + 10 fûts · 0 fait ») et la liste sous la carte
   suit la tournée complète, colis et fûts mêlés, avec les mêmes numéros que sur la carte. Les fûts : ligne marron « 🛢️ nom · Livrer un fût ».
 - Test : camion 4 colis + 2 fûts → titre « 6 arrêts · 4 colis + 2 fûts », liste 1 à 6 dans l'ordre de la carte ; balayage sans erreur.
+
+## 13/12/2026 — v3.99.499 (DEP v2.22.174) : WhatsApp / Copier pour les clients fût + carte qui ne mélange plus les points
+> « Les collectes disposent d'un bouton pour qu'on puisse prévenir les clients qu'on va passer à telle heure et qu'ils doivent confirmer…
+> Il faut faire la même chose pour les clients FUT » ; carte d'Abdoulaye : « Moi c'est cohérent, lui c'est tout mélangé » ; puis « Ok, vas-y, code le tout ».
+- Écran du camion : chaque fût de la tournée (pas encore livré) a les boutons « WhatsApp » et « Copier », comme les colis. Message :
+  « Dakar City Transport passera chez vous le [date], [matinée/après-midi], pour la livraison de votre fût 🛢️ » + confirmation,
+  avertissement rouge (sans retour = annulé), « être présent pour réceptionner votre fût ». Même message dans le camion d'une livraison de fûts seule.
+- Carte : vérifié dans la base, l'ordre était le même sur les deux téléphones ; chez Abdoulaye le service d'adresses n'avait pas répondu
+  et l'appli posait le fût au premier code postal du 77 (Noisiel → Melun). Maintenant : position gardée sur le téléphone une fois trouvée
+  (`dct_geo_cache`), 4 demandes à la fois au plus, 3 essais, puis centre de la vraie commune ; jamais une autre ville.
+- Tests : boutons sur les 2 fûts + 4 colis, texte vérifié ; panne du service au 1er essai → bonne position ; 2e fois sans réseau ; CP absent
+  de la table → commune ; 15 adresses en même temps → 15 trouvées ; balayage sans erreur.

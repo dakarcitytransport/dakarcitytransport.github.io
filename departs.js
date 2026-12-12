@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.173';
+var DEP_VERSION = 'v2.22.174';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -20863,8 +20863,21 @@ function _depCreneauRelance(heure){
 // 24/11/2026 — Cobey : nouveau message, avec mise en valeur (gras WhatsApp `*…*` et émojis de couleur) et phrase d'avertissement en rouge.
 // La date et le créneau restent ceux du planning (date de la collecte, heure programmée dans le dispatch) ; `pourSms` retire les `*` pour la copie
 // (SMS classique), les émojis restent.
-function _depTexteMessageRelance(c, creneauTxt, dateTxt, pourSms){
+function _depTexteMessageRelance(c, creneauTxt, dateTxt, pourSms, fut){
   var g = function(t){ return pourSms ? t : '*' + t + '*'; };
+  // 13/12/2026 — Cobey : même message pour les clients fût (livraison du fût au lieu de la collecte du colis).
+  if(fut){
+    var nomF = String(c.name || '').trim();
+    if(!nomF) nomF = [c.civilite, c.prenom, c.nom].filter(function(x){ return x && x !== 'Societe'; }).join(' ').trim();
+    nomF = nomF.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+    return 'Bonjour' + (nomF ? ' ' + nomF : '') + ' \u{1F44B}\n\n'
+      + 'Dakar City Transport passera chez vous' + (dateTxt ? (' le ' + g(dateTxt)) : '') + (creneauTxt ? (', ' + g(creneauTxt)) : '')
+      + ', pour la livraison de votre fût \u{1F6E2}\uFE0F.\n\n'
+      + '\u2705 ' + g('Pourriez-vous nous confirmer la bonne réception de ce message afin de valider votre livraison ?') + '\n\n'
+      + '\u{1F534} ' + g('ATTENTION : SANS RETOUR DE VOTRE PART, LE RENDEZ-VOUS SERA AUTOMATIQUEMENT ANNULÉ.') + ' \u{1F534}\n\n'
+      + 'Merci de bien vouloir ' + g('être présent pour réceptionner votre fût') + ' \u{1F6E2}\uFE0F.\n\n'
+      + 'À très bientôt !\nL’équipe Dakar City Transport';
+  }
   // Cobey, 24/11/2026 : « il faut nommer le client » → le nom complet de la fiche (civilité, prénom, nom) ; sans nom, simplement « Bonjour ».
   var nomClient = String(c.name || '').trim();
   if(!nomClient) nomClient = [c.civilite, c.prenom, c.nom].filter(function(x){ return x && x !== 'Societe'; }).join(' ').trim();
@@ -20964,6 +20977,7 @@ function _depAjouterWhatsappCamion(k, src){
     var col = (window.collectes || []).filter(function(x){ return x && x.id === window.currentCollecteId; })[0];
     dateTxt = col ? (col.date || '') : '';
   }
+  var estFut = !estFr && !!(col && col.type === 'futs');   // camion d'une livraison de fûts
   var clients = estFr ? ((window.franceData||{}).clients||{}) : (getClients() || {});
   var cartes = document.querySelectorAll((estFr ? '#frc-route' : '#camion-route') + ' .route-card');
   var cartesUtilisees = {};
@@ -20993,8 +21007,8 @@ function _depAjouterWhatsappCamion(k, src){
 
     var tel = _depTelIntlRelance(c.tel);
     var creneau = _depCreneauRelance(hours[id]);
-    var msg = _depTexteMessageRelance(c, creneau, dateTxt);
-    var msgSms = _depTexteMessageRelance(c, creneau, dateTxt, true);   // pour « Copier » : sans les astérisques
+    var msg = _depTexteMessageRelance(c, creneau, dateTxt, false, estFut);
+    var msgSms = _depTexteMessageRelance(c, creneau, dateTxt, true, estFut);   // pour « Copier » : sans les astérisques
 
     var ligne = document.createElement('div');
     ligne.className = 'route-detail-row dep-relance-whatsapp';
@@ -25858,6 +25872,7 @@ function _depTourneeCarteFut(k, F, id, tc){
   }
   top.appendChild(num); top.appendChild(info); top.appendChild(hEl);
   var det = document.createElement('div'); det.className = 'route-details';
+  if(!fait && !isLocked()) det.appendChild(_depLigneRelanceFut(c, h, (F.col && F.col.date) || ''));
   var adr = [c.adresse, [c.cp, c.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   var a = document.createElement('div'); a.className = 'route-detail-row rd-adr'; a.style.cursor = 'pointer';
   a.innerHTML = '<span class="rd-ic">📍</span> <span class="rd-t"><small class="rd-l">Adresse</small><strong style="color:#009A44;text-decoration:underline;">' + esc(adr || '—') + '</strong></span>';
@@ -25887,6 +25902,21 @@ function _depTourneeCarteFut(k, F, id, tc){
   }
   card.appendChild(top); card.appendChild(det); card.appendChild(act);
   return card;
+}
+// 13/12/2026 — Cobey : les boutons WhatsApp / Copier des clients de la collecte, aussi pour les fûts de la tournée.
+function _depLigneRelanceFut(c, h, dateTxt){
+  var creneau = _depCreneauRelance(h), tel = _depTelIntlRelance(c.tel);
+  var msg = _depTexteMessageRelance(c, creneau, dateTxt, false, true), msgSms = _depTexteMessageRelance(c, creneau, dateTxt, true, true);
+  var ligne = document.createElement('div'); ligne.className = 'route-detail-row dep-relance-whatsapp';
+  ligne.style.cssText = 'display:flex;gap:8px;margin:2px 0 16px;';
+  var bw = document.createElement('button'); bw.type = 'button'; bw.innerHTML = '&#128172; WhatsApp';
+  bw.style.cssText = 'flex:1;padding:7px;background:#25D366;color:#fff;border:none;border-radius:8px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:var(--font);';
+  bw.onclick = function(e){ if(e) e.stopPropagation(); if(!tel){ toast('⚠️ Numéro de téléphone manquant.'); return; } _depOuvrirWhatsapp('https://wa.me/' + tel + '?text=' + encodeURIComponent(msg)); };
+  var bc = document.createElement('button'); bc.type = 'button'; bc.innerHTML = '&#128203; Copier';
+  bc.style.cssText = 'flex:1;padding:7px;background:#1a237e;color:#fff;border:none;border-radius:8px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:var(--font);';
+  bc.onclick = function(e){ if(e) e.stopPropagation(); _depCopierTexteRelance(msgSms); };
+  ligne.appendChild(bw); ligne.appendChild(bc);
+  return ligne;
 }
 // Retour automatique au camion de la collecte après la validation d'un fût.
 window.depTourneeLivrer = function(k, id){
