@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.174';
+var DEP_VERSION = 'v2.22.175';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25812,6 +25812,19 @@ function _depTourneeOrdre(k){
   return base;
 }
 window._depTourneeOrdre = _depTourneeOrdre;
+// 13/12/2026 — Cobey : « au niveau du suivi […] les livraisons ne sont pas comptées ». Fûts de la tournée d'un camion
+// de la collecte colId (camion k ↔ livraison L<k>) : { total, faits }.
+window._depFutsSuivi = function(colId, k){
+  var col = (window.collectes || []).filter(function(c){ return c && c.id === colId; })[0];
+  if(!col || col.type === 'futs' || String(colId || '').indexOf('liv_') === 0) return null;
+  var L = _depTourneeLivraison(col); if(!L) return null;
+  var T = (((window.dispatchLiv || {})[L.id] || {}).trucks || {})['L' + k]; if(!T) return null;
+  var cl = (window.clientsLiv || {})[L.id] || {};
+  var ids = (Array.isArray(T.clients) ? T.clients : Object.values(T.clients || {})).filter(function(id){ return cl[id]; });
+  if(!ids.length) return null;
+  var v = T.validated || []; if(!Array.isArray(v)) v = Object.values(v);
+  return { total: ids.length, faits: ids.filter(function(id){ return v.indexOf(id) >= 0; }).length };
+};
 
 // Le bouton du camion, et les arrêts fûts dans la feuille de route.
 function _depTourneeRendre(k){

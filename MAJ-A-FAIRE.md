@@ -8037,3 +8037,9 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
   (`dct_geo_cache`), 4 demandes à la fois au plus, 3 essais, puis centre de la vraie commune ; jamais une autre ville.
 - Tests : boutons sur les 2 fûts + 4 colis, texte vérifié ; panne du service au 1er essai → bonne position ; 2e fois sans réseau ; CP absent
   de la table → commune ; 15 adresses en même temps → 15 trouvées ; balayage sans erreur.
+
+## 13/12/2026 — v3.99.500 (DEP v2.22.175) : le Suivi live compte les fûts de la tournée
+> « au niveau du suivi là, je ne compte que les clients collègues. Les livraisons, ne sont pas comptées » puis « Ok »
+- Chaque camion : compteur colis + fûts (ex. « 0/15 »), ligne « 5 colis · 10 fûts à livrer (x livrés) », barre avec les fûts en marron
+  (foncé = livré), « 15 arrêts prévus », « 1 fût livré » dans les statuts. En haut : total de tous les arrêts (ex. 0/30).
+- Test : camion 4 colis + 2 fûts dont 1 livré → « 1/6 », 6 segments ; balayage sans erreur.

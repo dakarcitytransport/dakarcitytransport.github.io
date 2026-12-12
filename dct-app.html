@@ -72,7 +72,7 @@ if(/[?&]facture=/.test(location.search)){
 (function(){ try{ var t=localStorage.getItem('dct_look_test'), c=localStorage.getItem('dct_look_cache'), v=(t==='v1'||t==='v2')?t:c;
   var h=document.documentElement; if(v==='v2') h.classList.add('look-v2'); h.setAttribute('data-mode', localStorage.getItem('dct_look_mode')||'auto'); }catch(e){} })();
 </script>
-<link rel="stylesheet" href="look-v2.css?v=3.99.499">
+<link rel="stylesheet" href="look-v2.css?v=3.99.500">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -2324,7 +2324,7 @@ function _fusionnerListeCollectes(distant, local, supprimees){
 
 // ===== FIN FIREBASE =====
 
-var APP_VERSION = 'v3.99.499';
+var APP_VERSION = 'v3.99.500';
 var APP_UPDATE = '19/08/2026 à 13:40';
 var COLLABS = [
   {id:'IS',name:'Issyaka',   bg:'#FFE8CC',color:'#A04800'},
@@ -3026,9 +3026,11 @@ function renderSuivi(){
   var keys = Object.keys(trks);
 
   var totC=0, totT=0, debut=null, toutesDurees=[], camionsActifs=0;
+  var _futs=function(k){ try{ return (window._depFutsSuivi && window._depFutsSuivi(suiviCollecteId,k)) || null; }catch(e){ return null; } };
   keys.forEach(function(k){
     var s=_suiviStatsCamion(trks[k]);
     totC+=s.total; totT+=s.traites;
+    var fu=_futs(k); if(fu){ totC+=fu.total; totT+=fu.faits; }
     if(s.depart && (!debut || s.depart<debut)) debut=s.depart;
     toutesDurees=toutesDurees.concat(s.durees);
     if(s.total>s.traites) camionsActifs++;
@@ -3094,19 +3096,22 @@ function renderSuivi(){
     h='<div style="text-align:center;color:#94a3b8;font-size:13px;padding:30px 14px;">Aucun camion sur cette collecte.</div>';
   }
   keys.forEach(function(k){
-    var tk=trks[k], s=_suiviStatsCamion(tk);
+    var tk=trks[k], s=_suiviStatsCamion(tk), fu=_futs(k);
+    var nT=s.total+(fu?fu.total:0), nF=s.traites+(fu?fu.faits:0);
     var coul=(tk.color&&tk.color.bg)?tk.color.bg:(tk.color||'#1a1a2e');
     h+='<div class="suivi-card" onclick="renderTimelineCamion(\''+k+'\')">';
     h+='<div style="display:flex;align-items:center;gap:8px;">';
     h+='<span style="width:11px;height:11px;border-radius:3px;background:'+coul+';flex-shrink:0;"></span>';
     h+='<span style="font-size:14px;font-weight:800;color:#14304f;flex:1;word-break:break-word;">\ud83d\ude9b '+_esc(tk.name)+'</span>';
-    h+='<span style="font-size:12.5px;font-weight:800;color:#64748b;white-space:nowrap;">'+s.traites+'/'+s.total+' \u203a</span></div>';
+    h+='<span style="font-size:12.5px;font-weight:800;color:#64748b;white-space:nowrap;">'+nF+'/'+nT+' \u203a</span></div>';
+    if(fu) h+='<div style="font-size:11.5px;color:#64748b;margin-top:3px;">'+s.total+' colis \u00b7 <span style="color:#8d5524;font-weight:700;">'+fu.total+' f\u00fbt'+(fu.total>1?'s':'')+' \u00e0 livrer</span>'+(fu.faits?' ('+fu.faits+' livr\u00e9'+(fu.faits>1?'s':'')+')':'')+'</div>';
 
-    if(s.total){
+    if(nT){
       h+='<div style="display:flex;gap:3px;margin-top:10px;">';
       s.segments.forEach(function(st){
         h+='<span style="flex:1;height:5px;border-radius:3px;background:'+SUIVI_C[st].seg+';"></span>';
       });
+      if(fu) for(var fi=0;fi<fu.total;fi++) h+='<span style="flex:1;height:5px;border-radius:3px;background:'+(fi<fu.faits?'#8d5524':'#e8d6c6')+';"></span>';
       h+='</div>';
     }
 
@@ -3120,14 +3125,14 @@ function renderSuivi(){
       h+='<div style="font-size:12.5px;font-weight:800;color:#c2410c;margin-top:6px;">\u23f1 En route depuis <span data-dep="'+s.enRoute.dep+'">'+_chronoSuivi(Date.now()-s.enRoute.dep)+'</span></div>';
       if(Date.now()-s.enRoute.dep > SUIVI_DEPART_LONG_MS) h+='<div style="font-size:12px;font-weight:800;color:#b45309;margin-top:4px;">\u26a0\ufe0f D\u00e9part oubli\u00e9 ? Touche pour corriger.</div>';
       h+='</div>';
-    } else if(s.total && s.traites===s.total){
+    } else if(nT && nF===nT){
       h+='<div style="margin-top:11px;border:1px solid #a8e6c4;background:#d4f5e4;border-radius:10px;padding:10px;">';
       h+='<div style="font-size:9.5px;font-weight:800;letter-spacing:0.8px;color:#0a5c30;">TOURN\u00c9E TERMIN\u00c9E</div>';
-      h+='<div style="font-size:13px;color:#0a5c30;margin-top:3px;">'+s.traites+' clients trait\u00e9s sur '+s.total+'</div></div>';
+      h+='<div style="font-size:13px;color:#0a5c30;margin-top:3px;">'+nF+' arr\u00eats trait\u00e9s sur '+nT+'</div></div>';
     } else {
       h+='<div style="margin-top:11px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:10px;">';
       h+='<div style="font-size:9.5px;font-weight:800;letter-spacing:0.8px;color:#64748b;">PAS ENCORE COMMENC\u00c9</div>';
-      h+='<div style="font-size:13px;color:#64748b;margin-top:3px;">'+s.total+' clients pr\u00e9vus</div></div>';
+      h+='<div style="font-size:13px;color:#64748b;margin-top:3px;">'+(fu?(nT+' arr\u00eats pr\u00e9vus'):(s.total+' clients pr\u00e9vus'))+'</div></div>';
     }
 
     var det=[];
@@ -3135,6 +3140,7 @@ function renderSuivi(){
     if(s.refuses)   det.push(s.refuses+' refus\u00e9'+(s.refuses>1?'s':''));
     if(s.annules)   det.push(s.annules+' annul\u00e9'+(s.annules>1?'s':''));
     if(s.reportes)  det.push(s.reportes+' report\u00e9'+(s.reportes>1?'s':''));
+    if(fu && fu.faits) det.push(fu.faits+' f\u00fbt'+(fu.faits>1?'s':'')+' livr\u00e9'+(fu.faits>1?'s':''));
     h+='<div style="display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:11.5px;color:#94a3b8;">';
     h+='<span>'+(det.length?det.join(' \u00b7 '):'Aucun statut')+'</span>';
     h+='<span style="white-space:nowrap;">'+(s.dernier?'Dernier statut '+_hhmm(s.dernier):'')+'</span></div>';
