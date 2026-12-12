@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.172';
+var DEP_VERSION = 'v2.22.173';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -22538,7 +22538,12 @@ function _depCarteDessiner(){
   var sous = $('dep-carte-sous');
   if(sous){
     var faits = ordre.filter(function(id){ return valides.indexOf(id) !== -1; }).length;
-    sous.textContent = ordre.length + ' arrêt' + (ordre.length>1?'s':'') + ' · ' + faits + ' ramassé' + (faits>1?'s':'');
+    var Fs = null; try{ Fs = _depTourneeFuts(_depCarteCamionK); if(Fs && !Fs.ids.length) Fs = null; }catch(eS){ Fs = null; }
+    if(Fs){
+      // 13/12/2026 — Cobey : « pourquoi l'affichage s'arrête au numéro 5 alors qu'il y a plus de clients ? » : les fûts comptent aussi.
+      var nT = ordre.length + Fs.ids.length, livres = Fs.ids.filter(function(id){ return Fs.valides.indexOf(id) !== -1; }).length;
+      sous.textContent = nT + ' arrêts · ' + ordre.length + ' colis + ' + Fs.ids.length + ' fût' + (Fs.ids.length>1?'s':'') + ' · ' + (faits + livres) + ' fait' + ((faits + livres)>1?'s':'');
+    } else sous.textContent = ordre.length + ' arrêt' + (ordre.length>1?'s':'') + ' · ' + faits + ' ramassé' + (faits>1?'s':'');
   }
 
   _depCarteRenderListe(tk, ordre, valides, cls);
@@ -22706,7 +22711,29 @@ function _depCarteRenderListe(tk, ordre, valides, cls){
     return;
   }
 
-  box.innerHTML = ordre.map(function(id, i){
+  // Tournée mêlée (colis + fûts) : la liste suit le même ordre et les mêmes numéros que les points de la carte.
+  var Fl = null; try{ Fl = _depTourneeFuts(_depCarteCamionK); if(Fl && !Fl.ids.length) Fl = null; }catch(eL){ Fl = null; }
+  if(Fl){
+    box.innerHTML = _depTourneeOrdre(_depCarteCamionK).map(function(x, i){
+      if(x.t === 'c') return _depCarteLigneColis(x.id, i, cls, valides, hours);
+      var c = Fl.cl[x.id] || {}, fait = Fl.valides.indexOf(x.id) !== -1, h = x.h || '';
+      return '<div style="display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid #f0f0f0;background:#fbf5ef;">'
+        + '<div style="background:'+(fait?'#006b2d':'#E58A00')+';color:#fff;width:24px;height:24px;border:2px solid #8d5524;box-sizing:border-box;'
+        +   'border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0;">'+(i+1)+'</div>'
+        + '<div style="flex:1;min-width:0;">'
+        +   '<div style="font-size:13.5px;font-weight:700;color:#6d3f17;">&#128738;&#65039; '+esc(c.name||'')+'</div>'
+        +   '<div style="font-size:11.5px;color:var(--text3);">' + (h ? ('🕐 '+esc(h)+' · ') : '') + 'Livrer un f&ucirc;t &middot; '
+        +     esc([c.adresse, c.cp, c.ville].filter(Boolean).join(', ') || 'adresse inconnue') + '</div>'
+        + '</div>'
+        + (fait ? '<span style="font-size:11px;font-weight:800;color:#006b2d;flex-shrink:0;">✓</span>' : '')
+        + '</div>';
+    }).join('');
+    return;
+  }
+  box.innerHTML = ordre.map(function(id, i){ return _depCarteLigneColis(id, i, cls, valides, hours); }).join('');
+}
+function _depCarteLigneColis(id, i, cls, valides, hours){
+  {
     var c = cls[id] || {};
     var fait = valides.indexOf(id) !== -1;
     return '<div onclick="depCarteActions(\''+id+'\')" style="display:flex;gap:10px;align-items:center;'
@@ -22722,7 +22749,7 @@ function _depCarteRenderListe(tk, ordre, valides, cls){
       + '</div>'
       + (fait ? '<span style="font-size:11px;font-weight:800;color:#006b2d;flex-shrink:0;">✓</span>' : '')
       + '</div>';
-  }).join('');
+  }
 }
 
 /* La liste en mode placement : chaque intervalle devient un emplacement

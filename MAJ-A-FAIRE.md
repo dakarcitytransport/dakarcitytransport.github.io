@@ -8019,3 +8019,9 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 - Test : colis choisi en dernier avec 08h00 et premier avec 15h00 → l'ordre de la carte reste identique (tournée, feuille, carte Dispatch).
 - Vu dans la base au passage : Diatou Sankaré (désistement Ramadan) est encore dans le camion d'Issyaka ; le camion d'Abdoulaye a été
   supprimé puis recréé à 9h37 (ses fûts sont redevenus « à placer »).
+
+## 12/12/2026 — v3.99.498 (DEP v2.22.173) : la carte du camion liste aussi les fûts
+> « Pourquoi l'affichage ici s'arrête au numéro 5 alors qu'il y a plus de clients? » puis « Ok vas-y fais-le »
+- Carte d'un camion qui a des fûts à livrer : le titre compte tout (« 15 arrêts · 5 colis + 10 fûts · 0 fait ») et la liste sous la carte
+  suit la tournée complète, colis et fûts mêlés, avec les mêmes numéros que sur la carte. Les fûts : ligne marron « 🛢️ nom · Livrer un fût ».
+- Test : camion 4 colis + 2 fûts → titre « 6 arrêts · 4 colis + 2 fûts », liste 1 à 6 dans l'ordre de la carte ; balayage sans erreur.
