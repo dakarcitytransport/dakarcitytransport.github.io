@@ -8062,3 +8062,9 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
   fûts : clients + apres + hours de L<k> dans la base). Les points fûts sont maintenant bien effacés/redessinés après un changement.
 - Test : fût entre Fatou (09h00) et Moussa (10h00) → 09h30 ; colis en dernier après un fût (13h00) → 13h15 ; fût touché sur la carte
   mis en premier → 08h45 ; écritures base vérifiées ; balayage sans erreur.
+
+## 13/12/2026 — v3.99.503 (DEP v2.22.178) : même menu pour un fût et pour un colis sur la carte du camion
+> « Pourquoi t'as pas mis la bonne interface ? » / « quand on appuie sur un fût ou sur un colis, c'est pas le même menu, c'est bizarre »
+- Toucher un fût (liste ou carte) ouvre maintenant un menu comme les colis : Placer entre deux clients · Fixer l'heure de passage ·
+  Sortir de cette tournée · Annuler (un fût livré : seulement Placer). « Arrêt X sur N » compte colis + fûts.
+- Test : menus fût et colis, heure d'un fût changée depuis la carte (07h30), placement toujours bon ; balayage sans erreur.

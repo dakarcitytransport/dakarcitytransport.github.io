@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.177';
+var DEP_VERSION = 'v2.22.178';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -22581,7 +22581,7 @@ function _depCarteDessiner(){
           html: '<div style="background:' + (fait ? '#006b2d' : '#E58A00') + ';color:#fff;width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;border:2.5px solid #8d5524;box-shadow:0 1px 5px rgba(0,0,0,.4);font-family:var(--font);">' + (j + 1) + '</div>' }) })
           .addTo(_depCarteMap);
         // 13/12/2026 — Aminata : un fût se place entre deux arrêts comme un colis (on le touche → « Où placer… »).
-        mkF.on('click', function(){ depCarteDeplacerMode('f:' + id); });
+        mkF.on('click', function(){ depCarteActionsFut(id); });
         _depCarteMarqueurs['f:' + id] = mkF;
       }
       if(restants <= 0) _depCarteTracer(pts);
@@ -22737,7 +22737,7 @@ function _depCarteRenderListe(tk, ordre, valides, cls){
     box.innerHTML = _depTourneeOrdre(_depCarteCamionK).map(function(x, i){
       if(x.t === 'c') return _depCarteLigneColis(x.id, i, cls, valides, hours);
       var c = Fl.cl[x.id] || {}, fait = Fl.valides.indexOf(x.id) !== -1, h = x.h || '';
-      return '<div onclick="depCarteDeplacerMode(\'f:' + x.id + '\')" style="display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid #f0f0f0;background:#fbf5ef;cursor:pointer;">'
+      return '<div onclick="depCarteActionsFut(\'' + x.id + '\')" style="display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid #f0f0f0;background:#fbf5ef;cursor:pointer;">'
         + '<div style="background:'+(fait?'#006b2d':'#E58A00')+';color:#fff;width:24px;height:24px;border:2px solid #8d5524;box-sizing:border-box;'
         +   'border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0;">'+(i+1)+'</div>'
         + '<div style="flex:1;min-width:0;">'
@@ -22992,7 +22992,9 @@ window.depCarteActions = function(id){
   if(!tk) return;
   var c = (getClients()||{})[id] || {};
   var ordre = _depCarteOrdre(tk);
-  var pos = ordre.indexOf(id);
+  var pos = ordre.indexOf(id), nTot = ordre.length;
+  try{ var Fa = _depTourneeFuts(_depCarteCamionK); if(Fa && Fa.ids.length){ var om = _depTourneeOrdre(_depCarteCamionK); nTot = om.length;
+    om.forEach(function(x, j){ if(x.t === 'c' && x.id === id) pos = j; }); } }catch(eA){}
 
   var m = $('modal-dep-carte-actions');
   if(m) m.remove();
@@ -23006,7 +23008,7 @@ window.depCarteActions = function(id){
   m.innerHTML = '<div class="modal-sheet" style="border-radius:16px;margin:16px;">'
     + '<div style="font-size:16px;font-weight:800;color:#1a1a2e;">'+esc(c.name||'')+'</div>'
     + '<div style="font-size:12.5px;color:#666;margin:4px 0 14px;line-height:1.5;">'
-    +   'Arrêt ' + (pos+1) + ' sur ' + ordre.length
+    +   'Arrêt ' + (pos+1) + ' sur ' + nTot
     +   ((tk.hours||{})[id] ? (' · 🕐 ' + esc(tk.hours[id])) : ' · sans heure') + '</div>'
     + '<div style="display:grid;gap:8px;">'
     +   '<button class="btn-sm" style="background:#e8eaf6;color:#1a237e;border:1.5px solid #1a237e;" '
@@ -23019,6 +23021,46 @@ window.depCarteActions = function(id){
     +   '<button class="btn-sm btn-gray-sm" onclick="depCarteFermerActions()">Annuler</button>'
     + '</div></div>';
   document.body.appendChild(m);
+};
+// 13/12/2026 — Cobey : « pourquoi t'as pas mis la bonne interface ? » → un fût touché sur la carte ouvre le même menu qu'un colis.
+window.depCarteActionsFut = function(id){
+  var k = _depCarteCamionK, F = _depTourneeFuts(k); if(!F || !F.cl[id]) return;
+  var c = F.cl[id], om = _depTourneeOrdre(k), pos = 0, h = (F.T.hours || {})[id] || '';
+  om.forEach(function(x, j){ if(x.t === 'f' && x.id === id) pos = j; });
+  var fait = F.valides.indexOf(id) !== -1;
+  var m = $('modal-dep-carte-actions'); if(m) m.remove();
+  m = document.createElement('div'); m.id = 'modal-dep-carte-actions';
+  m.className = 'modal-overlay show';
+  m.style.cssText = 'align-items:center;z-index:10000;display:flex;';
+  m.innerHTML = '<div class="modal-sheet" style="border-radius:16px;margin:16px;">'
+    + '<div style="font-size:16px;font-weight:800;color:#6d3f17;">&#128738;&#65039; ' + esc(c.name || '') + '</div>'
+    + '<div style="font-size:12.5px;color:#666;margin:4px 0 14px;line-height:1.5;">'
+    +   'Livrer un f&ucirc;t &middot; arrêt ' + (pos + 1) + ' sur ' + om.length + (h ? (' · 🕐 ' + esc(h)) : ' · sans heure') + (fait ? ' · ✅ livré' : '') + '</div>'
+    + '<div style="display:grid;gap:8px;">'
+    +   '<button class="btn-sm" style="background:#e8eaf6;color:#1a237e;border:1.5px solid #1a237e;" '
+    +     'onclick="depCarteDeplacerMode(\'f:' + id + '\')">&#8597; Placer entre deux clients</button>'
+    +   (fait ? '' : '<button class="btn-sm" style="background:#fff3e0;color:#92400e;border:1.5px solid #e08e0b;" '
+    +     'onclick="depCarteHeureFut(\'' + id + '\')">&#128336; Fixer l\'heure de passage</button>')
+    +   (fait ? '' : '<button class="btn-sm" style="background:#FDEDED;color:#992020;border:1.5px solid #F5C6C6;" '
+    +     'onclick="depCarteSortirFut(\'' + id + '\')">&#10005; Sortir de cette tourn&eacute;e</button>')
+    +   '<button class="btn-sm btn-gray-sm" onclick="depCarteFermerActions()">Annuler</button>'
+    + '</div></div>';
+  document.body.appendChild(m);
+};
+window.depCarteHeureFut = function(id){
+  depCarteFermerActions();
+  _depTourneeHeure(_depCarteCamionK, id);
+  var mo = $('modal-tournee-heure'); if(mo) mo.style.zIndex = '10001';   // devant la carte plein écran (9999)
+  var n = 0, t = setInterval(function(){
+    var o = document.getElementById('modal-tournee-heure');
+    var ouverte = o && o.classList.contains('show');
+    if(!ouverte || ++n > 480){ clearInterval(t); if(!ouverte) _depCarteRafraichir(); }
+  }, 250);
+};
+window.depCarteSortirFut = function(id){
+  depCarteFermerActions();
+  window.depTourneeRetirer(_depCarteCamionK, id);
+  _depCarteRafraichir();
 };
 window.depCarteFermerActions = function(){
   var m = $('modal-dep-carte-actions'); if(m) m.remove();
