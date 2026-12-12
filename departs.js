@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.176';
+var DEP_VERSION = 'v2.22.177';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -22577,9 +22577,12 @@ function _depCarteDessiner(){
       restants--;
       if(lat && lng && _depCarteMap){
         pts.push({ i: j, id: 'f:' + id, lat: lat, lng: lng });
-        L.marker([lat, lng], { icon: L.divIcon({ className: '', iconSize: [30, 30], iconAnchor: [15, 15],
+        var mkF = L.marker([lat, lng], { icon: L.divIcon({ className: '', iconSize: [30, 30], iconAnchor: [15, 15],
           html: '<div style="background:' + (fait ? '#006b2d' : '#E58A00') + ';color:#fff;width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;border:2.5px solid #8d5524;box-shadow:0 1px 5px rgba(0,0,0,.4);font-family:var(--font);">' + (j + 1) + '</div>' }) })
-          .addTo(_depCarteMap).bindPopup('<b>' + esc(c.name || '') + '</b><br>&#128738;&#65039; ' + (fait ? 'F&ucirc;t livr&eacute;' : 'F&ucirc;t &agrave; livrer'));
+          .addTo(_depCarteMap);
+        // 13/12/2026 — Aminata : un fût se place entre deux arrêts comme un colis (on le touche → « Où placer… »).
+        mkF.on('click', function(){ depCarteDeplacerMode('f:' + id); });
+        _depCarteMarqueurs['f:' + id] = mkF;
       }
       if(restants <= 0) _depCarteTracer(pts);
     };
@@ -22722,18 +22725,19 @@ function _depCarteRenderListe(tk, ordre, valides, cls){
   if(!box) return;
   var hours = tk.hours || {};
 
+  var Fl = null; try{ Fl = _depTourneeFuts(_depCarteCamionK); if(Fl && !Fl.ids.length) Fl = null; }catch(eL){ Fl = null; }
   if(_depCarteInsereId){
-    _depCarteRenderInsertion(box, tk, ordre, cls, hours);
+    if(Fl) _depCarteRenderInsertionMele(box, Fl, cls);
+    else _depCarteRenderInsertion(box, tk, ordre, cls, hours);
     return;
   }
 
   // Tournée mêlée (colis + fûts) : la liste suit le même ordre et les mêmes numéros que les points de la carte.
-  var Fl = null; try{ Fl = _depTourneeFuts(_depCarteCamionK); if(Fl && !Fl.ids.length) Fl = null; }catch(eL){ Fl = null; }
   if(Fl){
     box.innerHTML = _depTourneeOrdre(_depCarteCamionK).map(function(x, i){
       if(x.t === 'c') return _depCarteLigneColis(x.id, i, cls, valides, hours);
       var c = Fl.cl[x.id] || {}, fait = Fl.valides.indexOf(x.id) !== -1, h = x.h || '';
-      return '<div style="display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid #f0f0f0;background:#fbf5ef;">'
+      return '<div onclick="depCarteDeplacerMode(\'f:' + x.id + '\')" style="display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid #f0f0f0;background:#fbf5ef;cursor:pointer;">'
         + '<div style="background:'+(fait?'#006b2d':'#E58A00')+';color:#fff;width:24px;height:24px;border:2px solid #8d5524;box-sizing:border-box;'
         +   'border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0;">'+(i+1)+'</div>'
         + '<div style="flex:1;min-width:0;">'
@@ -22842,6 +22846,8 @@ function _depDecalerSuivants(tk, visibles, pos, minutes){
 }
 
 window.depCarteInsererA = function(pos){
+  var Fm = null; try{ Fm = _depTourneeFuts(_depCarteCamionK); if(Fm && !Fm.ids.length) Fm = null; }catch(eM){ Fm = null; }
+  if(Fm || String(_depCarteInsereId).indexOf('f:') === 0) return _depCarteInsererMele(pos, Fm);
   var id = _depCarteInsereId;
   var trks = getTrucks(), tk = trks[_depCarteCamionK];
   if(!id || !tk){ depCarteDeplacerAnnuler(); return; }
@@ -22899,6 +22905,88 @@ window.depCarteInsererA = function(pos){
 
 /* Les actions d'un arrêt. Tout passe par les fonctions de l'appli —
    l'ordre et l'heure vivent sur le camion, pas sur une copie à part. */
+/* 13/12/2026 — Aminata (via Cobey) : « quand on veut placer entre les deux clients […] avec les fûts on est bloqué ».
+   Tournée mêlée (colis + fûts) : on place n'importe quel arrêt (colis ou fût) n'importe où — entre deux colis, entre un colis
+   et un fût, entre deux fûts, en premier, en dernier. L'heure se règle au milieu de ses deux voisins. L'ordre est ensuite
+   réécrit des deux côtés : tk.clients (colis) et, pour les fûts, T.clients + T.apres (colis touché juste avant). */
+function _depCarteCleArret(x){ return x.t === 'c' ? x.id : 'f:' + x.id; }
+function _depCarteNomArret(x, F, cls){
+  return x.t === 'c' ? ((cls[x.id] || {}).name || '') : ('🛢️ ' + ((F.cl[x.id] || {}).name || ''));
+}
+function _depCarteRenderInsertionMele(box, F, cls){
+  var cle = _depCarteInsereId;
+  var tous = _depTourneeOrdre(_depCarteCamionK);
+  var bouge = tous.filter(function(x){ return _depCarteCleArret(x) === cle; })[0];
+  if(!bouge){ _depCarteInsereId = ''; _depCarteRafraichirListe(); return; }
+  var visibles = tous.filter(function(x){ return _depCarteCleArret(x) !== cle; });
+  var nom = function(x){ return esc(_depCarteNomArret(x, F, cls)); };
+  var emplacement = function(pos, libelle){
+    return '<div onclick="depCarteInsererA(' + pos + ')" style="display:flex;align-items:center;gap:8px;'
+      + 'background:#e8f7ee;border:1.5px dashed #00b34e;border-radius:9px;padding:9px 11px;margin:5px 0;cursor:pointer;">'
+      + '<span style="font-size:14px;">&#11015;</span><span style="font-size:12.5px;font-weight:700;color:#006b2d;">' + libelle + '</span></div>';
+  };
+  var h = '<div style="background:#1a237e;color:#fff;border-radius:10px;padding:10px 12px;margin-bottom:8px;">'
+    + '<div style="font-size:13px;font-weight:800;">&#8597; O&ugrave; placer ' + nom(bouge) + ' ?</div>'
+    + '<div style="font-size:11.5px;opacity:.85;margin-top:2px;">Touchez l\'emplacement voulu.</div>'
+    + '<div onclick="depCarteDeplacerAnnuler()" style="margin-top:8px;text-align:center;background:rgba(255,255,255,.18);'
+    + 'border-radius:8px;padding:7px;font-size:12px;font-weight:700;cursor:pointer;">&#10005; Annuler</div></div>';
+  h += emplacement(0, visibles.length ? ('En premier, avant ' + nom(visibles[0])) : 'Premier arrêt');
+  visibles.forEach(function(x, i){
+    var c = x.t === 'c' ? (cls[x.id] || {}) : (F.cl[x.id] || {});
+    h += '<div style="display:flex;gap:10px;align-items:center;padding:7px 4px;opacity:.75;' + (x.t === 'f' ? 'background:#fbf5ef;' : '') + '">'
+      + '<div style="background:#bbb;color:#fff;width:22px;height:22px;border-radius:' + (x.t === 'f' ? '6px' : '50%') + ';display:flex;'
+      +   'align-items:center;justify-content:center;font-size:11.5px;font-weight:800;flex-shrink:0;">' + (i + 1) + '</div>'
+      + '<div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:700;">' + nom(x) + '</div>'
+      +   '<div style="font-size:11px;color:var(--text3);">' + (x.h ? ('🕐 ' + esc(x.h) + ' · ') : '')
+      +     esc([c.adresse, c.cp, c.ville].filter(Boolean).join(', ')) + '</div></div></div>';
+    h += (i < visibles.length - 1)
+      ? emplacement(i + 1, 'Entre ' + nom(x) + ' et ' + nom(visibles[i + 1]))
+      : emplacement(i + 1, 'En dernier, après ' + nom(x));
+  });
+  box.innerHTML = h;
+}
+function _depCarteInsererMele(pos, F){
+  var cle = _depCarteInsereId, k = _depCarteCamionK;
+  var tk = (getTrucks() || {})[k];
+  if(!cle || !tk || !F){ depCarteDeplacerAnnuler(); return; }
+  var cls = getClients() || {};
+  var tous = _depTourneeOrdre(k);
+  var bouge = tous.filter(function(x){ return _depCarteCleArret(x) === cle; })[0];
+  if(!bouge){ depCarteDeplacerAnnuler(); return; }
+  var nv = tous.filter(function(x){ return _depCarteCleArret(x) !== cle; });
+  pos = Math.max(0, Math.min(nv.length, pos));
+  nv.splice(pos, 0, bouge);
+  tk.hours = tk.hours || {}; F.T.hours = F.T.hours || {};
+  var heures = function(x){ return x.t === 'c' ? tk.hours : F.T.hours; };
+  var avant = pos > 0 ? nv[pos - 1] : null, apres = pos < nv.length - 1 ? nv[pos + 1] : null;
+  var hA = avant ? _depMinutes(heures(avant)[avant.id]) : null;
+  var hB = apres ? _depMinutes(heures(apres)[apres.id]) : null;
+  var nh = null;
+  if(hA !== null && hB !== null) nh = (hB - hA >= 2) ? (hA + hB) / 2 : hA + 1;
+  else if(hA !== null) nh = hA + 15;
+  else if(hB !== null) nh = Math.max(0, hB - 15);
+  if(nh !== null) heures(bouge)[bouge.id] = _depHeureTexte(nh);
+  // L'ordre, réécrit des deux côtés.
+  var colis = nv.filter(function(x){ return x.t === 'c'; }).map(function(x){ return x.id; });
+  tk.clients = colis.concat((tk.clients || []).filter(function(id){ return colis.indexOf(id) === -1; }));
+  var futs = [], ap = {}, dernier = '';
+  nv.forEach(function(x){ if(x.t === 'c') dernier = x.id; else { futs.push(x.id); ap[x.id] = dernier; } });
+  var Tcl = Array.isArray(F.T.clients) ? F.T.clients : Object.values(F.T.clients || {});
+  F.T.clients = futs.concat(Tcl.filter(function(id){ return futs.indexOf(id) === -1; }));
+  F.T.apres = Object.assign({}, F.T.apres || {}, ap);
+  window._lastWriteTime = Date.now();
+  try{ sauvegarder(); }catch(e){}
+  try{ db.ref('dct/dispatch/' + F.liv + '/trucks/' + F.livK).update({ clients: F.T.clients, apres: F.T.apres, hours: F.T.hours }); }
+  catch(e){ console.error('carte : ordre des fûts', e); }
+  var nomB = _depCarteNomArret(bouge, F, cls);
+  var ou = apres ? ('avant ' + _depCarteNomArret(apres, F, cls)) : (avant ? ('après ' + _depCarteNomArret(avant, F, cls)) : 'en premier');
+  try{ depActivite('&#128506;&#65039;', 'a plac&eacute; <strong>' + esc(nomB) + '</strong> ' + esc(ou) + ' dans la tourn&eacute;e de <strong>' + esc(tk.name || '') + '</strong>'); }catch(e){}
+  var hTxt = heures(bouge)[bouge.id];
+  toast('✅ ' + nomB + ' placé ' + ou + (hTxt ? (' · 🕐 ' + hTxt) : ''));
+  _depCarteInsereId = '';
+  _depCarteRafraichir();
+}
+
 window.depCarteActions = function(id){
   var trks = getTrucks(), tk = trks[_depCarteCamionK];
   if(!tk) return;

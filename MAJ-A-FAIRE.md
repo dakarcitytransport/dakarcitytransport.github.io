@@ -8052,3 +8052,13 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 - Message WhatsApp / Copier (colis et fûts) : avant 8h « tôt le matin (avant 8h) », 8h-12h matinée, 13h-17h après-midi,
   18h et plus « en soirée (à partir de 18h) » (avant : rien après 20h, et 18h-20h affichait « entre 13h et 18h »).
 - Test : fût à 19h10 → « en soirée (à partir de 18h) » ; observation ajoutée sur un fût, enregistrée, bouton mis à jour ; balayage sans erreur.
+
+## 13/12/2026 — v3.99.502 (DEP v2.22.177) : placer un fût (ou un colis) n'importe où dans la tournée, depuis la carte du camion
+> Aminata (via Cobey) : « quand on veut placer entre les deux clients […] avec les fûts on est bloqué » ; Cobey : « un fût peut se placer
+> entre deux colis, c'est ça ? » puis « Ok vas-y fais-le »
+- Carte du camion (tournée colis + fûts) : toucher un fût (dans la liste ou sur la carte) ouvre « Où placer … ? » ; un colis
+  (« Placer entre deux clients ») voit aussi tous les arrêts, fûts compris. Entre deux colis, colis/fût, deux fûts, en premier, en dernier.
+- L'heure se met au milieu des deux voisins (ou 15 min avant/après) ; l'ordre est réécrit des deux côtés (colis : tk.clients ;
+  fûts : clients + apres + hours de L<k> dans la base). Les points fûts sont maintenant bien effacés/redessinés après un changement.
+- Test : fût entre Fatou (09h00) et Moussa (10h00) → 09h30 ; colis en dernier après un fût (13h00) → 13h15 ; fût touché sur la carte
+  mis en premier → 08h45 ; écritures base vérifiées ; balayage sans erreur.
