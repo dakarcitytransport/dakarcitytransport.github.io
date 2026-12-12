@@ -8010,3 +8010,12 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
   figée détectée en 1,5 s (avant 3 s).
 - Test deux téléphones (Eric ↔ Abdoulaye) : 17 écrans sur 17 suivis en 0,1 à 0,3 s, dans les deux sens ; gestes croisés OK ;
   frappe dans le formulaire OK ; protection d'enregistrement OK. Caméra coupée : pause annoncée en 0,1 s, relancée en 0,1 s.
+
+## 12/12/2026 — v3.99.497 (DEP v2.22.172, chauffeur v1.10.1) : l'heure ne déplace plus les arrêts du camion
+> « Abla […] quand il fait sa dispatch via la carte, ils ne sont pas dans l'ordre qu'il a prédéfini » — vérifié : Abdoulaye avait mis
+> une heure à un seul client, qui passait donc devant tous les autres. Cobey : « il va choisir l'ordre de la carte et après, il mettra les heures » puis « Ok vas-y fais la correction »
+- Partout (feuille de route, carte Dispatch, carte du dispatch, numéros, impressions, Mamadou/rapport, France, tournée mêlée colis + fûts,
+  page chauffeur) : l'ordre = l'ordre choisi sur la carte (tk.clients) ; l'heure s'affiche à côté du nom mais ne déplace plus l'arrêt.
+- Test : colis choisi en dernier avec 08h00 et premier avec 15h00 → l'ordre de la carte reste identique (tournée, feuille, carte Dispatch).
+- Vu dans la base au passage : Diatou Sankaré (désistement Ramadan) est encore dans le camion d'Issyaka ; le camion d'Abdoulaye a été
+  supprimé puis recréé à 9h37 (ses fûts sont redevenus « à placer »).

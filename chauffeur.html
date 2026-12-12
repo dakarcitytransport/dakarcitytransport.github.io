@@ -186,7 +186,7 @@ input{width:100%;padding:14px;border:1.5px solid var(--border);border-radius:10p
 // Repère visible en bas de l'écran de tournée (#tr-version) pour vérifier
 // rapidement qu'une mise à jour est bien en ligne, sans deviner via le
 // comportement — même principe que "Module départs vX.X.X" dans departs.js.
-var CHAUFFEUR_VERSION = 'v1.10.0';
+var CHAUFFEUR_VERSION = 'v1.10.1';
 
 function $(id){ return document.getElementById(id); }
 function esc(s){
@@ -831,7 +831,7 @@ function afficherTournee(tk){
   // donné un horaire à certains clients — sans horaire, ils restent à la
   // fin, dans l'ordre d'affectation (retour de Cobey du 01/09/2026).
   ids = ids.slice().sort(function(a, b){
-    return (horaires[a] || '99').localeCompare(horaires[b] || '99');
+    return 0;   // 13/12/2026 (Cobey) : l'ordre de la carte fait foi, l'heure ne déplace plus l'arrêt
   });
 
   // Charge les fiches clients une seule fois (nom/adresse/tél ne changent
@@ -1204,7 +1204,7 @@ function clientsAvecCoord(){
   if(!truckCourant) return [];
   var horaires = truckCourant.hours || {};
   var ids = (truckCourant.clients || []).slice().sort(function(a, b){
-    return (horaires[a] || '99').localeCompare(horaires[b] || '99');
+    return 0;   // 13/12/2026 (Cobey) : l'ordre de la carte fait foi, l'heure ne déplace plus l'arrêt
   });
   var out = [];
   ids.forEach(function(id){

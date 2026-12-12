@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.171';
+var DEP_VERSION = 'v2.22.172';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -17102,10 +17102,7 @@ function _frInjecterStatutsChauffeurCamion(){
   if(!route) return;
   var sorted = (tk.clients || []).slice().sort(function(a, b){
     var ha = hours[a], hb = hours[b];
-    if(ha && hb) return ha.localeCompare(hb);
-    if(ha) return -1;
-    if(hb) return 1;
-    return tk.clients.indexOf(a) - tk.clients.indexOf(b);
+    /* 13/12/2026 (Cobey) : l'ordre de la carte fait foi, l'heure ne déplace plus l'arrêt */ return tk.clients.indexOf(a) - tk.clients.indexOf(b);
   });
   var cartes = route.querySelectorAll('.route-card');
   sorted.forEach(function(id, i){
@@ -17170,10 +17167,7 @@ function _frInjecterBoutonsPhotos(){
   var hours = tk.hours || {};
   var sorted = (tk.clients || []).slice().sort(function(a, b){
     var ha = hours[a], hb = hours[b];
-    if(ha && hb) return ha.localeCompare(hb);
-    if(ha) return -1;
-    if(hb) return 1;
-    return tk.clients.indexOf(a) - tk.clients.indexOf(b);
+    /* 13/12/2026 (Cobey) : l'ordre de la carte fait foi, l'heure ne déplace plus l'arrêt */ return tk.clients.indexOf(a) - tk.clients.indexOf(b);
   });
   var cartes = route.querySelectorAll('.route-card');
   sorted.forEach(function(id, i){
@@ -20715,10 +20709,7 @@ function _depAjouterFactureCamionValide(k, src){
   var hours = tk.hours || {};
   var sorted = (tk.clients || []).slice().sort(function(a,b){
     var ha = hours[a], hb = hours[b];
-    if(ha && hb) return ha.localeCompare(hb);
-    if(ha) return -1;
-    if(hb) return 1;
-    return tk.clients.indexOf(a) - tk.clients.indexOf(b);
+    /* 13/12/2026 (Cobey) : l'ordre de la carte fait foi, l'heure ne déplace plus l'arrêt */ return tk.clients.indexOf(a) - tk.clients.indexOf(b);
   });
   var cartes = document.querySelectorAll((estFr ? '#frc-route' : '#camion-route') + ' .route-card.done');
   var idxCarte = 0;
@@ -20757,10 +20748,7 @@ function _depAjouterSuiviCamion(k){
   var hours = tk.hours || {};
   var sorted = (tk.clients || []).slice().sort(function(a,b){
     var ha = hours[a], hb = hours[b];
-    if(ha && hb) return ha.localeCompare(hb);
-    if(ha) return -1;
-    if(hb) return 1;
-    return tk.clients.indexOf(a) - tk.clients.indexOf(b);
+    /* 13/12/2026 (Cobey) : l'ordre de la carte fait foi, l'heure ne déplace plus l'arrêt */ return tk.clients.indexOf(a) - tk.clients.indexOf(b);
   });
   var cartes = document.querySelectorAll('#camion-route .route-card');
   for(var i = 0; i < sorted.length; i++){
@@ -20792,10 +20780,7 @@ function _depColorerCarteChauffeurExterne(k){
   var hours = tk.hours || {};
   var sorted = (tk.clients || []).slice().sort(function(a,b){
     var ha = hours[a], hb = hours[b];
-    if(ha && hb) return ha.localeCompare(hb);
-    if(ha) return -1;
-    if(hb) return 1;
-    return tk.clients.indexOf(a) - tk.clients.indexOf(b);
+    /* 13/12/2026 (Cobey) : l'ordre de la carte fait foi, l'heure ne déplace plus l'arrêt */ return tk.clients.indexOf(a) - tk.clients.indexOf(b);
   });
   var cartes = document.querySelectorAll('#camion-route .route-card');
   for(var i = 0; i < sorted.length; i++){
@@ -20970,10 +20955,7 @@ function _depAjouterWhatsappCamion(k, src){
   var hours = tk.hours || {};
   var sorted = (tk.clients || []).slice().sort(function(a,b){
     var ha = hours[a], hb = hours[b];
-    if(ha && hb) return ha.localeCompare(hb);
-    if(ha) return -1;
-    if(hb) return 1;
-    return tk.clients.indexOf(a) - tk.clients.indexOf(b);
+    /* 13/12/2026 (Cobey) : l'ordre de la carte fait foi, l'heure ne déplace plus l'arrêt */ return tk.clients.indexOf(a) - tk.clients.indexOf(b);
   });
   var dateTxt = '';
   if(estFr){
@@ -21074,10 +21056,7 @@ function _depAjouterBadgeAcompteCamion(k){
   var hours = tk.hours || {};
   var sorted = (tk.clients || []).slice().sort(function(a,b){
     var ha = hours[a], hb = hours[b];
-    if(ha && hb) return ha.localeCompare(hb);
-    if(ha) return -1;
-    if(hb) return 1;
-    return tk.clients.indexOf(a) - tk.clients.indexOf(b);
+    /* 13/12/2026 (Cobey) : l'ordre de la carte fait foi, l'heure ne déplace plus l'arrêt */ return tk.clients.indexOf(a) - tk.clients.indexOf(b);
   });
   var clients = getClients() || {};
   var cartes = document.querySelectorAll('#camion-route .route-card');
@@ -21259,10 +21238,7 @@ function _depAjouterObservationAvantCollecte(k, src){
   var hours = tk.hours || {};
   var sorted = tk.clients.slice().sort(function(a,b){
     var ha = hours[a], hb = hours[b];
-    if(ha && hb) return ha.localeCompare(hb);
-    if(ha) return -1;
-    if(hb) return 1;
-    return tk.clients.indexOf(a) - tk.clients.indexOf(b);
+    /* 13/12/2026 (Cobey) : l'ordre de la carte fait foi, l'heure ne déplace plus l'arrêt */ return tk.clients.indexOf(a) - tk.clients.indexOf(b);
   });
   var clients = estFr ? ((window.franceData||{}).clients||{}) : (getClients() || {});
   var colIdPourObs = estFr ? rFr._id : (window.currentCollecteId || '');
@@ -21321,10 +21297,7 @@ function _depAjouterBoutonsExtraCamionValide(k, src){
   var hours = tk.hours || {};
   var sorted = (tk.clients || []).slice().sort(function(a,b){
     var ha = hours[a], hb = hours[b];
-    if(ha && hb) return ha.localeCompare(hb);
-    if(ha) return -1;
-    if(hb) return 1;
-    return tk.clients.indexOf(a) - tk.clients.indexOf(b);
+    /* 13/12/2026 (Cobey) : l'ordre de la carte fait foi, l'heure ne déplace plus l'arrêt */ return tk.clients.indexOf(a) - tk.clients.indexOf(b);
   });
   var clients = estFr ? ((window.franceData||{}).clients||{}) : (getClients() || {});
   var colIdPourObs = estFr ? rFr._id : (window.currentCollecteId || '');
@@ -22996,10 +22969,7 @@ window.depOuvrirImpressionToutesEtiquettesCamion = function(k, src, colId){
   var hours = tk.hours || {};
   var sorted = (tk.clients || []).slice().sort(function(a,b){
     var ha = hours[a], hb = hours[b];
-    if(ha && hb) return ha.localeCompare(hb);
-    if(ha) return -1;
-    if(hb) return 1;
-    return tk.clients.indexOf(a) - tk.clients.indexOf(b);
+    /* 13/12/2026 (Cobey) : l'ordre de la carte fait foi, l'heure ne déplace plus l'arrêt */ return tk.clients.indexOf(a) - tk.clients.indexOf(b);
   });
   var items = [];
   sorted.forEach(function(id){
@@ -25782,7 +25752,7 @@ function _depTourneeHeureTxt(min){ min = Math.max(0, Math.min(23 * 60 + 59, min)
 function _depTourneeOrdre(k){
   // Sans heure : l'ordre où on a choisi les clients sur la carte — chaque fût est rangé juste après le
   // colis touché avant lui (T.apres[fût] = id du colis, '' = en tête) ; fûts sans repère : à la fin.
-  // Les arrêts qui ont une heure passent d'abord, classés par heure (comme avant).
+  // (Avant le 13/12/2026 : les arrêts avec une heure passaient d'abord, classés par heure. Plus maintenant.)
   var tk = (getTrucks() || {})[k]; if(!tk) return [];
   var cls = getClients() || {}, hours = tk.hours || {};
   var C = (tk.clients || []).filter(function(id){ return cls[id]; });
@@ -25795,12 +25765,10 @@ function _depTourneeOrdre(k){
   base = tete.slice();
   C.forEach(function(id){ base.push({ t: 'c', id: id, h: hours[id] || '' }); (par[id] || []).forEach(function(x){ base.push(x); }); });
   base = base.concat(fin);
+  // 13/12/2026 — Cobey : « il touche les clients sur la carte dans l'ordre […] ensuite il met les heures ; l'ordre ne bouge plus ».
+  // L'heure s'affiche à côté du nom, elle ne déplace plus l'arrêt.
   base.forEach(function(x, i){ x.o = i; });
-  return base.sort(function(a, b){
-    if(a.h && b.h) return a.h.localeCompare(b.h) || a.o - b.o;
-    if(a.h) return -1; if(b.h) return 1;
-    return a.o - b.o;
-  });
+  return base;
 }
 window._depTourneeOrdre = _depTourneeOrdre;
 
@@ -25826,7 +25794,7 @@ function _depTourneeRendre(k){
   var tk = (getTrucks() || {})[k] || {}, cls = getClients() || {}, tc = getTc(k);
   // cartes de la collecte, dans l'ordre où renderCamion les a posées
   var hours = tk.hours || {};
-  var triC = (tk.clients || []).slice().sort(function(a, c2){ var ha = hours[a], hb = hours[c2]; if(ha && hb) return ha.localeCompare(hb); if(ha) return -1; if(hb) return 1; return tk.clients.indexOf(a) - tk.clients.indexOf(c2); })
+  var triC = (tk.clients || []).slice().sort(function(a, c2){ var ha = hours[a], hb = hours[c2]; /* 13/12/2026 (Cobey) : l'ordre de la carte fait foi, l'heure ne déplace plus l'arrêt */ return tk.clients.indexOf(a) - tk.clients.indexOf(c2); })
     .filter(function(id){ return cls[id]; });
   var cartes = Array.prototype.filter.call(route.children, function(e){ return e.classList && e.classList.contains('route-card'); });
   var noeuds = {}; triC.forEach(function(id, i){ if(cartes[i]) noeuds['c:' + id] = cartes[i]; });
