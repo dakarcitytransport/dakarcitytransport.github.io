@@ -9,11 +9,12 @@
      1. l'écran du « meneur » (le même client, la même collecte…) et sa position dans la page ;
      2. le doigt de chacun : un rond de couleur avec son prénom là où il touche, une onde quand il appuie ;
      3. ce que chacun tape dans les cases d'un formulaire, lettre par lettre, avec « X écrit… ».
-   Un seul « mène » à la fois ; « Prendre la main » inverse. Seul le meneur peut toucher « Enregistrer / Valider »
-   (sinon le client serait créé deux fois).
+   13/12/2026 : dans les DEUX sens — celui qui bouge, l'autre le suit (plus de « Prendre la main ») ; si les deux touchent en même
+   temps, le geste le plus récent gagne. Tous les écrans, onglets, cartes et fenêtres sont suivis (voir « 1. le même écran »).
+   Chacun peut enregistrer, mais pas dans les 5 s qui suivent l'« Enregistrer / Valider » de l'autre (pas de client créé deux fois).
 
    Données : dct_appels/<id>/ens = { actif, meneur, par, le, ok:{ID:true},
-                                     ecran:{ sid, l, col, sig }, defil:{ f, t },
+                                     ecran:{ sid, pas, l, col, m, de, t, sig }, enreg:{ de, t }, defil:{ f, t },
                                      doigts:{ ID:{ s, fx, fy, tap, t } }, champs:{ <id du champ>:{ v, de, t } } }
    Tout est effacé quand on arrête ou quand l'appel se termine (appels.js). Écrans suivis : ceux qu'on peut déjà
    « Envoyer à… » (fiche client, facture, container, collecte, tournée, devis), le formulaire « Nouveau client »
@@ -34,6 +35,7 @@
 
   var appelId = null, ref = null, ens = null, refuse = {}, applique = '', dernierEcran = '', defilVu = 0, dernierMeneur = null;
   function actif(){ return !!(ens && ens.actif && appelId && (ens.ok || {})[moi()]); }
+  // 13/12/2026 — plus de « meneur » fixe : celui qui bouge, l'autre le suit (dans les deux sens). ens.meneur = le dernier qui a bougé.
   function meneur(){ return actif() && ens.meneur === moi(); }
   function chemin(){ return 'dct_appels/' + appelId + '/ens'; }
 
@@ -43,7 +45,7 @@
     var id = a && a.rejoint ? a.id : null;
     if(id === appelId) return;
     if(ref){ try{ ref.off(); }catch(e){} ref = null; }
-    appelId = id; ens = null; refuse = {}; applique = ''; dernierEcran = '';
+    appelId = id; ens = null; refuse = {}; applique = ''; dernierEcran = ''; appliqueSig = '';
     nettoyer();
     if(!id || !db()) return;
     ref = db().ref(chemin());
@@ -54,11 +56,10 @@
     if(!appelId || !db()){ toast('Attends que l’appel soit établi.'); return; }
     var o = {}; o[moi()] = true;
     db().ref(chemin()).set({ actif: true, meneur: moi(), par: moi(), le: TS(), ok: o });
-    dernierEcran = ''; publierEcran();
+    dernierEcran = ''; publierEcran(true);
     toast('🤝 Demande envoyée : l’autre va suivre ton écran.');
   };
   function arreter(){ if(appelId && db()) db().ref(chemin()).remove(); }
-  function prendreMain(){ if(appelId && db()){ db().ref(chemin() + '/meneur').set(moi()); dernierEcran = ''; } }
 
   /* ---------- ce qui change dans la base ---------- */
   function majEns(){
@@ -70,9 +71,8 @@
       return;
     }
     var inv = $('ens-invit'); if(inv) inv.remove();
-    if(ens.meneur !== dernierMeneur){ dernierMeneur = ens.meneur; applique = ''; dernierEcran = ''; suiviEtat = ''; }
     bandeau();
-    if(!meneur()){ suivreEcran(); suivreDefil(); }
+    suivreEcran(); suivreDefil();
     doigts();
     champs();
   }
@@ -98,14 +98,13 @@
       b.addEventListener('click', function(e){
         var x = e.target.closest('[data-ens-b]'); if(!x) return;
         var q = x.getAttribute('data-ens-b');
-        if(q === 'stop') arreter(); else if(q === 'main') prendreMain(); else if(q === 'revenir'){ applique = ''; suivreEcran(); }
+        if(q === 'stop') arreter();
       });
     }
     var autres = Object.keys(ens.ok || {}).filter(function(id){ return id !== moi(); });
-    var txt = autres.length ? (meneur() ? (autres.length > 1 ? 'Ils suivent' : prenom(autres[0]) + ' suit') + ' ton écran' : 'Tu suis l’écran de ' + prenom(ens.meneur))
-      : 'En attente de ' + (A.nomConv ? '' : '') + 'l’autre…';
+    var txt = autres.length ? 'Ensemble avec ' + autres.map(prenom).join(', ') : 'En attente de l’autre…';
+    if(nonSuiviDe) txt = prenom(nonSuiviDe) + ' est sur un écran pas encore suivi';
     var h = '<span class="ens-pt"></span><span class="ens-t">' + esc(txt) + '</span>'
-      + (!meneur() ? '<button type="button" data-ens-b="main">Prendre la main</button>' : '')
       + '<button type="button" data-ens-b="stop">Arrêter</button>';
     if(b.getAttribute('data-h') !== h){ b.setAttribute('data-h', h); b.innerHTML = h; }
   }
@@ -118,91 +117,195 @@
   }
 
   /* ---------- 1. le même écran ---------- */
+  /* 13/12/2026 — Cobey : « lui, comme il allait par exemple dans une carte, moi, ça restait sur la page d'avant […] Il faut que
+     ce soit fluide des deux côtés ». Avant, seuls une dizaine d'écrans étaient suivis. Maintenant, l'appli note COMMENT on arrive
+     à chaque écran : les fonctions qui ouvrent quelque chose (écran, onglet, carte, fenêtre : ouvrir…, depOuvrir…, open…, goTo,
+     …Onglet, switch…), avec leurs paramètres ; à défaut, le bouton touché lui-même (jamais un bouton qui enregistre ou supprime).
+     L'autre téléphone refait les mêmes gestes. Ça marche dans les deux sens : celui qui bouge, l'autre le suit. */
   function ecranActif(){ var a = document.querySelector('.screen.active'); return a ? a.id : ''; }
-  function etatEcran(){
-    var A = api(), sid = ecranActif(); if(!A || !sid) return null;
-    var e;
-    var l = A.lienEcran(sid);
-    if(l) e = { sid: sid, l: l };
-    else if(sid === 's-add' && window.currentCollecteId) e = { sid: sid, col: String(window.currentCollecteId), pays: window._depClientPaysChoisi || '' };
-    else if(sid === 's-espaces') e = { sid: sid };
-    else if(dernierEspace && dernierEspace.sid === sid) e = { sid: sid, fn: dernierEspace.fn, arg: dernierEspace.arg };
-    else e = { sid: sid, nonSuivi: true };
-    if(sid === 's-discussion') e = { sid: sid, nonSuivi: true };
-    // les fenêtres ouvertes par-dessus (ex. « Ce client part pour… ») : l'autre ferme celles que le meneur n'a pas
-    e.m = [].map.call(document.querySelectorAll('.modal-overlay.show[id]'), function(x){ return x.id; }).sort();
-    return e;
+  function fenetresOuvertes(){ return [].map.call(document.querySelectorAll('.modal-overlay.show[id]'), function(x){ return x.id; }).sort(); }
+  var OUVRE = /^(_?ouvrir|depOuvrir|open|_?afficher|depAfficher|voir|depVoir|_?fermer|depFermer|closeModal$|goTo$|goBack$|retour|depRetour|switch|setTab|showAdminTab$|depChoisirPaysClient$|depEntrerLivraison$|depSortirLivraison$)|Onglet$|Tab$/;
+  var JAMAIS = /^open$|^show(Directory|Open|Save)|Picker|Toast|Suggestion|Photo|PDF|Scan|Impression|Etiquette$|Pin|Protege|Confirm|Delete|Suppression|^render|Discussion|InterfaceMamadou|_ens|^_ap|^_dc/;
+  var DANGER = /enregistr|valid|suppr|effac|confirm|envoy|payer|versement|cr[ée]er|sauv|annuler|archiv|bascul|termin|d[ée]connex|raccroch|imprim|partag|fusion|placer/i;
+  var pas = [], pasSid = '', prof = 0, tRejeu = 0, tDebutSuivi = 0, enCours = false, fnDepuisClic = false, appliqueSig = '', nonSuiviDe = '';
+  var tToucher = 0, tToucherSrv = 0, tMaPub = 0;
+  document.addEventListener('pointerdown', function(e){ if(!dansNous(e.target)){ tToucher = Date.now(); tToucherSrv = maint(); } }, true);
+  // Un geste est à MOI si mon doigt a touché l'écran (moins de 3 s) APRÈS le dernier geste recopié de l'autre.
+  function enRejeu(){ return enCours || tToucher <= tRejeu; }
+  function geste(){ return Date.now() - tToucher < 3000 && !enRejeu(); }
+  function argsOk(args){
+    var a = []; for(var i = 0; i < args.length; i++){
+      var x = args[i], t = typeof x;
+      if(x == null || t === 'string' || t === 'number' || t === 'boolean') a.push(x === undefined ? null : x);
+      else if(x && x.nodeType === 1){ var c = cheminDe(x); if(!c) return null; a.push({ el: c }); }          // le bouton touché (this)
+      else if(x && typeof x.preventDefault === 'function' && x.target){ var c2 = cheminDe(x.currentTarget && x.currentTarget.nodeType === 1 ? x.currentTarget : x.target); if(!c2) return null; a.push({ ev: c2 }); }
+      else return null;
+    }
+    while(a.length && a[a.length - 1] === null) a.pop();
+    return a;
   }
-  /* Les espaces de l'accueil (Collecte, Clients, Stats, Containers…) : on retient lequel a ouvert l'écran, pour le rouvrir chez l'autre. */
-  var dernierEspace = null;
-  function envelopperEspaces(){
+  function noter(pasX, avant, avantM){
+    var apres = ecranActif();
+    if(apres !== avant || !pas.length || pasSid !== apres){ pas = [pasX]; pasSid = apres; }
+    else {
+      var d = pas[pas.length - 1];
+      if(JSON.stringify(d) !== JSON.stringify(pasX)) pas.push(pasX);
+      if(pas.length > 10) pas = [pas[0]].concat(pas.slice(-9));
+    }
+    publierBientot();
+    // un écran qui s'ouvre un peu plus tard (après une lecture de la base…) : le geste devient celui de ce nouvel écran
+    setTimeout(function(){ var e2 = ecranActif(); if(e2 !== pasSid && e2 !== avant){ pas = [pasX]; pasSid = e2; publierBientot(); } }, 450);
+  }
+  function envelopper(){
     Object.keys(window).forEach(function(k){
-      if(!/^depOuvrirEspace/.test(k) || k === 'depOuvrirEspaceDiscussion') return;
-      var f = window[k]; if(typeof f !== 'function' || f._ensW) return;
+      if(!OUVRE.test(k) || JAMAIS.test(k)) return;
+      var f; try{ f = window[k]; }catch(e){ return; }
+      if(typeof f !== 'function' || f._ensW) return;
       var g = function(){
-        var r = f.apply(this, arguments), arg = arguments[0];
-        try{ var d = dernierEspace = { fn: k, arg: (typeof arg === 'string' || typeof arg === 'number') ? arg : null, sid: ecranActif() }; setTimeout(function(){ if(dernierEspace === d) d.sid = ecranActif(); }, 400); }catch(e){}
-        return r;
+        if(prof > 0 || !geste()) return f.apply(this, arguments);
+        var avant = ecranActif(), a = argsOk(arguments);
+        prof++;
+        try{ return f.apply(this, arguments); }
+        finally{
+          prof--;
+          if(a){ fnDepuisClic = true; try{ noter({ f: k, a: a }, avant); }catch(e){} }
+        }
       };
-      g._ensW = true; window[k] = g;
+      try{ Object.keys(f).forEach(function(q){ g[q] = f[q]; }); }catch(e){}   // garder les marqueurs posés par l'appli (ex. « déjà greffé »)
+      g._ensW = true; g._ensOrig = f;
+      try{ window[k] = g; }catch(e){}
     });
   }
-  envelopperEspaces(); setInterval(envelopperEspaces, 3000);
-  function publierEcran(){
-    if(actif() && !meneur()){ peutEtrePrendreMain(); return; }
-    if(!meneur()) return;
+  envelopper(); setInterval(envelopper, 2000);
+  // le bouton touché, quand aucune fonction d'ouverture n'a été notée (et jamais un bouton qui enregistre)
+  document.addEventListener('click', function(e){
+    if(enRejeu() || dansNous(e.target)) return;
+    var el = e.target.closest ? e.target.closest('button,a,[onclick],.btn,[role="button"],.screen [data-id],li,.card') : null; if(!el) return;
+    var txt = String(el.textContent || '').slice(0, 80) + ' ' + (el.getAttribute('onclick') || '');
+    if(DANGER.test(txt)) return;
+    var chemin0 = cheminDe(el); if(!chemin0) return;
+    var avant = ecranActif(), avantM = fenetresOuvertes().join(','); fnDepuisClic = false;
+    setTimeout(function(){
+      if(fnDepuisClic || enRejeu()) return;
+      if(ecranActif() !== avant || fenetresOuvertes().join(',') !== avantM){ noterClic(chemin0, avant); }
+    }, 350);
+  }, true);
+  function noterClic(c, avant){
+    var apres = ecranActif(), x = { c: c };
+    if(apres !== avant){ pas = [x]; pasSid = apres; } else { pas.push(x); if(pas.length > 10) pas = [pas[0]].concat(pas.slice(-9)); }
+    publierBientot();
+  }
+  function etatEcran(){
+    var A = api(), sid = ecranActif(); if(!A || !sid) return null;
+    var e = { sid: sid };
+    if(pasSid === sid && pas.length) e.pas = pas.slice();
+    var l = null; try{ l = A.lienEcran(sid); }catch(x){}
+    if(l) e.l = l;
+    if(window.currentCollecteId) e.col = String(window.currentCollecteId);
+    if(sid === 's-discussion' || (!e.pas && !e.l && sid !== 's-espaces')) e.nonSuivi = true;
+    e.m = fenetresOuvertes();
+    return e;
+  }
+  var tPub = null;
+  function publierBientot(){ clearTimeout(tPub); tPub = setTimeout(function(){ publierEcran(); }, 30); }
+  function publierEcran(force){
+    if(!actif()) return;
+    if(!force && !geste()) return;          // on ne publie que ce que MON doigt a fait (pas ce qu'on vient de recopier)
     var e = etatEcran(); if(!e) return;
-    var sig = JSON.stringify(e); if(sig === dernierEcran) return;
+    var sig = JSON.stringify(e); if(sig === dernierEcran && !force) return;
     var ancien = dernierEcran ? JSON.parse(dernierEcran) : null;
-    dernierEcran = sig; e.sig = sig + '@' + Date.now();
-    var u = { ecran: e };
-    if(!ancien || ancien.sid !== e.sid || JSON.stringify(ancien.l || ancien.col || '') !== JSON.stringify(e.l || e.col || '')) u.champs = null;   // nouvel écran : cases vides
+    dernierEcran = sig; e.de = moi(); e.t = maint(); e.sig = moi() + '@' + e.t; tMaPub = e.t;
+    var u = { ecran: e, meneur: moi() };
+    if(!ancien || ancien.sid !== e.sid || JSON.stringify(ancien.l || '') !== JSON.stringify(e.l || '')) u.champs = null;   // nouvel écran : cases vides
+    appliqueSig = e.sig;
     db().ref(chemin()).update(u);
   }
-  setInterval(publierEcran, 250);
+  setInterval(function(){ publierEcran(); }, 250);
   setInterval(function(){
-    var g = window.goTo; if(typeof g !== 'function' || g._ensW) return;
-    var h = function(){ var r = g.apply(this, arguments); setTimeout(publierEcran, 20); setTimeout(publierEcran, 200); return r; };
-    h._ensW = true; window.goTo = h;
+    var g = window.goTo; if(typeof g !== 'function' || g._ensP) return;
+    var h = function(){ var r = g.apply(this, arguments); if(geste()){ setTimeout(publierEcran, 20); setTimeout(publierEcran, 250); } return r; };
+    try{ Object.keys(g).forEach(function(q){ h[q] = g[q]; }); }catch(e){}
+    h._ensP = true; window.goTo = h;
   }, 1000);
-  /* Celui qui suit et qui se déplace lui-même (il touche l'écran et change de page) prend la main tout seul :
-     Cobey, 12/12/2026 : « il me disait qu'il était dans Collecte, bah moi je le voyais pas, il était encore dans l'écran d'accueil ». */
-  var suiviEtat = '', tSuivi = 0, tToucher = 0;
-  document.addEventListener('pointerdown', function(e){ if(!dansNous(e.target)) tToucher = Date.now(); }, true);
-  function cle(e){ if(!e) return ''; var c = Object.assign({}, e); delete c.m; delete c.pays; delete c.sig; return JSON.stringify(c); }
-  function peutEtrePrendreMain(){
-    var n = Date.now(); if(!suiviEtat || n - tSuivi < 1500 || n - tToucher > 4000) return;
-    var e = etatEcran(); if(!e || e.nonSuivi && e.sid === 's-discussion') return;
-    if(cle(e) !== suiviEtat){ suiviEtat = ''; prendreMain(); toast('👆 Tu mènes maintenant : ' + prenom(ens.meneur) + ' suit ton écran.'); }
+  function cle(e){ if(!e) return ''; return JSON.stringify({ sid: e.sid, pas: e.pas || null, l: e.l || null }); }
+  function memes(a, b){ return JSON.stringify(a) === JSON.stringify(b); }
+  function faire(x){
+    if(x.f){
+      var f = window[x.f]; if(typeof f !== 'function') return;
+      var args = (x.a || []).map(function(v){
+        if(v && typeof v === 'object' && (v.el || v.ev)){
+          var el = null; try{ el = document.querySelector(v.el || v.ev); }catch(e){}
+          if(v.el) return el;
+          return { target: el, currentTarget: el, preventDefault: function(){}, stopPropagation: function(){} };
+        }
+        return v;
+      });
+      (f._ensOrig || f).apply(window, args); return;
+    }
+    if(x.c){ var el = null; try{ el = document.querySelector(x.c); }catch(e){} if(el && el.getClientRects().length) el.click(); }
+  }
+  function suite(liste, fin){
+    var i = 0, debut = Math.max(tRejeu, tDebutSuivi);
+    (function un(){
+      if(tToucher > debut) return;                      // j'ai touché l'écran entre-temps : c'est moi qui mène, on arrête de recopier
+      debut = Date.now();
+      if(i >= liste.length){ fin && fin(); return; }
+      enCours = true; tRejeu = Date.now();
+      try{ faire(liste[i]); }catch(e){ console.error('ensemble : refaire', liste[i], e); }
+      enCours = false; tRejeu = Date.now();
+      i++; setTimeout(un, 140);
+    })();
   }
   function suivreEcran(){
     var A = api(), e = ens && ens.ecran; if(!A || !e) return;
-    if(e.nonSuivi){ noteNonSuivi(true); return; }
-    noteNonSuivi(false);
-    fenetres(e);
-    if(e.sid === 's-add' && e.pays && window._depClientPaysChoisi !== e.pays && typeof window.depChoisirPaysClient === 'function'){ try{ window.depChoisirPaysClient(e.pays); }catch(x){} }
-    if(applique === cle(e)) return;   // même écran (seule une fenêtre ou le pays a changé) : on ne rouvre pas
-    applique = cle(e); suiviEtat = '';   // pendant qu'on suit, on ne « prend pas la main » par erreur
-    setTimeout(function(){ suiviEtat = cle(etatEcran()); tSuivi = Date.now(); }, 900);
+    if(e.de === moi()){ nonSuiviDe = ''; return; }
+    if(Date.now() - tToucher > 3000) fenetres(e);   // jamais pendant que je touche moi-même l'écran (ma fenêtre vient de s'ouvrir)
+    if(e.sig && e.sig === appliqueSig) return;
+    /* Les deux touchent presque en même temps : le geste le plus récent gagne (sinon chacun suivrait l'autre et ils se croiseraient).
+       Si j'ai touché après lui sans changer d'écran, on le suit quand même un instant après. */
+    var tE = +e.t || 0;
+    if(tE && (tMaPub > tE || tToucherSrv > tE)){
+      if(tMaPub <= tE){ clearTimeout(suivreEcran._t); suivreEcran._t = setTimeout(function(){ if(ens && ens.ecran && ens.ecran.sig === e.sig && tMaPub <= tE){ tToucherSrv = 0; suivreEcran(); } }, 900); }
+      return;
+    }
+    appliqueSig = e.sig || ''; tDebutSuivi = Date.now();
+    if(e.nonSuivi){ nonSuiviDe = e.de || ''; bandeau(); return; }
+    nonSuiviDe = ''; bandeau();
+    var lst = e.pas ? Object.keys(e.pas).map(function(k){ return e.pas[k]; }) : [];   // Firebase peut rendre la liste en objet
+    lst.forEach(function(x){ if(x && x.a && !Array.isArray(x.a)) x.a = Object.keys(x.a).map(function(k){ return x.a[k]; }); });
+    tRejeu = Date.now();
+    var fin = function(){
+      tRejeu = Date.now();
+      pas = lst.slice(); pasSid = e.sid; dernierEcran = '';
+      setTimeout(function(){ fenetres(e); if(ecranActif() !== e.sid){ nonSuiviDe = e.de || ''; bandeau(); } }, 350);
+    };
     try{
-      if(e.l){ if(!A.permis(e.l)){ toast('⛔ ' + prenom(ens.meneur) + ' est sur un écran réservé.'); return; } A.ouvrirLien(e.l); }
-      else if(e.sid === 's-add'){
-        if(String(window.currentCollecteId) !== String(e.col) && typeof ouvrirCollecte === 'function') ouvrirCollecte(e.col);
-        if(typeof ouvrirAjoutClient === 'function') ouvrirAjoutClient();
-        setTimeout(champs, 50);
+      var cur = ecranActif();
+      // déjà sur le même écran, avec le début des mêmes gestes : on ne refait que les nouveaux (onglet, fenêtre…)
+      if(cur === e.sid && pasSid === cur && pas.length && lst.length >= pas.length && memes(pas, lst.slice(0, pas.length))){ suite(lst.slice(pas.length), fin); return; }
+      if(e.l && A.permis(e.l)){
+        if(tToucher > tDebutSuivi) return;
+        enCours = true; tRejeu = Date.now(); try{ A.ouvrirLien(e.l); }finally{ enCours = false; tRejeu = Date.now(); }
+        setTimeout(function(){ suite(ecranActif() === e.sid ? lst.slice(1) : lst, fin); }, 300);
+        return;
       }
-      else if(e.sid === 's-espaces'){ goTo('s-espaces'); try{ depRenderEspaces(); }catch(x){} }
-      else if(e.fn && typeof window[e.fn] === 'function'){ if(e.arg != null) window[e.fn](e.arg); else window[e.fn](); }
-      setTimeout(function(){ fenetres(e); if(e.pays && typeof window.depChoisirPaysClient === 'function') try{ window.depChoisirPaysClient(e.pays); }catch(x){} }, 250);
+      if(e.l && !A.permis(e.l)){ toast('⛔ ' + prenom(e.de) + ' est sur un écran réservé.'); return; }
+      if(lst.length){
+        if(e.col && String(window.currentCollecteId) !== e.col && typeof ouvrirCollecte === 'function'
+           && (window.collectes || []).some(function(c){ return c && String(c.id) === e.col; }) && lst[0].f !== 'depOuvrirEspaceCollecte'){
+          enCours = true; try{ (ouvrirCollecte._ensOrig || ouvrirCollecte)(e.col); }catch(x){} enCours = false; tRejeu = Date.now();
+        }
+        setTimeout(function(){ suite(lst, fin); }, 60);
+        return;
+      }
+      if(e.sid === 's-espaces'){ enCours = true; try{ goTo('s-espaces'); depRenderEspaces(); }catch(x){} enCours = false; fin(); }
     }catch(x){ console.error('ensemble : suivre', x); }
   }
   function fenetres(e){
     var garder = e.m ? Object.keys(e.m).map(function(k){ return e.m[k]; }) : [];   // Firebase peut rendre la liste en objet
     [].forEach.call(document.querySelectorAll('.modal-overlay.show[id]'), function(x){ if(garder.indexOf(x.id) < 0) x.classList.remove('show'); });
-  }
-  function noteNonSuivi(on){
-    var b = $('ens-band'), t = b && b.querySelector('.ens-t'); if(!t) return;
-    t.textContent = on ? prenom(ens.meneur) + ' est sur un écran pas encore suivi' : 'Tu suis l’écran de ' + prenom(ens.meneur);
+    // une fenêtre ouverte chez l'autre (un peu après l'écran) et prête chez moi : on la montre aussi
+    garder.forEach(function(id){ var x = $(id); if(x && x.classList.contains('modal-overlay') && !x.classList.contains('show')) x.classList.add('show'); });
   }
   // le défilement de la page du meneur
   function scroller(){ var a = document.querySelector('.screen.active'); return a ? a.querySelector('.content') : null; }
@@ -211,8 +314,8 @@
      tout en haut de l'écran (même endroit chez l'autre, même si son iPhone n'a pas la même taille). */
   var tDefil = 0, tFinDefil = null;
   function envoyerDefil(){
-    var c = scroller(); if(!c || !meneur()) return;
-    var max = c.scrollHeight - c.clientHeight, r = c.getBoundingClientRect(), d = { f: max > 0 ? c.scrollTop / max : 0, t: Date.now() };
+    var c = scroller(); if(!c || !actif() || enRejeu() || Date.now() - tToucher > 2500) return;   // seulement MON doigt
+    var max = c.scrollHeight - c.clientHeight, r = c.getBoundingClientRect(), d = { f: max > 0 ? c.scrollTop / max : 0, t: Date.now(), de: moi() };
     try{
       var el = document.elementFromPoint(r.left + Math.min(40, r.width / 2), r.top + 6);
       if(el && c.contains(el) && el !== c){
@@ -225,14 +328,14 @@
     db().ref(chemin() + '/defil').set(d);
   }
   document.addEventListener('scroll', function(e){
-    if(!meneur()) return;
+    if(!actif() || enRejeu() || Date.now() - tToucher > 2500) return;
     var c = scroller(); if(!c || e.target !== c) return;
     clearTimeout(tFinDefil); tFinDefil = setTimeout(envoyerDefil, 90);   // la position où l'on s'arrête part toujours
     var n = Date.now(); if(n - tDefil < 60) return; tDefil = n;
     envoyerDefil();
   }, true);
   function suivreDefil(){
-    if(!actif() || meneur() || !ens.defil || ens.defil.t === defilVu) return;
+    if(!actif() || !ens.defil || ens.defil.t === defilVu || ens.defil.de === moi() || Date.now() - tToucher < 1200) return;
     var d = ens.defil, c = scroller(); if(!c) return;
     defilVu = d.t;
     var el = null; if(d.s){ try{ el = document.querySelector(d.s); }catch(e){} }
@@ -328,16 +431,21 @@
     tg._t = setTimeout(function(){ tg.remove(); el.style.outline = ''; el.style.outlineOffset = ''; }, 1600);
   }
 
-  /* ---------- un seul enregistre : le meneur ---------- */
+  /* ---------- un seul enregistre à la fois ---------- */
+  // Chacun peut enregistrer. Mais si l'autre vient d'appuyer sur « Enregistrer / Valider » (moins de 5 s), on bloque, pour ne pas créer deux fois.
   document.addEventListener('click', function(e){
-    if(!actif() || meneur()) return;
+    if(!actif()) return;
     var b = e.target.closest ? e.target.closest('button,[onclick],.btn') : null; if(!b || dansNous(b)) return;
     var sc = b.closest('.screen,.modal-overlay'); if(!sc) return;
     var t = String(b.textContent || '').replace(/[^\wÀ-ÿ ]/g, ' ').trim();
-    if(/^(Enregistrer|Valider|Confirmer|Ajouter le client|Sauvegarder)\b/i.test(t)){
+    if(!/^(Enregistrer|Valider|Confirmer|Ajouter le client|Sauvegarder)\b/i.test(t)) return;
+    var en = ens.enreg;
+    if(en && en.de !== moi() && Date.now() - (+en.t || 0) < 5000){
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-      toast('✋ C’est ' + prenom(ens.meneur) + ' qui enregistre (ou « Prendre la main »).');
+      toast('✋ ' + prenom(en.de) + ' vient d’enregistrer : attends quelques secondes.');
+      return;
     }
+    db().ref(chemin() + '/enreg').set({ de: moi(), t: Date.now() });
   }, true);
 
   /* ---------- styles ---------- */
@@ -359,8 +467,10 @@
 
   setInterval(function(){
     var f = window.depChoisirPaysClient; if(typeof f !== 'function' || f._ensW) return;
-    var g = function(p){ var r = f.apply(this, arguments); if(meneur()) setTimeout(publierEcran, 30); return r; };
-    g._ensW = true; window.depChoisirPaysClient = g;
+    var g = function(p){ var r = f.apply(this, arguments); if(geste()) setTimeout(publierEcran, 30); return r; };
+    g._ensW = true; g._ensOrig = f; window.depChoisirPaysClient = g;
   }, 2000);
-  window._ensEtat = function(){ return { appelId: appelId, actif: actif(), meneur: ens && ens.meneur, ecran: ens && ens.ecran && ens.ecran.sid }; };
+  window._ensEtat = function(d){ var o = { appelId: appelId, actif: actif(), meneur: ens && ens.meneur, ecran: ens && ens.ecran && ens.ecran.sid };
+    if(d){ o.de = ens && ens.ecran && ens.ecran.de; o.t = ens && ens.ecran && ens.ecran.t; o.tMaPub = tMaPub; o.tToucherSrv = tToucherSrv; o.applique = appliqueSig; o.pas = pas; o.pasSid = pasSid; o.tRejeu = tRejeu; o.tToucher = tToucher; }
+    return o; };
 })();

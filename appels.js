@@ -551,7 +551,8 @@
   // Une image vivante : piste vidéo présente, pas terminée, et qui reçoit vraiment des images (pas « muette »).
   function imageVivante(a, id){
     var f = a.flux && a.flux[id], t = f && f.getVideoTracks()[0], x = a.pcs && a.pcs[id];
-    return !!(t && t.readyState !== 'ended' && !t.muted && !(x && x.figee));
+    var p = (a.parts || {})[id] || {};
+    return !!(t && t.readyState !== 'ended' && !t.muted && !(x && x.figee) && !p.pause);
   }
   /* Les images arrivent-elles encore ? (compteur d'images reçues de la liaison, relu chaque seconde). Plus rien depuis 3 s :
      image « figée » → on montre la photo ; dès que les images reviennent, la vidéo revient. */
@@ -569,7 +570,7 @@
         if(n == null) return;
         var now = Date.now(), avant = !!x.figee;
         if(n !== x.nImg){ x.nImg = n; x.tImg = now; x.figee = false; }
-        else if(x.tImg && now - x.tImg > 3000) x.figee = true;
+        else if(x.tImg && now - x.tImg > 1500) x.figee = true;   // 13/12/2026 : 1,5 s au lieu de 3 s de noir
         if(avant !== !!x.figee){ majGrille(); majStatut(); }
       }).catch(function(){ x.statsEnCours = false; });
     });
@@ -600,7 +601,7 @@
         at.style.display = '';
       }
     }
-    majBulleVideo(); verifCamera(a); if(a.video) surveillerImages(a);
+    majBulleVideo(); verifCamera(a); majPause(a); if(a.video) surveillerImages(a);
     var bt = $('ap-b-t'); if(bt){ var tb = a.rejoint ? duree((Date.now() - a.debut) / 1000) : (reste >= 0 ? '⏳ ' + duree(reste) : '…'); if(bt.textContent !== tb) bt.textContent = tb; }
   }
   function majGrille(){
@@ -627,7 +628,8 @@
       var cam = id === moi() ? a.cam : (p.cam !== false && imageVivante(a, id));
       t.classList.toggle('cam', !!(a.video && cam && flux));
       t.classList.toggle('miroir', id === moi() && a.facing === 'user');
-      var nom = (id === moi() ? 'Toi' : A.nomDe(id)) + ((id === moi() ? !a.mic : p.mic === false) ? ' 🔇' : '') + (id !== moi() && !a.parts[id] ? ' · ça sonne…' : '');
+      var nom = (id === moi() ? 'Toi' : A.nomDe(id)) + ((id === moi() ? !a.mic : p.mic === false) ? ' 🔇' : '') + (id !== moi() && !a.parts[id] ? ' · ça sonne…' : '')
+        + (id !== moi() && a.video && p.cam !== false && a.parts[id] && !cam ? ' · caméra en pause' : '');
       var n = t.querySelector('.ap-n'); if(n.textContent !== nom) n.textContent = nom;
     });
     var bm = document.querySelector('[data-ap="mic"] i'); if(bm){ bm.innerHTML = a.mic ? ICO.mic : ICO.micOff; bm.classList.toggle('blanc', !a.mic); }
@@ -654,8 +656,8 @@
     if(!a || appel !== a || !a.video || !a.cam || a.relance || document.visibilityState !== 'visible') return;
     var t = a.stream && a.stream.getVideoTracks()[0], n = Date.now();
     if(t && t.readyState !== 'ended' && !t.muted){ a.muetteDepuis = 0; return; }
-    if(t && t.readyState !== 'ended'){ if(!a.muetteDepuis){ a.muetteDepuis = n; return; } if(n - a.muetteDepuis < 2500) return; }
-    if(a.tRelance && n - a.tRelance < 8000) return;
+    if(t && t.readyState !== 'ended'){ if(!a.muetteDepuis){ a.muetteDepuis = n; return; } if(n - a.muetteDepuis < 700) return; }   // 13/12/2026 : on rallume plus vite (2,5 s avant)
+    if(a.tRelance && n - a.tRelance < 3000) return;
     a.tRelance = n; relancerCamera(a);
   }
   function relancerCamera(a){
@@ -674,7 +676,26 @@
       majGrille();
     }).catch(function(e){ a.relance = false; console.error('appel : caméra relancée', e); });
   }
-  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible' && appel){ var a = appel; a.muetteDepuis = 0; setTimeout(function(){ verifCamera(a); }, 600); setTimeout(function(){ verifCamera(a); }, 3500); } });
+  document.addEventListener('visibilitychange', function(){
+    if(appel) majPause(appel);
+    if(document.visibilityState === 'visible' && appel){ var a = appel; a.muetteDepuis = 0; setTimeout(function(){ verifCamera(a); }, 150); setTimeout(function(){ verifCamera(a); }, 900); setTimeout(function(){ verifCamera(a); }, 3500); }
+  });
+  /* 13/12/2026 — Cobey : « il a fait une capture vidéo de son téléphone, mon écran était noir ». L'iPhone coupe la caméra (capture,
+     centre de contrôle, autre appli) : on le dit tout de suite à l'autre (participants/<moi>/pause) ; il voit notre photo avec
+     « caméra en pause » au lieu du noir, et la vidéo revient dès que notre caméra repart. */
+  function majPause(a){
+    if(!a || appel !== a || !a.video || !a.rejoint) return;
+    var t = a.stream && a.stream.getVideoTracks()[0];
+    if(t && !t._apW){   // la piste prévient elle-même : pas besoin d'attendre le tour de la seconde
+      t._apW = true;
+      var vite = function(){ if(appel !== a) return; majPause(a); verifCamera(a); setTimeout(function(){ verifCamera(a); }, 750); };
+      try{ t.addEventListener('ended', vite); t.addEventListener('mute', vite); t.addEventListener('unmute', function(){ if(appel === a) majPause(a); }); }catch(e){}
+    }
+    var p = !!(a.cam && (document.visibilityState !== 'visible' || !t || t.readyState === 'ended' || t.muted));
+    if(p === !!a.pauseEnvoyee) return;
+    a.pauseEnvoyee = p;
+    try{ db().ref('dct_appels/' + a.id + '/participants/' + moi()).update({ pause: p || null }); }catch(e){}
+  }
   function tourner(){
     var a = appel; if(!a || !a.video) return;
     var vieux = a.stream.getVideoTracks()[0]; if(!vieux) return;

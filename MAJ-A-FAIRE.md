@@ -7994,3 +7994,19 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
   « ● 19 libres ● 4 réservés ● 9 vendus ». Réservé = client inscrit, fût pas encore déposé (à placer / en transit) ; vendu = déposé, ramassé ou parti.
 - La petite ligne grise du haut suit les mêmes mots : « 70 achetés · N réservés (x à placer, y en transit) · M vendus ».
 - Calcul : `_depLotsFuts` compte `l.res` par lot (les anciennes ventes sans lot comptent d'abord comme vendues).
+
+## 12/12/2026 — v3.99.496 : « Travailler ensemble » fluide dans les deux sens + caméra en pause au lieu du noir
+> « Mon écran ne suivait pas le sien et vice versa… comme il allait par exemple dans une carte, moi, ça restait sur la page d'avant.
+> […] des fois, la caméra devenait noire […] Il faut que ce soit fluide des deux côtés pour qu'on puisse travailler ensemble. » puis « Ok vas-y fais-le »
+- ensemble.js : TOUS les écrans sont suivis (avant : une dizaine). L'appli note comment on arrive à chaque écran : les fonctions qui
+  ouvrent quelque chose (ouvrir…, depOuvrir…, open…, goTo, fermer…, …Onglet, switch…, avec leurs paramètres, y compris le bouton `this`),
+  sinon le bouton touché (jamais un bouton qui enregistre / supprime / valide). L'autre téléphone refait les mêmes gestes.
+- Dans les deux sens : plus de « Prendre la main ». Celui qui bouge, l'autre suit ; si les deux touchent en même temps, le geste le plus
+  récent gagne (horodatage). Un geste recopié n'est jamais renvoyé (pas de ping-pong). Défilement aussi dans les deux sens.
+- Enregistrer : chacun peut, sauf dans les 5 s qui suivent l'« Enregistrer / Valider » de l'autre (`ens/enreg`).
+- Fenêtres : une fenêtre qui s'ouvre un peu après l'écran chez l'un s'ouvre aussi chez l'autre.
+- appels.js : quand l'iPhone coupe la caméra (capture vidéo, centre de contrôle, autre appli), `participants/<ID>/pause` prévient
+  l'autre tout de suite → il voit la photo + « caméra en pause » au lieu du noir ; caméra relancée dès 0,7 s (avant 2,5 s), image
+  figée détectée en 1,5 s (avant 3 s).
+- Test deux téléphones (Eric ↔ Abdoulaye) : 17 écrans sur 17 suivis en 0,1 à 0,3 s, dans les deux sens ; gestes croisés OK ;
+  frappe dans le formulaire OK ; protection d'enregistrement OK. Caméra coupée : pause annoncée en 0,1 s, relancée en 0,1 s.
