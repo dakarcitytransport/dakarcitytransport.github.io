@@ -8068,3 +8068,9 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 - Toucher un fût (liste ou carte) ouvre maintenant un menu comme les colis : Placer entre deux clients · Fixer l'heure de passage ·
   Sortir de cette tournée · Annuler (un fût livré : seulement Placer). « Arrêt X sur N » compte colis + fûts.
 - Test : menus fût et colis, heure d'un fût changée depuis la carte (07h30), placement toujours bon ; balayage sans erreur.
+
+## 13/12/2026 — mamadou.html v1.25.4 : le dessin (bitmoji) de Mamadou Niass dans son espace
+> « Pour Mamadou Niass t'as oublié de mettre sa photo bitmoji »
+- En haut de son espace : avatars/MN.png (au lieu de sa photo), et sa photo enregistrée n'écrase plus le dessin.
+- « Ajouté par » sur les fiches : les dessins de l'équipe (AD, AB, AM, BO, IB, IS, MN, SA), comme dans l'appli.
+- Test : fond = MN.png même avec une photo enregistrée ; « Ajouté par Aminata » → AM.png ; test Mamadou sans erreur.

@@ -247,7 +247,7 @@ body.mn-cristal{background:linear-gradient(180deg,rgba(4,40,22,.55) 0%,rgba(4,30
 .mn-cristal-ecran .retour-haut{color:rgba(255,255,255,.9);text-shadow:0 1px 6px rgba(0,0,0,.5);}
 .mn-cristal-logo{position:absolute;right:2px;top:0;width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5));}
 .mn-cristal-tete{display:flex;align-items:center;gap:14px;margin:30px 0 8px;}
-.mn-cristal-av{width:68px;height:68px;border-radius:50%;background:#2a3b33 url(photos-defaut/MN.jpg?v=1) center/cover;box-shadow:0 0 0 3px rgba(255,255,255,.85),0 8px 22px rgba(0,0,0,.4);flex:none;}
+.mn-cristal-av{width:68px;height:68px;border-radius:50%;background:#2a3b33 url(avatars/MN.png?v=1) center/cover;box-shadow:0 0 0 3px rgba(255,255,255,.85),0 8px 22px rgba(0,0,0,.4);flex:none;}
 .mn-cristal-tete small{display:block;font-size:14px;color:rgba(255,255,255,.85);text-shadow:0 1px 6px rgba(0,0,0,.5);}
 .mn-cristal-tete b{display:block;font-size:24px;letter-spacing:-.01em;text-shadow:0 2px 10px rgba(0,0,0,.5);}
 .mn-cristal-tit{font-size:13px;color:rgba(255,255,255,.82);margin:0 0 18px;text-shadow:0 1px 6px rgba(0,0,0,.5);}
@@ -598,7 +598,7 @@ body.mn-cristal{background:linear-gradient(180deg,rgba(4,40,22,.55) 0%,rgba(4,30
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.25.3';
+var MAMADOU_VERSION = 'v1.25.4';
 // Version affichée sous le titre de l'accueil (Cobey, 03/12/2026 : « c'est quelle version là ? »).
 document.addEventListener('DOMContentLoaded', function(){ var e = document.getElementById('mn-version'); if(e) e.textContent = 'Version ' + MAMADOU_VERSION; });
 function $(id){ return document.getElementById(id); }
@@ -1021,6 +1021,8 @@ var MN_EQUIPE = [
   {id:'BO',name:'Boubacar',bg:'#FEF3C7',color:'#92400e'},{id:'AM',name:'Aminata',bg:'#FCE7F3',color:'#9D174D'},
   {id:'AD',name:'Eric',bg:'#FDE4E5',color:'#A31118'},{id:'AI',name:'Issyaka',bg:'#F7D5D7',color:'#7A0F14'}];
 var MN_PHOTOS_DEFAUT = { IB:1, BO:1, SA:1, AM:1, IS:1, MN:1 };
+// 13/12/2026 — Cobey : « pour Mamadou Niass t'as oublié de mettre sa photo bitmoji » : les dessins (avatars/<ID>.png, comme dans l'appli) passent devant tout.
+var MN_AVATARS = { AD:1, AB:1, AM:1, BO:1, IB:1, IS:1, MN:1, SA:1 };
 function _mnAuteur(c){
   var id = c.creePar && /^[A-Z]{2}$/.test(c.creePar) ? c.creePar : '';
   var nom = c.by || c.creeParNom || (!id && c.creePar) || '';
@@ -1032,6 +1034,7 @@ function _mnAuteur(c){
   // Issyaka a deux profils (IS / AI) : on prend celui qui a une photo.
   var pid = m.id;
   if(nom === 'Issyaka' && !_mnPhotos[pid]) pid = _mnPhotos.IS ? 'IS' : (_mnPhotos.AI ? 'AI' : 'IS');
+  if(MN_AVATARS[pid]) return { nom: nom, bg: m.bg, color: m.color, src: 'avatars/' + pid + '.png?v=1' };
   var src = (typeof _mnPhotos[pid] === 'string' && _mnPhotos[pid]) || (MN_PHOTOS_DEFAUT[pid] ? 'photos-defaut/' + pid + '.jpg?v=1' : '');
   return { nom: nom, bg: m.bg, color: m.color, src: src };
 }
@@ -1070,8 +1073,7 @@ function _mnChargerPhoto(){
   try{
     db.ref('dct_profils_photos').once('value').then(function(snap){
       var v = snap.val(); _mnPhotos = (v && typeof v === 'object') ? v : {};
-      var src = _mnPhotos.MN;
-      if(typeof src === 'string' && /^data:image\//.test(src) && $('mn-photo')) $('mn-photo').style.backgroundImage = 'url("' + src + '")';
+      // sa propre photo n'écrase plus son dessin (avatars/MN.png, posé dans le style de #mn-photo)
       try{ if(!$('ecran-container-detail').hidden) cdAppliquerFiltres(); }catch(e){}
     }, function(){ _mnPhotoLue = false; });
   }catch(e){ _mnPhotoLue = false; }
