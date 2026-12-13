@@ -230,6 +230,9 @@
     try{ var cp = $('rm-cp'); if(cp){ cp.setAttribute('inputmode', 'numeric'); cp.maxLength = 5; }
       if(typeof window._depAdresseAutocompleteInit === 'function') window._depAdresseAutocompleteInit('rm', 'rm-adresse');
       if(typeof window._depCpVilleInit === 'function') window._depCpVilleInit('rm'); }catch(e){ console.error('ramadan: adresse', e); }
+    // 13/12/2026 — Cobey : « si un client est déjà enregistré, on n'a qu'à taper soit son numéro, soit le début de son nom et ça nous le pré-remplit ».
+    // Même carnet de clients que l'inscription d'une collecte : toucher une suggestion remplit prénom, nom, téléphone et adresse.
+    try{ if(typeof window._depSuggestionsInit === 'function') window._depSuggestionsInit('rm', 'rm-nom'); }catch(e){ console.error('ramadan: suggestions', e); }
   }
   function enregistrer(){
     if(!pret()){ toast('⚠️ Connexion indisponible, réessaie.'); return; }

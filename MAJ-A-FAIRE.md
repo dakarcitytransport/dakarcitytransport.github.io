@@ -8200,3 +8200,10 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 - Facture d'un fût livré pendant la tournée d'une collecte : le bouton retour devient « ← Camion » et ramène au camion de la collecte
   (avant : « ← Fiche client », puis « ← » de la fiche ouvrait l'espace Fûts / Ramadan).
 - Fiche d'un fût ouverte pendant ce retour de tournée : « ← Retour » ramène aussi au camion de la collecte.
+
+## 13/12/2026 — v3.99.518 (DEP v2.22.191) : inscription Offre Ramadan, clients déjà connus pré-remplis
+
+> « si un client est déjà enregistré, on n'a qu'à taper soit son numéro, soit le début de son nom et ça nous le pré-remplit […] Vérifie. » — « Ok vas-y fais-le »
+
+- Formulaire « Inscrire un client » de la case Ramadan : en tapant le début du téléphone, du prénom ou du nom, les clients du carnet
+  s'affichent (5 max) ; toucher un client remplit téléphone, prénom, nom, adresse, code postal et ville (même mécanisme que dépôt / France).

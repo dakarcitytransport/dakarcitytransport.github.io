@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.190';
+var DEP_VERSION = 'v2.22.191';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -17852,6 +17852,8 @@ function _depSuggAfficher(prefixe){
   div.classList.add('show');
 }
 
+// 13/12/2026 : aussi 'rm' (inscription Offre Ramadan, ramadan.js).
+window._depSuggestionsInit = function(p, a){ return _depSuggestionsInit(p, a); };
 // prefixe : 'dp' ou 'fa' — pas 'f', qui garde son mécanisme natif dédié.
 function _depSuggestionsInit(prefixe, apresId){
   var ch = _depChampsForm(prefixe);
