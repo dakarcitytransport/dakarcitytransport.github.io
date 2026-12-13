@@ -8092,3 +8092,11 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 - Page chauffeur : quand le chauffeur modifie les lignes au ramassage, la ligne « Achat d'un fût » ne compte plus dans le nombre de colis
   ni dans le résumé (elle restait comptée : doublon).
 - Test : fiche fût offert seul → 0 colis ; offert + « Fût » expédié → 1 ; normalisation écrit nbColis 0 ; pages appli / chauffeur / Mamadou sans erreur ; balayage OK.
+
+## 13/12/2026 — v3.99.506 (DEP v2.22.181) : l'éditeur de la fiche ne compte plus la ligne d'achat du fût
+> (capture : « Achat d'un fût 270 L · Offre Ramadan » + « Fut 270 L » = « 2 colis ») « je t'avais demandé qu'il me compte qu'un colis […]
+> c'est le même fût au final. C'est juste que la ligne est mentionnée pour que le client sache que son fût est offert. »
+- `_depNbPhysique` (compteur « N colis » de l'éditeur, fusion de factures…) ignore les lignes « Achat d'un fût ».
+- Description du colis (fiche, dépôt, France, inscription, Valider, fusion, remise) : sans la ligne d'achat (`_depLignesResume`) ; la ligne
+  reste sur la facture (protection du 10/12 : `_depLignesAvecAchatsFut`). Les fiches déjà enregistrées se corrigent par la normalisation.
+- Test : les 2 lignes de la capture → « 1 colis », description « Fut 270 L » ; balayage sans erreur.

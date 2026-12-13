@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.180';
+var DEP_VERSION = 'v2.22.181';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -1430,8 +1430,16 @@ function _depLignesTotal(){
 
    La quantité reste celle de la ligne — c'est elle qui fait le prix. Seul
    le décompte des colis change : une ligne marquée lot en vaut un. */
+// 13/12/2026 — Cobey (capture « 2 colis » pour « Achat d'un fût 270 L · Offre Ramadan » + « Fut 270 L ») : « c'est le même fût au final ;
+// la ligne est là pour que le client sache que son fût est offert ». La ligne d'ACHAT d'un fût ne compte jamais comme colis physique
+// ni dans la description (elle reste sur la facture).
+function _depLignesResume(lignes){
+  var t = (lignes || []).filter(function(l){ return !DEP_RE_LIGNE_ACHAT_FUT.test((l && l.nom) || ''); });
+  return t.length ? t : (lignes || []);
+}
+window._depLignesResume = _depLignesResume;
 function _depNbPhysique(lignes){
-  return (lignes || []).reduce(function(s, l){
+  return (lignes || []).filter(function(l){ return !DEP_RE_LIGNE_ACHAT_FUT.test((l && l.nom) || ''); }).reduce(function(s, l){
     var q = parseFloat(l.qte) || 0;
     return s + (l.lot ? 1 : q);
   }, 0);
@@ -13551,7 +13559,7 @@ window.depConfirmerFusionFacture = function(srcSrc, colIdSrc, clientIdSrc){
   principale.prix = _depTotalColis({ colisDetail: lignes });
   principale.prixADefinir = false;
   principale.nbColis = _depNbPhysique(lignes) || 1;
-  principale.colis = lignes.map(function(l){
+  principale.colis = _depLignesResume(lignes).map(function(l){
     var deja = /^\s*\d/.test(l.nom || '');
     return (l.qte > 1 && !deja ? l.qte + ' ' : '') + l.nom;
   }).join(', ');
@@ -13660,7 +13668,7 @@ window.depAnnulerFusionFacture = function(){
   principale.colisDetail = lignes;
   principale.prix = _depTotalColis({ colisDetail: lignes });
   principale.nbColis = _depNbPhysique(lignes) || 1;
-  principale.colis = lignes.map(function(l){
+  principale.colis = _depLignesResume(lignes).map(function(l){
     var deja = /^\s*\d/.test(l.nom || '');
     return (l.qte > 1 && !deja ? l.qte + ' ' : '') + l.nom;
   }).join(', ');
@@ -14284,7 +14292,7 @@ function _depDepotLignesMaj(total, nbColis, lignes){
 
   var colisEl = $('dp-colis');
   if(colisEl){
-    colisEl.value = lignes.map(function(l){
+    colisEl.value = _depLignesResume(lignes).map(function(l){
       if(l.lot) return (l.qte > 1 ? ('lot de ' + l.qte + ' ') : '') + l.nom;
       var deja = /^\s*\d/.test(l.nom || '');
       return (l.qte > 1 && !deja ? l.qte + ' ' : '') + l.nom;
@@ -15922,7 +15930,7 @@ function _depFranceLignesMaj(total, nbColis, lignes){
   if(nbEl && nbColis > 0) nbEl.value = nbColis;
   var colisEl = $('fa-colis');
   if(colisEl){
-    colisEl.value = lignes.map(function(l){
+    colisEl.value = _depLignesResume(lignes).map(function(l){
       if(l.lot) return (l.qte > 1 ? ('lot de ' + l.qte + ' ') : '') + l.nom;
       var deja = /^\s*\d/.test(l.nom || '');
       return (l.qte > 1 && !deja ? l.qte + ' ' : '') + l.nom;
@@ -15958,7 +15966,7 @@ function _depFicheLignesMaj(total, nbColis, lignes){
   }
   var colisEl = $('e-colis');
   if(colisEl){
-    colisEl.value = lignes.map(function(l){
+    colisEl.value = _depLignesResume(lignes).map(function(l){
       if(l.lot) return (l.qte > 1 ? ('lot de ' + l.qte + ' ') : '') + l.nom;
       var deja = /^\s*\d/.test(l.nom || '');
       return (l.qte > 1 && !deja ? l.qte + ' ' : '') + l.nom;
@@ -16158,7 +16166,7 @@ function _depInscriptionLignesMaj(total, nbColis, lignes){
 
   var colisEl = $('f-colis');
   if(colisEl){
-    colisEl.value = lignes.map(function(l){
+    colisEl.value = _depLignesResume(lignes).map(function(l){
       if(l.lot) return (l.qte > 1 ? ('lot de ' + l.qte + ' ') : '') + l.nom;
       var deja = /^\s*\d/.test(l.nom || '');
       return (l.qte > 1 && !deja ? l.qte + ' ' : '') + l.nom;
@@ -16355,7 +16363,7 @@ function _depValiderLignesMaj(total, nbColis, lignes){
 
   var colisEl = $('dv-colis');
   if(colisEl && lignes && lignes.length){
-    colisEl.value = lignes.map(function(l){
+    colisEl.value = _depLignesResume(lignes).map(function(l){
       // Les fiches d'avant les lignes ont leur quantite dans le libelle
       // ("2 valises") : on ne la remet pas devant une deuxieme fois.
       if(l.lot) return (l.qte > 1 ? ('lot de ' + l.qte + ' ') : '') + l.nom;
@@ -29145,7 +29153,7 @@ window.depFideliteAppliquerRemise = function(){
   // dès qu'ils ne racontent plus la même chose (voir _depDetailConcorde),
   // et aurait sinon tranquillement effacé la ligne de remise au prochain
   // calcul, puisqu'elle n'apparaît pas dans le texte d'origine.
-  c.colis = lignes.map(function(l){
+  c.colis = _depLignesResume(lignes).map(function(l){
     if(l.lot) return (l.qte > 1 ? ('lot de ' + l.qte + ' ') : '') + l.nom;
     var deja = /^\s*\d/.test(l.nom || '');
     return (l.qte > 1 && !deja ? l.qte + ' ' : '') + l.nom;
@@ -29210,7 +29218,7 @@ window.depFideliteAnnulerRemise = function(usageId){
   c.colisDetail = lignes;
   // Même resynchronisation colis/prix que depFideliteAppliquerRemise —
   // voir son commentaire v2.20.0 sur le "recollage".
-  c.colis = lignes.map(function(l){
+  c.colis = _depLignesResume(lignes).map(function(l){
     if(l.lot) return (l.qte > 1 ? ('lot de ' + l.qte + ' ') : '') + l.nom;
     var deja = /^\s*\d/.test(l.nom || '');
     return (l.qte > 1 && !deja ? l.qte + ' ' : '') + l.nom;
