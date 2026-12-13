@@ -8153,3 +8153,14 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
   voyait les Barigo (= fût rempli) et mettait « Dans le container ».
 - ramadan.js : la fiche où le fût Ramadan a été OFFERT (ligne « Offre Ramadan » + d'autres colis) compte seulement comme « Fût vide remis » ;
   le fût rempli sera reconnu sur une prochaine fiche de collecte.
+
+## 13/12/2026 — v3.99.513 (DEP v2.22.187) : fût Ramadan offert annulé sur la fiche → l'inscription suit
+
+> « J'ai annulé le fût Ramadan du client qu'on a fait la collecte […] Mais du coup il est toujours inscrit ici. » — « Ok vas-y fais-le »
+
+- Le bouton « 🌙 Fût Ramadan offert » marque l'inscription : `source:'fiche_offert'` (créée par le bouton) ou `offertFiche` + `offertAvant`
+  (inscription déjà faite à la main, avec son étape d'avant).
+- ramadan.js (`nettoyerOffertsRetires`, toutes les 4 s) : si la fiche de collecte n'a plus la ligne offerte (ou n'existe plus), l'inscription
+  créée par le bouton part à la Corbeille (30 jours) ; une inscription faite à la main revient à son étape d'avant. Rien tant que la collecte
+  n'est pas chargée, ni dans les 2 minutes qui suivent le bouton.
+- Les inscriptions déjà créées par le bouton avant cette version (cas Mme Tine) sont reconnues (note « Fût remis pendant la collecte… »).

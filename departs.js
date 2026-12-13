@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.186';
+var DEP_VERSION = 'v2.22.187';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -27074,7 +27074,9 @@ window.depFutRamadanOffert = function(){
     var tous = snap.val() || {}, deja = '';
     Object.keys(tous).forEach(function(k){ var r = tous[k]; if(!deja && r && c.tel && (memeTel(r.tel, c.tel) || (c.tel2 && memeTel(r.tel, c.tel2)))) deja = k; });
     if(deja){
-      return db.ref('dct_ramadan/' + deja).update({ etape: 'fut_remis', etapePar: par, etapeLe: maintenant, collecteId: colId, clientId: cid });
+      var r0 = tous[deja] || {};
+      return db.ref('dct_ramadan/' + deja).update({ etape: 'fut_remis', etapePar: par, etapeLe: maintenant, collecteId: colId, clientId: cid, offertFiche: true,
+        offertAvant: { etape: r0.etape || '', etapePar: r0.etapePar || '', etapeLe: r0.etapeLe || 0 } });
     }
     var dates = (window.collectes || []).filter(function(x){ return x.id === colId; })[0];
     return db.ref('dct_ramadan').push({
@@ -27082,7 +27084,7 @@ window.depFutRamadanOffert = function(){
       adresse: String(c.adresse || ''), cp: String(c.cp || ''), villeFr: String(c.ville || ''),
       note: 'Fût remis pendant la collecte' + (dates && dates.date ? ' du ' + dates.date : ''),
       par: par, parId: u.id || '', creeLe: maintenant, etape: 'fut_remis', etapePar: par, etapeLe: maintenant, nbFuts: 1,
-      collecteId: colId, clientId: cid
+      collecteId: colId, clientId: cid, source: 'fiche_offert'
     });
   }).then(function(){ toast('🌙 Fût Ramadan offert ajouté · client dans la liste Ramadan'); })
     .catch(function(e){ toast('❌ Liste Ramadan : ' + ((e && e.message) || 'échec')); });

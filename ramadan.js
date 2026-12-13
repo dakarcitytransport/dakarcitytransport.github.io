@@ -115,7 +115,7 @@
     var orig = window._demarrerEcoutesApresPin;
     window._demarrerEcoutesApresPin = function(){ var r = orig.apply(this, arguments); setTimeout(demarrer, 900); return r; };
   }
-  setInterval(function(){ demarrer(); majSous(); try{ rendre(); }catch(e){} }, 4000);
+  setInterval(function(){ demarrer(); try{ nettoyerOffertsRetires(); }catch(e){} majSous(); try{ rendre(); }catch(e){} }, 4000);
 
   /* ---------- sous-titre de la case de l'accueil ---------- */
   function majSous(){
@@ -346,6 +346,42 @@
     window.depOuvrirEspaceRamadan(); filtre = ''; rendre(true);
     setTimeout(function(){ var c = document.querySelector('[data-rm-carte="' + id + '"]'); if(!c){ toast('⚠️ Ce client n’est plus dans la liste.'); return; } c.scrollIntoView({ block: 'center' }); c.classList.add('dc-flash'); setTimeout(function(){ c.classList.remove('dc-flash'); }, 2500); }, 150);
   };
+  /* 13/12/2026 — Cobey : « j'ai annulé le fût Ramadan du client qu'on a fait la collecte […] il est toujours inscrit ici ».
+     Une inscription posée par le bouton « 🌙 Fût Ramadan offert » d'une fiche de collecte suit cette fiche : si la ligne offerte
+     en est retirée (ou la fiche supprimée), l'inscription créée par le bouton part à la Corbeille ; une inscription déjà faite à la
+     main revient simplement à son étape d'avant. Rien n'est fait tant que la collecte n'est pas chargée, ni dans les 2 minutes qui suivent le bouton. */
+  var nettoyes = {};
+  function lienFiche(r){
+    if(!r || !r.collecteId || !r.clientId) return '';
+    if(r.source === 'fiche_offert' || /^F[uû]t remis pendant la collecte/.test(r.note || '') && r.creeLe && r.creeLe === r.etapeLe && !r.offertAvant) return 'cree';
+    if(r.offertFiche) return 'maj';
+    return '';
+  }
+  function aLigneOfferte(c){
+    return Array.isArray(c && c.colisDetail) && c.colisDetail.some(function(l){ return RE_ACHAT.test((l && l.nom) || '') && /ramadan/i.test((l && l.nom) || ''); });
+  }
+  function nettoyerOffertsRetires(){
+    if(!pret()) return;
+    var cp = window.clientsParCollecte || {};
+    Object.keys(data || {}).forEach(function(id){
+      var r = data[id], lien = lienFiche(r); if(!lien || nettoyes[id]) return;
+      if(Date.now() - (+r.etapeLe || 0) < 120000) return;
+      var cl = cp[r.collecteId]; if(!cl || !Object.keys(cl).length) return;   // collecte pas chargée : on ne sait pas
+      var c = cl[r.clientId];
+      if(c && aLigneOfferte(c)) return;
+      nettoyes[id] = 1;
+      if(lien === 'cree'){
+        var copie = JSON.parse(JSON.stringify(r)); delete copie.id;
+        try{ if(typeof window._depCorbeille === 'function') window._depCorbeille('ramadan', id, { titre: nomAff(r) + ' · ' + (r.tel || ''), sous: 'Offre Ramadan · fût offert annulé sur la fiche', conteneur: '', ecritures: [{ p: K + '/' + id, v: copie }] }); }catch(e){}
+        ref(id).remove().catch(function(e){ nettoyes[id] = 0; console.error('ramadan : nettoyage', e); });
+      } else {
+        var av = r.offertAvant || {};
+        ref(id).update({ etape: av.etape || null, etapePar: av.etapePar || null, etapeLe: av.etapeLe || null, offertAvant: null, offertFiche: null, collecteId: null, clientId: null })
+          .catch(function(e){ nettoyes[id] = 0; console.error('ramadan : nettoyage', e); });
+      }
+    });
+  }
+  window._ramadanNettoyer = nettoyerOffertsRetires;
   function supprimer(id){
     var r = data[id]; if(!r || !pret()) return;
     if(!window.confirm('Désistement de ' + nomAff(r) + ' (' + (r.tel || '') + ') ? Il sort de la liste (Corbeille 30 jours) et le premier en attente prend sa place.')) return;
