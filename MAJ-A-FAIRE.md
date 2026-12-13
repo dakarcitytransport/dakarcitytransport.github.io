@@ -8134,3 +8134,13 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 
 - Les cartes « 🛢️ Livrer un fût » de la feuille de route du camion ont maintenant la même bande « Ajouté par » (avatar + prénom) que les colis
   (auteur de la fiche : `by`, sinon `creePar`).
+
+## 13/12/2026 — v3.99.511 (DEP v2.22.186) : « Ajouté par » d'un client Ramadan = la personne qui l'a inscrit
+
+> « Mais ça veut dire quoi créer sa fiche de livraison ? C'est pas Aminata qui a créé ? » — « Ok vas-y fais-le »
+
+- Cas Jean Pierre Joseph : inscrit sur la liste Ramadan par Aminata, mais sa fiche de livraison créée par Abdoulaye en le mettant dans une tournée
+  → la feuille de route affichait « Ajouté par Abdoulaye ».
+- Carte fût de la feuille de route : pour un client Ramadan, « Ajouté par » = l'auteur de l'inscription Ramadan (même numéro), aussi pour les fiches déjà créées.
+- Nouvelles fiches créées depuis la liste Ramadan (Carte des livraisons, ou « Ajouter des livraisons de fûts » du camion) : `by` = l'inscripteur,
+  `placePar` = celui qui l'a mis dans la tournée.

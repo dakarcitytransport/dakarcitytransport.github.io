@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.185';
+var DEP_VERSION = 'v2.22.186';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25884,7 +25884,7 @@ function _depPlacerFutsJour(label, clients, opts){
       departId: '', futLiv: id, paysDestination: 'SN', destinataireNom: '', destinataireTel: '', destinataireTel2: '',
       livraisonDakar: false, livraisonAdresse: '', prixLivraison: 0, livraisonVille: '', livraisonVilleAutre: '',
       note: '', colisDetail: lignes, ramadan: true, aPhotoColis: false,
-      bg: u.bg || '#eee', color: u.color || '#333', by: u.name || '', creeLe: Date.now()
+      bg: u.bg || '#eee', color: u.color || '#333', by: c.par || u.name || '', placePar: u.name || '', creeLe: Date.now()
     };
     try{ _depMajDepuisLignes(fiche); }catch(e){}
     window.clientsLiv[id][cid] = fiche;
@@ -26104,7 +26104,9 @@ function _depTourneeCarteFut(k, F, id, tc){
   bo.innerHTML = obs.length ? '&#9888;&#65039; Observation &agrave; lire' : '&#128221; Observation';
   bo.onclick = function(e){ if(e) e.stopPropagation(); window.depOuvrirObservation(F.liv, id, 'collecte'); };
   // 13/12/2026 — Cobey : « pourquoi on ne voit pas le nom de celui qui l'a ajouté ? » → même bande « Ajouté par » que les colis.
-  var auteur = c.by || c.creePar || '';
+  var auteur = '';
+  if(c.ramadan){ try{ auteur = window._ramadanInscritPar ? window._ramadanInscritPar(c.tel, c.tel2) : ''; }catch(e){} }
+  auteur = auteur || c.by || c.creePar || '';
   card.appendChild(top);
   if(auteur && typeof _pastilleAuteurClient === 'function'){
     var pb = document.createElement('div'); pb.className = 'route-by';
@@ -26213,7 +26215,7 @@ function _depTourneeCandidats(col){
   Object.keys(att).forEach(function(id){ var c = att[id]; if(!c) return;
     ajout({ fiche: id, nom: c.name, tel: c.tel, adresse: c.adresse, cp: c.cp, ville: c.ville, nb: window._depNbFutsFiche(c) || 1, ramadan: !!c.ramadan, note: c.note }); });
   try{ (typeof window._ramadanALivrer === 'function' ? window._ramadanALivrer() : []).forEach(function(x){ if(x.fiche) return;
-    ajout({ prenom: x.prenom, nomP: x.nom, nom: x.nomAff, tel: x.tel, adresse: x.adresse, cp: x.cp, ville: x.ville, nb: x.nb, ramadan: true, note: x.note }); }); }catch(e){ console.error('tournée : ramadan', e); }
+    ajout({ prenom: x.prenom, nomP: x.nom, nom: x.nomAff, tel: x.tel, adresse: x.adresse, cp: x.cp, ville: x.ville, nb: x.nb, ramadan: true, note: x.note, par: x.par || '' }); }); }catch(e){ console.error('tournée : ramadan', e); }
   return cand;
 }
 window.depTourneeAjouterFuts = function(k){
@@ -26315,7 +26317,7 @@ function _depTourneePlacer(k, sel, arrets, opts2){
     if(x.lat) arrets.forEach(function(a){ var d = Math.pow(a.lat - x.lat, 2) + Math.pow((a.lng - x.lng) * 0.66, 2); if(d < bd){ bd = d; best = a; } });
     var mn = best ? _depTourneeHeureMin(best.h) : -1; if(mn >= 0) x.heure = _depTourneeHeureTxt(mn + 10);
   });
-  var cl = sel.map(function(x){ return { prenom: x.prenom || '', nom: x.nomP || '', tel: x.tel, adresse: x.adresse, cp: x.cp, ville: x.ville, nb: x.nb, lat: x.lat, lng: x.lng, fiche: x.fiche || '', dansLiv: !!x.dansLiv, heure: x.heure }; });
+  var cl = sel.map(function(x){ return { prenom: x.prenom || '', nom: x.nomP || '', tel: x.tel, adresse: x.adresse, cp: x.cp, ville: x.ville, nb: x.nb, lat: x.lat, lng: x.lng, fiche: x.fiche || '', dansLiv: !!x.dansLiv, heure: x.heure, par: x.par || '' }; });
   sel.forEach(function(x, i){ if(cl[i]) cl[i].apres = x.apres; });
   var r = _depPlacerFutsJour(col.date, cl, { truckKey: 'L' + k, truckName: tk.name, color: tk.color || getTc(k).bar, garderOrdre: !!opts2 && !!opts2.garderOrdre });
   if(!r) return null;

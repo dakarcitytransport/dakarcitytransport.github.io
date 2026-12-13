@@ -387,7 +387,12 @@
   // Pour la tournée combinée (departs.js) : les inscrits qui attendent leur fût.
   window._ramadanALivrer = function(){
     return aLivrer().map(function(x){ var r = x.r; return { prenom: r.prenom || '', nom: r.nom || '', nomAff: nomAff(r), tel: r.tel || '', adresse: r.adresse || '', cp: r.cp || '',
-      ville: r.villeFr || r.ville || '', nb: x.nb, fiche: x.fiche || '', note: r.note || '' }; });
+      ville: r.villeFr || r.ville || '', nb: x.nb, fiche: x.fiche || '', note: r.note || '', par: r.par || '' }; });
+  };
+  // 13/12/2026 — Cobey : « Ajouté par » d'un client Ramadan = la personne qui l'a INSCRIT sur la liste (pas celle qui l'a mis dans une tournée).
+  window._ramadanInscritPar = function(tel, tel2){
+    var res = ''; Object.keys(data || {}).forEach(function(id){ var r = data[id]; if(!res && r && r.par && (memeTel(r.tel, tel) || (tel2 && memeTel(r.tel, tel2)))) res = r.par; });
+    return res;
   };
   function cleGeo(r){ return [r.adresse || '', r.cp || '', r.villeFr || r.ville || ''].join('|').toLowerCase(); }
   function demain(){ var d = new Date(); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -510,7 +515,7 @@
     if(typeof window._depCreerJourneeRamadan !== 'function'){ toast('⚠️ Livraisons indisponibles, rouvre l’appli.'); return; }
     var date = val('rmc-date');
     var cl = ids.map(function(i){ var x = carteSel[i], r = x.r;
-      return { prenom: r.prenom, nom: r.nom, tel: r.tel, adresse: r.adresse, cp: r.cp, ville: r.villeFr || r.ville, nb: x.nb, lat: x.lat, lng: x.lng, fiche: x.fiche }; });
+      return { prenom: r.prenom, nom: r.nom, tel: r.tel, adresse: r.adresse, cp: r.cp, ville: r.villeFr || r.ville, nb: x.nb, lat: x.lat, lng: x.lng, fiche: x.fiche, par: r.par || "" }; });
     var id = window._depCreerJourneeRamadan(date, cl, moi().nom);
     if(!id) return;
     fermerCarte();
