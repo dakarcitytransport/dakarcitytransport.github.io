@@ -8229,3 +8229,11 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
   l'autorisent pas. Ajouter dans les règles, à côté de `departs` :
   `"dct_photos_colis": {"$clientId": {".read": "auth != null"}}, "dct_photos_livraison": {"$clientId": {".read": "auth != null"}}, "france_photos": {"$clientId": {".read": "auth != null"}}`
   Sans ça, la facture reste comme avant pour le client (pas d'erreur) ; dans l'appli, la page s'affiche déjà.
+
+## 13/12/2026 — v3.99.521 (DEP v2.22.194) : ↩️ annuler la livraison d'un fût dans la tournée
+
+> « On ne peut pas faire un retour sur un fût livré. Sur les colis, par exemple, quand on a livré un colis, on peut faire un retour annulé. Pas sur les fûts. Tu peux mettre ça. »
+
+- Tournée d'une collecte, carte d'un fût « ✅ Fût livré » : bouton ↩️ (comme les colis). Confirmation « Annuler la livraison ? »,
+  puis le fût repasse « 🛢️ Livré — fût déposé » (à livrer), sans quitter le camion de la collecte. Même mécanisme que l'annulation
+  d'un colis (retiré des validés de la livraison, écrit dans la base, activité notée). Un paiement déjà encaissé n'est pas touché.

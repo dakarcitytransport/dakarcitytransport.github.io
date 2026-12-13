@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.193';
+var DEP_VERSION = 'v2.22.194';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -26195,6 +26195,12 @@ function _depTourneeCarteFut(k, F, id, tc){
     act.innerHTML = '<div class="route-action-btn" style="background:#f5f5f5;color:#999;border:2px solid #ddd;flex:1;">🔒 Collecte terminée</div>';
   } else if(fait){
     var d = document.createElement('div'); d.className = 'route-action-btn route-action-done-g'; d.style.flex = '1'; d.textContent = '✅ Fût livré'; act.appendChild(d);
+    // 13/12/2026 — Cobey : « On ne peut pas faire un retour sur un fût livré. Sur les colis […] on peut faire un retour » → même ↩️ que les colis.
+    var bu = document.createElement('button'); bu.type = 'button'; bu.className = 'route-action-btn dep-fut-annuler';
+    bu.style.cssText = 'background:#fff3cd;color:#856404;border:2px solid #856404;border-radius:10px;padding:12px;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);flex-shrink:0;';
+    bu.textContent = '↩️';
+    bu.onclick = function(){ window.depTourneeAnnulerLivre(k, id); };
+    act.appendChild(bu);
   } else {
     var bv = document.createElement('button'); bv.type = 'button'; bv.className = 'route-action-btn dep-fut-livrer';
     bv.style.cssText = 'flex:1;background:#8d5524;color:#fff;border:2px solid #8d5524;border-radius:10px;padding:12px;font-size:14px;font-weight:800;cursor:pointer;font-family:var(--font);';
@@ -26247,6 +26253,32 @@ window.depTourneeLivrer = function(k, id){
   if(!window.depEntrerLivraison(F.liv)){ window._depTourneeRetour = null; toast('⚠️ Livraison introuvable.'); return; }
   window.currentCamion = F.livK;
   try{ window.askValider(id, F.livK, c.name || 'Client', c.prix || 0); }catch(e){ console.error('tournée : livrer', e); }
+};
+// 13/12/2026 — Cobey : annuler la livraison d'un fût depuis la tournée (↩️). On passe dans la livraison le temps de l'annulation
+// (confirmerAnnuler, comme pour un colis : retire le fût des « validés », écrit dans la base, note l'activité), puis retour au camion.
+window.depTourneeAnnulerLivre = function(k, id){
+  var F = _depTourneeFuts(k); if(!F || !F.cl[id]) return;
+  var c = F.cl[id];
+  var m = $('modal-tournee-annuler'); if(m) m.remove();
+  m = document.createElement('div'); m.id = 'modal-tournee-annuler'; m.className = 'modal-overlay';
+  m.innerHTML = '<div class="modal-sheet"><div class="modal-confirm"><div class="modal-emoji">↩️</div>'
+    + '<div class="modal-confirm-title">Annuler la livraison ?</div>'
+    + '<div class="modal-confirm-sub">Le fût de ' + esc(c.name || 'ce client') + ' repasse « à livrer ».</div>'
+    + '<div class="modal-confirm-btns"><button type="button" class="btn-sm btn-gray-sm" onclick="closeModal(\'modal-tournee-annuler\')">Non, garder</button>'
+    + '<button type="button" id="tournee-annuler-ok" class="btn-sm" style="background:#856404;color:#fff;border:2px solid #5a4000;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;font-family:var(--font);">↩️ Oui, annuler</button></div></div></div>';
+  document.body.appendChild(m); openModal('modal-tournee-annuler');
+  $('tournee-annuler-ok').onclick = function(){
+    closeModal('modal-tournee-annuler');
+    var col = window.currentCollecteId;
+    window._depTourneeRetour = { col: col, k: k, liv: F.liv, livK: F.livK };
+    if(!window.depEntrerLivraison(F.liv)){ window._depTourneeRetour = null; toast('⚠️ Livraison introuvable.'); return; }
+    window.currentCamion = F.livK;
+    try{
+      curAnnulerId = id; curAnnulerTk = F.livK; curAnnulerType = 'valider';
+      confirmerAnnuler();
+    }catch(e){ console.error('tournée : annuler livraison fût', e); }
+    goTo('s-camion');
+  };
 };
 // 13/12/2026 — Cobey : « quand on clique sur les clients fûts, on n'a pas accès à leurs fiches » : la fiche du fût s'ouvre (dans sa livraison)
 // et « ← » ramène au camion de la collecte.
