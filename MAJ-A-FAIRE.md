@@ -8164,3 +8164,11 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
   créée par le bouton part à la Corbeille (30 jours) ; une inscription faite à la main revient à son étape d'avant. Rien tant que la collecte
   n'est pas chargée, ni dans les 2 minutes qui suivent le bouton.
 - Les inscriptions déjà créées par le bouton avant cette version (cas Mme Tine) sont reconnues (note « Fût remis pendant la collecte… »).
+
+## 13/12/2026 — v3.99.514 (DEP v2.22.188) : carte « Fûts à livrer » du camion — noms et fût caché sous un arrêt
+
+> « je vois pas le nom de la cliente que j'ai mis, Madame Tine » — « Ok, fait, mais par contre […] je peux pas la sélectionner. »
+
+- Mme Tine : son fût (inscription Ramadan) est à la même adresse que son arrêt colis → le carré marron était sous le rond, impossible à toucher.
+- Chaque carré marron porte le nom du client ; il passe au-dessus des ronds, et se décale vers le haut quand il touche un arrêt du camion.
+- La bulle de survol (qui répétait le nom et couvrait le carré) est retirée.

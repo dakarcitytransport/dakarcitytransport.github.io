@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.187';
+var DEP_VERSION = 'v2.22.188';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -26256,8 +26256,15 @@ function _dtfDessiner(k, tk, cand){
   L.marker([48.7739, 2.6158], { interactive: false, zIndexOffset: -1000, icon: L.divIcon({ className: '', iconAnchor: [40, 14], html: '<div style="background:#00c853;color:#003d00;border-radius:10px;padding:4px 10px;font-size:12px;font-weight:800;white-space:nowrap;border:2px solid #fff;">🚛 Émerainville</div>' }) }).addTo(_dtfMap);
   var ordre = _depTourneeOrdre(k), dejaF = _depTourneeFuts(k), bornes = [[48.7739, 2.6158]];
   var total = ordre.length + cand.length, faits = 0, sans = [];
+  var arretsPts = [];
   var fini = function(){
     if(++faits < total) return;
+    // un fût posé (presque) sur un arrêt du camion : on le remonte un peu pour pouvoir toucher les deux
+    cand.forEach(function(x){
+      if(!x._dtfMk || !x.lat) return;
+      var pres = arretsPts.some(function(p){ return Math.abs(p[0] - x.lat) < 0.0025 && Math.abs(p[1] - x.lng) < 0.0035; });
+      if(pres && !x._dtfDecale){ x._dtfDecale = true; x._dtfMk.setIcon(x._dtfIc()); }
+    });
     try{ if(bornes.length > 1) _dtfMap.fitBounds(bornes, { padding: [40, 40] }); }catch(e){}
     var s = $('dtf-sans'); if(s) s.innerHTML = sans.length ? '<b>📍 Sans adresse (' + sans.length + ')</b> : ' + sans.map(function(x){ return esc(x.nom || x.tel || '?'); }).join(', ') + ' — à compléter dans l’Offre Ramadan ou la fiche.' : '';
     var so = $('dtf-sous'); if(so) so.textContent = (col0.date || '') + ' · ' + (cand.length - sans.length) + ' fût' + (cand.length - sans.length > 1 ? 's' : '') + ' en attente sur la carte';
@@ -26271,7 +26278,7 @@ function _dtfDessiner(k, tk, cand){
     var poser = function(lat, lng){
       if(!_dtfMap){ return; }
       if(lat && lng){
-        bornes.push([lat, lng]);
+        bornes.push([lat, lng]); arretsPts.push([lat, lng]);
         if(x.t === 'c'){ x.lat = lat; x.lng = lng; }
         L.marker([lat, lng], { interactive: true, icon: L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13],
           html: '<div style="width:22px;height:22px;border-radius:' + (x.t === 'c' ? '50%' : '6px') + ';background:' + tc.bar + ';color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font:800 11px sans-serif;opacity:.85">' + (i + 1) + '</div>' }) })
@@ -26288,10 +26295,15 @@ function _dtfDessiner(k, tk, cand){
       if(!(lat && lng)){ sans.push(x); fini(); return; }
       x.lat = lat; x.lng = lng; bornes.push([lat, lng]);
       var cle = x.fiche ? 'f:' + x.fiche : 't:' + x.tel;
-      var ic = function(){ var on = !!_dtfSel[cle]; return L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17],
-        html: '<div style="width:30px;height:30px;border-radius:8px;background:' + (on ? '#1a7a40' : '#8d5524') + ';color:#fff;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;font:800 14px/1 sans-serif;' + (on ? 'transform:scale(1.15)' : '') + '">' + (on ? '✓' : x.nb > 1 ? x.nb : '🛢️') + '</div>' }); };
-      var mk = L.marker([lat, lng], { icon: ic() }).addTo(_dtfMap);
-      mk.bindTooltip(esc(x.nom || x.tel || '') + (x.nb > 1 ? ' · ' + x.nb + ' fûts' : ''), { direction: 'top', offset: [0, -16] });
+      // 13/12/2026 — Cobey (Mme Tine) : « je vois pas le nom » / « je peux pas la sélectionner » : son fût tombait pile sous le rond de son arrêt colis.
+      // Le carré passe au-dessus des ronds, se décale vers le haut quand il touche un arrêt, et porte le nom du client.
+      var nomCourt = String(x.nom || x.tel || '').trim(); if(nomCourt.length > 16) nomCourt = nomCourt.slice(0, 15) + '…';
+      var ic = function(){ var on = !!_dtfSel[cle], dec = x._dtfDecale ? 30 : 0; return L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17 + dec],
+        html: '<div style="position:relative;width:30px;height:30px;border-radius:8px;background:' + (on ? '#1a7a40' : '#8d5524') + ';color:#fff;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;font:800 14px/1 sans-serif;' + (on ? 'transform:scale(1.15)' : '') + '">' + (on ? '✓' : x.nb > 1 ? x.nb : '🛢️')
+          + (nomCourt ? '<span class="dtf-nom" style="position:absolute;top:-21px;left:50%;transform:translateX(-50%);white-space:nowrap;background:' + (on ? '#1a7a40' : '#5d3711') + ';color:#fff;font:800 10.5px/1 sans-serif;padding:3px 6px;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.35);pointer-events:none;">' + esc(nomCourt) + '</span>' : '')
+          + '</div>' }); };
+      var mk = L.marker([lat, lng], { icon: ic(), zIndexOffset: 1000 }).addTo(_dtfMap);
+      x._dtfMk = mk; x._dtfIc = ic;
       mk.on('click', function(){ if(_dtfSel[cle]) delete _dtfSel[cle]; else _dtfSel[cle] = x; mk.setIcon(ic()); _dtfMaj(); });
       L.marker([lat, lng], { zIndexOffset: 500, icon: L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [-8, 30], html: '<div style="background:#546e7a;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);cursor:pointer;font-family:serif;font-style:italic;">i</div>' }) })
         .addTo(_dtfMap).bindPopup('<div style="font-size:12.5px;line-height:1.45"><b style="font-size:14px">' + esc(x.nom || '') + '</b>'
