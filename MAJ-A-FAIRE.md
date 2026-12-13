@@ -8100,3 +8100,10 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 - Description du colis (fiche, dépôt, France, inscription, Valider, fusion, remise) : sans la ligne d'achat (`_depLignesResume`) ; la ligne
   reste sur la facture (protection du 10/12 : `_depLignesAvecAchatsFut`). Les fiches déjà enregistrées se corrigent par la normalisation.
 - Test : les 2 lignes de la capture → « 1 colis », description « Fut 270 L » ; balayage sans erreur.
+
+## 13/12/2026 — v3.99.507 (DEP v2.22.182) : après avoir modifié la fiche d'un fût depuis la tournée, retour au camion
+> « quand je vais dans la dispatch, que je vais dans un client, je modifie sa fiche, je lui enregistre l'achat d'un fût, j'enregistre […]
+> il me revient sur l'écran de l'espace fût »
+- `depTourneeFiche` : la fiche ouverte depuis le camion / le Dispatch / la carte du camion a pour retour le camion de la collecte
+  (« ← », « Annuler » et « Enregistrer »), via `_depTourneeRetour` (sortie de la livraison, collecte et camion remis).
+- Test : nom du fût → fiche → Modifier → Enregistrer (confirmation) → écran du camion de la collecte, fûts visibles ; balayage sans erreur.

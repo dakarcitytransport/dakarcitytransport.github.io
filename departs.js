@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.181';
+var DEP_VERSION = 'v2.22.182';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -26098,12 +26098,12 @@ window.depTourneeFiche = function(k, id){
   var col = window.currentCollecteId;
   try{ if(typeof depFermerCarteCamion === 'function' && $('dep-carte-map')) depFermerCarteCamion(); }catch(e){}
   window.depOuvrirFicheFut(id, 'liv', F.liv);
-  var bk = $('client-back');
-  if(bk) bk.onclick = function(){
-    if(_livOuverte) window.depSortirLivraison();
-    window.currentCollecteId = col; window.currentCamion = k;
-    try{ openCamion(k); }catch(e){ goTo('s-camion'); try{ renderCamion(k); }catch(e2){} }
-  };
+  // 13/12/2026 — Cobey : « je modifie sa fiche, j'enregistre […] il me revient sur l'écran de l'espace Fûts » : « ← » ET « Enregistrer »
+  // ramènent au camion de la collecte (même mécanique que la validation d'un fût, voir le goTo greffé : _depTourneeRetour).
+  window._depTourneeRetour = { col: col, k: k, liv: F.liv, livK: F.livK };
+  window.clientRetour = 's-camion';
+  var bk = $('client-back'); if(bk) bk.onclick = function(){ goTo('s-camion'); };
+  var cn = $('client-cancel'); if(cn) cn.onclick = function(){ goTo('s-camion'); };
 };
 function _depTourneeRevenir(){
   var R = window._depTourneeRetour; if(!R) return false;
