@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.189';
+var DEP_VERSION = 'v2.22.190';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -9534,6 +9534,11 @@ window.depOuvrirFacture = function(collecteId, clientId, depot, retourCamion, vi
     if(gatePrint){
       btnRetour.textContent = '← Retour';
       btnRetour.onclick = function(){ depOuvrirValidation(clientId, truckInfo.tk, c.name || '', 0); };
+    } else if(window._depTourneeRetour && _livOuverte && window._depTourneeRetour.liv === _livOuverte){
+      // 13/12/2026 — Abdoulaye : « dès que je fais la livraison, je mets retour […] ça me met pas dans ma collecte, ça me met […] dans le truc du Ramadan ».
+      // Un fût livré pendant la tournée d'une collecte : « ← » revient au camion de la collecte (le goTo greffé fait le retour).
+      btnRetour.textContent = '← Camion';
+      btnRetour.onclick = function(){ goTo('s-camion'); };
     } else if(viaScan){
       btnRetour.textContent = '← Espaces';
       btnRetour.onclick = function(){ goTo('s-espaces'); };
@@ -25369,7 +25374,8 @@ window.depOuvrirFicheFut = function(clientId, src, colId){
     // modification (sans lui, « Modifier la fiche » puis « Supprimer ce client » ne faisaient rien : client courant vide, vérifié le 15/11/2026).
     window.currentCollecteId = colId;
     openClientFiche(clientId, 's-dep-futs');
-    var bk2 = $('client-back'); if(bk2) bk2.onclick = function(){ depOuvrirEspaceFuts(); };
+    var Rt = window._depTourneeRetour, enTournee = !!(Rt && Rt.liv === colId && _livOuverte === colId);
+    var bk2 = $('client-back'); if(bk2) bk2.onclick = function(){ if(enTournee) goTo('s-camion'); else depOuvrirEspaceFuts(); };
     return;
   }
   var bk = $('client-back'); if(bk) bk.onclick = function(){ depOuvrirEspaceFuts(); };

@@ -8192,3 +8192,11 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
   (`window._depLivreFut`). Une fiche à placer ou dans une tournée pas encore livrée laisse le client « Inscrit · attend son fût ».
 - Un inscrit déjà prévu dans une tournée (fiche de livraison pas encore déposée) n'est plus proposé une 2e fois dans les fûts à livrer.
 - Effet immédiat : les fûts de la tournée du 13/12 pas encore validés repassent « Inscrit » jusqu'à leur validation.
+
+## 13/12/2026 — v3.99.517 (DEP v2.22.190) : après la livraison d'un fût en tournée, « ← » revient au camion de la collecte
+
+> Abdoulaye (via Cobey) : « dès que je fais la livraison, je mets retour au fût et ça me met pas dans ma collecte, ça me met […] dans le truc du Ramadan »
+
+- Facture d'un fût livré pendant la tournée d'une collecte : le bouton retour devient « ← Camion » et ramène au camion de la collecte
+  (avant : « ← Fiche client », puis « ← » de la fiche ouvrait l'espace Fûts / Ramadan).
+- Fiche d'un fût ouverte pendant ce retour de tournée : « ← Retour » ramène aussi au camion de la collecte.
