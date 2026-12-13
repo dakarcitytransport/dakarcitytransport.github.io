@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.192';
+var DEP_VERSION = 'v2.22.193';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -4057,7 +4057,7 @@ function injecterEcrans(){
   // "Imprimer / PDF" ci-dessus gère déjà sa propre pagination.
   +       '.fac-doc-page2{page-break-before:always;margin-top:0 !important;}'
   // v2.12.0 — même pagination pour la 3e page (conditions générales).
-  +       '.fac-doc-page3{page-break-before:always;margin-top:0 !important;}'
+  +       '.fac-doc-page3{page-break-before:always;margin-top:0 !important;}.fac-doc-photos{page-break-before:always;margin-top:0 !important;}'
   +     '}'
   +   '</style>'
   +   '<div class="pub-wrap">'
@@ -10561,7 +10561,11 @@ window.depExporterFacturePDF = function(){
   var docCGV = conteneur ? conteneur.querySelector('.fac-doc-page3') : null;
   var infos = _depPubFactureCtx || {};
   var nomFichier = 'Facture-' + (infos.c ? depNumeroFacture(infos.c, infos.ctx) : Date.now()) + '.pdf';
-  _depExporterFacturePDFViaCanvas(doc, nomFichier, [docSuivi, docCGV]);
+  // 13/12/2026 : la page « Photos de vos colis » se remplit après coup — on l'attend (8 s max) avant de capturer.
+  _depPubAttendrePhotos().then(function(){
+    var docPhotos = conteneur.querySelector('.fac-doc-photos');
+    _depExporterFacturePDFViaCanvas(doc, nomFichier, [docSuivi, docPhotos, docCGV]);
+  });
 };
 
 function depAfficherFacturePublique(ctx, cbApresQR){
@@ -10589,6 +10593,94 @@ function depAfficherFacturePublique(ctx, cbApresQR){
 // v1.19.72 : frise "Suivi de votre colis" sur la facture publique — vide
 // (rien n'est rendu) tant que le client n'est pas rattaché à un vrai
 // container, faute de pays/étapes à afficher.
+// 13/12/2026 — Cobey : « mettre ces photos dans une facture » — page « Photos de vos colis », à part, après le suivi
+// (avant les conditions générales). « pas la peine que ce soit visible par le client » qui a pris la photo, « on enlève
+// les dates », et « uniquement quand le conteneur est parti ». Photos : dct_photos_colis/<id> (france_photos/<id> pour
+// France) — p0…p4 = prises au ramassage / au dépôt, les autres = ajoutées ensuite à l'entrepôt (emballage) — et
+// dct_photos_livraison/<id> (photo de Mamadou à l'arrivée). Lecture ponctuelle, gardée en mémoire. Rien si aucune photo.
+// Code identique dans departs.js et facture.html.
+function _depPubConteneurParti(c){
+  if(!c || !c.departId || c.departId === DEP_ID_DEPOT) return false;
+  var d = (window.departsData || {})[c.departId];
+  if(!d) return false;
+  var et = d.etapesTransport || {};
+  return d.statut === 'parti' || d.statut === 'arrive' || !!(et.depart_mitry && et.depart_mitry.fait);
+}
+var _depPubPhotosCache = {};
+window._depPubPhotosPret = null;
+function _depPubPagePhotosHtml(ph, ctx){
+  var col = ph.colis || {}, liv = ph.liv || {};
+  var tri = function(o, garder){
+    return Object.keys(o).filter(function(k){ return o[k] && o[k].v && garder(k); })
+      .map(function(k){ return o[k]; }).sort(function(a, b){ return (a.ts || 0) - (b.ts || 0); });
+  };
+  var estP = function(k){ return /^p\d+$/.test(k); };
+  var groupes = [
+    { t: ctx && ctx.depot ? 'D&eacute;p&ocirc;t &agrave; notre entrep&ocirc;t' : (ctx && ctx.france ? 'R&eacute;ception &agrave; notre entrep&ocirc;t' : 'Ramassage chez vous'), l: tri(col, estP) },
+    { t: 'Emballage &agrave; notre entrep&ocirc;t', l: tri(col, function(k){ return !estP(k); }) },
+    { t: 'Arriv&eacute;e au d&eacute;p&ocirc;t de Dakar', l: tri(liv, function(){ return true; }) }
+  ].filter(function(g){ return g.l.length; });
+  if(!groupes.length) return '';
+  var h = '<div class="fac-suivi" style="padding-bottom:16px;"><div class="fac-suivi-titre">&#128248; Photos de vos colis</div>';
+  groupes.forEach(function(g, i){
+    h += '<div style="' + (i ? 'margin-top:16px;' : '') + '"><div style="font-size:13px;font-weight:800;color:#006b2d;margin-bottom:8px;">' + g.t + '</div>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:8px;">';
+    g.l.forEach(function(p){
+      if(!p.v) return;
+      h += '<img src="' + p.v + '" alt="" style="width:31%;height:auto;aspect-ratio:1;display:block;border-radius:9px;border:1.5px solid #C8E6D0;">';
+    });
+    h += '</div></div>';
+  });
+  h += '</div>';
+  return '<div class="fac-doc fac-doc-photos" style="margin-top:14px;">'
+    +   '<div class="fac-topbar"></div>'
+    +   '<div class="fac-body">' + h + '</div>'
+    +   '<div class="fac-footer">DAKAR CITY TRANSPORT &middot; Paris &middot; T&eacute;l&nbsp;: +33 6 69 18 30 01 / +33 6 03 67 04 98<br>Email&nbsp;: contact@dakarcitytransport.com &middot; Site web&nbsp;: dakarcitytransport.com &middot; TikTok &amp; Instagram&nbsp;: @dakar_ct</div>'
+    + '</div>';
+}
+function _depPubPlacerPhotos(ctx){
+  var place = document.getElementById('dep-pub-photos-place');
+  if(!place || !ctx) return Promise.resolve();
+  var id = ctx.clientId;
+  var poser = function(ph){
+    var p = document.getElementById('dep-pub-photos-place');
+    if(!p) return;
+    var html = _depPubPagePhotosHtml(ph, ctx);
+    if(html) p.outerHTML = html; else p.parentNode.removeChild(p);
+  };
+  if(_depPubPhotosCache[id]){ poser(_depPubPhotosCache[id]); return Promise.resolve(); }
+  var base = window.db;
+  if(!base || !base.ref){ place.parentNode.removeChild(place); return Promise.resolve(); }
+  var lire = function(ch){ return base.ref(ch).once('value').then(function(s){ return s.val() || {}; }).catch(function(){ return {}; }); };
+  // Chaque photo devient une petite vignette carrée (360 px) : page légère, PDF léger, et html2canvas n'a pas à recadrer.
+  var vignette = function(p){
+    return new Promise(function(fin){
+      if(!p || !p.d){ fin(); return; }
+      var im = new Image();
+      im.onload = function(){
+        try{
+          var cv = document.createElement('canvas'), n = 360, cote = Math.min(im.width, im.height);
+          cv.width = n; cv.height = n;
+          cv.getContext('2d').drawImage(im, (im.width - cote) / 2, (im.height - cote) / 2, cote, cote, 0, 0, n, n);
+          p.v = cv.toDataURL('image/jpeg', 0.8);
+        }catch(e){}
+        fin();
+      };
+      im.onerror = function(){ fin(); };
+      im.src = p.d;
+    });
+  };
+  var vignettes = function(o){ return Promise.all(Object.keys(o).map(function(k){ return vignette(o[k]); })); };
+  return Promise.all([lire((ctx.france ? 'france_photos/' : 'dct_photos_colis/') + id), lire('dct_photos_livraison/' + id)])
+    .then(function(r){ return Promise.all([vignettes(r[0]), vignettes(r[1])]).then(function(){ return r; }); })
+    .then(function(r){ _depPubPhotosCache[id] = { colis: r[0], liv: r[1] }; poser(_depPubPhotosCache[id]); })
+    .catch(function(e){ console.error('facture: photos', e); });
+}
+function _depPubAttendrePhotos(){
+  var p = window._depPubPhotosPret || Promise.resolve();
+  return Promise.race([p, new Promise(function(r){ setTimeout(r, 8000); })]);
+}
+
 function depRenderSuiviTransportPublic(c){
   if(!c || !c.departId || c.departId === DEP_ID_DEPOT) return '';
   var d = (window.departsData||{})[c.departId];
@@ -10922,6 +11014,9 @@ function depRenderFacturePublique(c, ctx, cbApresQR){
       + '</div>';
   }
 
+  // 13/12/2026 : page « Photos de vos colis », remplie juste après (voir _depPubPlacerPhotos).
+  if(_depPubConteneurParti(c)) h += '<div id="dep-pub-photos-place"></div>';
+
   // v2.12.0 — 3e page : conditions générales de transport, après le
   // suivi des colis (retour de Cobey du 01/10/2026) — même habillage que
   // la page 2 (voir depTexteCGVPublic), toujours présente (texte
@@ -10953,6 +11048,7 @@ function depRenderFacturePublique(c, ctx, cbApresQR){
 
   var box = $('pub-contenu');
   if(box) box.innerHTML = h;
+  window._depPubPhotosPret = _depPubPlacerPhotos(ctx);
   try{ depGenererQR(ctx, 'dep-pub-qr', cbApresQR, 260); }catch(e){ console.error('departs: QR facture', e); if(cbApresQR) cbApresQR(); }
 }
 

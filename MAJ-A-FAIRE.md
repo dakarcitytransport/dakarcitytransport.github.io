@@ -8214,3 +8214,18 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 
 - Écran des documents (après la validation de la facture) d'un fût livré pendant la tournée d'une collecte : « 🚚 Retour à la tournée »
   (ramène au camion de la collecte) au lieu de « 🛢️ Retour aux fûts ». Hors tournée, rien ne change.
+
+## 13/12/2026 — v3.99.520 (DEP v2.22.193) : page « Photos de vos colis » sur la facture
+
+> « photo du colis quand on le ramasse… quand on l'emballe… Mamadou Nias fait une photo aussi une fois arrivé… mettre ces photos dans une facture »
+> « pas la peine que ce soit visible par le client » (qui a pris la photo) — « On enlève les dates » — « uniquement quand le conteneur est parti » — « Ok vas-y fais-le »
+
+- Facture (appli + page client `facture.html` + PDF) : nouvelle page à part, après le suivi et avant les conditions générales,
+  « 📸 Photos de vos colis » : Ramassage chez vous (ou Dépôt / Réception à notre entrepôt) = photos p0…p4 de `dct_photos_colis`
+  (`france_photos` pour France) ; Emballage à notre entrepôt = photos ajoutées ensuite ; Arrivée au dépôt de Dakar = `dct_photos_livraison`.
+- Ni nom ni date. Page visible seulement quand le container est parti (statut parti/arrivé ou étape « Départ de Mitry » validée) ;
+  aucune photo = pas de page. Photos réduites en vignettes carrées 360 px. Le PDF attend les photos (8 s max).
+- **À faire par Cobey (règles Firebase)** : la page client (connexion anonyme) ne peut pas lire les photos tant que les règles ne
+  l'autorisent pas. Ajouter dans les règles, à côté de `departs` :
+  `"dct_photos_colis": {"$clientId": {".read": "auth != null"}}, "dct_photos_livraison": {"$clientId": {".read": "auth != null"}}, "france_photos": {"$clientId": {".read": "auth != null"}}`
+  Sans ça, la facture reste comme avant pour le client (pas d'erreur) ; dans l'appli, la page s'affiche déjà.
