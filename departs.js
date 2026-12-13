@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.182';
+var DEP_VERSION = 'v2.22.183';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25955,6 +25955,29 @@ function _depTourneeOrdre(k){
   return base;
 }
 window._depTourneeOrdre = _depTourneeOrdre;
+// 13/12/2026 — Cobey : « dans le suivi […] on voit les clients colis, on voit pas les clients fûts ». Détail d'un camion du Suivi :
+// ordre mêlé (même règle que _depTourneeOrdre) pour la collecte colId, sans dépendre de la collecte ouverte. null = pas de fûts.
+window._depFutsSuiviOrdre = function(colId, k){
+  var col = (window.collectes || []).filter(function(c){ return c && c.id === colId; })[0];
+  if(!col || col.type === 'futs' || String(colId || '').indexOf('liv_') === 0) return null;
+  var L = _depTourneeLivraison(col); if(!L) return null;
+  var T = (((window.dispatchLiv || {})[L.id] || {}).trucks || {})['L' + k]; if(!T) return null;
+  var cl = (window.clientsLiv || {})[L.id] || {};
+  var ids = (Array.isArray(T.clients) ? T.clients : Object.values(T.clients || {})).filter(function(id){ return cl[id]; });
+  if(!ids.length) return null;
+  var tk = ((((window.dispatchParCollecte || {})[colId]) || {}).trucks || {})[k] || {};
+  var cls = (window.clientsParCollecte || {})[colId] || {};
+  var C = (tk.clients || []).filter(function(id){ return cls[id]; });
+  var apres = T.apres || {}, fh = T.hours || {}, tete = [], fin = [], par = {};
+  ids.forEach(function(id){
+    var a = apres[id], x = { t: 'f', id: id, h: fh[id] || '' };
+    if(a === '') tete.push(x); else if(a && C.indexOf(a) !== -1) (par[a] = par[a] || []).push(x); else fin.push(x);
+  });
+  var base = tete.slice();
+  C.forEach(function(id){ base.push({ t: 'c', id: id, h: (tk.hours || {})[id] || '' }); (par[id] || []).forEach(function(x){ base.push(x); }); });
+  var v = T.validated || []; if(!Array.isArray(v)) v = Object.values(v);
+  return { ordre: base.concat(fin), cl: cl, valides: v };
+};
 // 13/12/2026 — Cobey : « au niveau du suivi […] les livraisons ne sont pas comptées ». Fûts de la tournée d'un camion
 // de la collecte colId (camion k ↔ livraison L<k>) : { total, faits }.
 window._depFutsSuivi = function(colId, k){

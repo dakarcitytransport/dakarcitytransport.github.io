@@ -8107,3 +8107,9 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 - `depTourneeFiche` : la fiche ouverte depuis le camion / le Dispatch / la carte du camion a pour retour le camion de la collecte
   (« ← », « Annuler » et « Enregistrer »), via `_depTourneeRetour` (sortie de la livraison, collecte et camion remis).
 - Test : nom du fût → fiche → Modifier → Enregistrer (confirmation) → écran du camion de la collecte, fûts visibles ; balayage sans erreur.
+
+## 13/12/2026 — v3.99.508 (DEP v2.22.183) : Suivi live, détail d'un camion avec les fûts
+> « Regarde dans le suivi là, on voit les clients colis, on voit pas les clients fûts. Tu peux rajouter s'il te plaît. »
+- Détail d'un camion (Suivi live) : les fûts de la tournée à leur place dans l'ordre (carré marron, « 🛢️ nom », adresse,
+  « Fût à livrer · heure » ou « ✅ Fût livré ») ; en-tête « X/N arrêts traités · 🛢️ a/b fûts ». `window._depFutsSuiviOrdre(colId, k)`.
+- Test : 4 colis + 2 fûts (1 livré) → 6 lignes, même ordre que la tournée ; balayage sans erreur.

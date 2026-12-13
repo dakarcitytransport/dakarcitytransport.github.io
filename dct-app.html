@@ -72,7 +72,7 @@ if(/[?&]facture=/.test(location.search)){
 (function(){ try{ var t=localStorage.getItem('dct_look_test'), c=localStorage.getItem('dct_look_cache'), v=(t==='v1'||t==='v2')?t:c;
   var h=document.documentElement; if(v==='v2') h.classList.add('look-v2'); h.setAttribute('data-mode', localStorage.getItem('dct_look_mode')||'auto'); }catch(e){} })();
 </script>
-<link rel="stylesheet" href="look-v2.css?v=3.99.507">
+<link rel="stylesheet" href="look-v2.css?v=3.99.508">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -2324,7 +2324,7 @@ function _fusionnerListeCollectes(distant, local, supprimees){
 
 // ===== FIN FIREBASE =====
 
-var APP_VERSION = 'v3.99.507';
+var APP_VERSION = 'v3.99.508';
 var APP_UPDATE = '19/08/2026 à 13:40';
 var COLLABS = [
   {id:'IS',name:'Issyaka',   bg:'#FFE8CC',color:'#A04800'},
@@ -3189,6 +3189,8 @@ function renderTimelineCamion(k){
   var trks=_suiviTrucks(), tk=trks[k];
   if(!tk){ goTo('s-suivi'); renderSuivi(); return; }
   var cls=_suiviClients(), col=_suiviCollecte(), s=_suiviStatsCamion(tk);
+  var FT=null; try{ FT=window._depFutsSuiviOrdre ? window._depFutsSuiviOrdre(suiviCollecteId,k) : null; }catch(eF){ FT=null; }
+  var nFt=FT?FT.ordre.filter(function(x){return x.t==='f';}).length:0, nFl=FT?FT.ordre.filter(function(x){return x.t==='f'&&FT.valides.indexOf(x.id)>=0;}).length:0;
 
   var b='<div style="padding:14px 16px;">';
   b+='<div style="display:flex;align-items:center;gap:10px;">';
@@ -3201,18 +3203,34 @@ function renderTimelineCamion(k){
    +   'color:#fff;border:none;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:700;'
    +   'cursor:pointer;font-family:var(--font);flex-shrink:0;white-space:nowrap;">\ud83d\uddfa\ufe0f Carte</button>';
   b+='</div>';
-  b+='<div style="color:rgba(255,255,255,0.75);font-size:12.5px;font-weight:600;margin-top:4px;margin-left:30px;">'+(col?_esc(col.date)+' \u00b7 ':'')+s.traites+'/'+s.total+' clients trait\u00e9s</div>';
+  b+='<div style="color:rgba(255,255,255,0.75);font-size:12.5px;font-weight:600;margin-top:4px;margin-left:30px;">'+(col?_esc(col.date)+' \u00b7 ':'')+(FT?((s.traites+nFl)+'/'+(s.total+nFt)+' arr\u00eats trait\u00e9s \u00b7 \ud83d\udee2\ufe0f '+nFl+'/'+nFt+' f\u00fbt'+(nFt>1?'s':'')):(s.traites+'/'+s.total+' clients trait\u00e9s'))+'</div>';
   b+='</div>';
   var elB=document.getElementById('suivi-detail-band');
   if(elB) elB.innerHTML=b;
 
   var ids=_suiviClientsTries(tk);
+  // 13/12/2026 : les fûts de la tournée, à leur place (ordre mêlé), carrés marron.
+  var items=FT?FT.ordre.filter(function(x){ return x.t==='f' || ids.indexOf(x.id)>=0; }):ids.map(function(id){ return {t:'c',id:id}; });
+  if(FT) ids.forEach(function(id){ if(!items.some(function(x){ return x.t==='c'&&x.id===id; })) items.push({t:'c',id:id}); });
   var h='';
-  if(!ids.length) h='<div style="text-align:center;color:#94a3b8;font-size:13px;padding:30px 14px;">Aucun client affect\u00e9 \u00e0 ce camion.</div>';
-  ids.forEach(function(id,i){
+  if(!items.length) h='<div style="text-align:center;color:#94a3b8;font-size:13px;padding:30px 14px;">Aucun client affect\u00e9 \u00e0 ce camion.</div>';
+  items.forEach(function(x,i){
+    var id=x.id, last=(i===items.length-1);
+    if(x.t==='f'){
+      var cf=FT.cl[id]||{}, livre=FT.valides.indexOf(id)>=0;
+      h+='<div style="display:flex;gap:11px;">';
+      h+='<div style="display:flex;flex-direction:column;align-items:center;width:14px;flex-shrink:0;">';
+      h+='<span style="width:12px;height:12px;border-radius:3px;background:'+(livre?'#8d5524':'#e8d6c6')+';flex-shrink:0;margin-top:3px;"></span>';
+      if(!last) h+='<span style="flex:1;width:2px;background:#e2e8f0;margin:3px 0;"></span>';
+      h+='</div><div style="flex:1;padding-bottom:'+(last?'4px':'16px')+';">';
+      h+='<div style="font-size:14px;font-weight:800;color:'+(livre?'#6d3f17':'#b08a6a')+';">\ud83d\udee2\ufe0f '+_esc(cf.name||'Client')+'</div>';
+      var adrF=_suiviAdresse(cf); if(adrF) h+='<div style="font-size:12px;color:'+(livre?'#64748b':'#b3bcc7')+';margin-top:2px;">'+_esc(adrF)+'</div>';
+      h+='<div style="display:inline-block;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;margin-top:6px;background:'+(livre?'#d4f0e0':'#f6ece4')+';color:'+(livre?'#006b2d':'#8d5524')+';">'+(livre?'\u2705 F\u00fbt livr\u00e9':'F\u00fbt \u00e0 livrer'+(x.h?' \u00b7 '+_esc(x.h):''))+'</div>';
+      h+='</div></div>';
+      return;
+    }
     var c=cls[id]||{}, st=_suiviStatut(tk,id), P=SUIVI_C[st];
     var w=_suiviWaze(tk,id), f=tk.finTs&&tk.finTs[id];
-    var last=(i===ids.length-1);
     var gris=(st==='avenir');
     h+='<div style="display:flex;gap:11px;">';
     h+='<div style="display:flex;flex-direction:column;align-items:center;width:14px;flex-shrink:0;">';
