@@ -8181,3 +8181,14 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
   Ramadan passait directement à « Dans le container » → plus rien « à livrer », pas de carré marron sur la carte.
 - ramadan.js : sur une fiche de collecte / dépôt, la marque `ramadan` ne compte plus que si la fiche porte encore une ligne de fût Ramadan.
 - Le nettoyage d'un fût offert retiré efface aussi `ramadan` et `futLots` de la fiche de collecte.
+
+## 13/12/2026 — v3.99.516 (DEP v2.22.189) : liste Ramadan, « Fût vide remis » seulement après « Livré — fût déposé »
+
+> « ce client-là, il n'a pas décroché, donc on n'a pas pu aller déposer son fût. Du coup, on a mis annulé sur la tournée. Mais sur la liste […]
+> regarde son statut. […] il aurait dû s'annuler ou revenir en attente » — « Ok »
+
+- Cas Jean Pierre Joseph : retiré de la tournée (fiche revenue dans « À placer »), la liste Ramadan affichait encore « Fût vide remis ».
+- ramadan.js : l'étape automatique « Fût vide remis » demande maintenant que le chauffeur ait validé « 🛢️ Livré — fût déposé »
+  (`window._depLivreFut`). Une fiche à placer ou dans une tournée pas encore livrée laisse le client « Inscrit · attend son fût ».
+- Un inscrit déjà prévu dans une tournée (fiche de livraison pas encore déposée) n'est plus proposé une 2e fois dans les fûts à livrer.
+- Effet immédiat : les fûts de la tournée du 13/12 pas encore validés repassent « Inscrit » jusqu'à leur validation.

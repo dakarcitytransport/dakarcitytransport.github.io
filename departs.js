@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.188';
+var DEP_VERSION = 'v2.22.189';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25658,6 +25658,7 @@ window.depSortirLivraison = function(){
   delete window.clientsParCollecte[id]; delete window.dispatchParCollecte[id];
   window.currentCollecteId = _livPrecedente;
 };
+window._depLivreFut = function(colId, id){ return _depLivreFut(colId, id); };
 function _depLivreFut(colId, id){
   var d = (window.dispatchLiv || {})[colId] || (window.dispatchParCollecte || {})[colId], t = (d && d.trucks) || {};
   return Object.keys(t).some(function(k){

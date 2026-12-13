@@ -79,6 +79,9 @@
     }
     return RE_FUT.test(String(c.colis || '').split(',').filter(function(t){ return !RE_ACHAT.test(t.replace(/^\s*\d+\s+/, '')); }).join(',')) || aFutVendu(c);
   }
+  // 13/12/2026 — Cobey (Jean Pierre Joseph, injoignable, retiré de la tournée) : « Fût vide remis » seulement quand le chauffeur a validé
+  // « Livré — fût déposé » ; une fiche encore à placer ou à livrer laisse le client « Inscrit · attend son fût ».
+  function futDepose(lid, id){ try{ return typeof window._depLivreFut === 'function' ? !!window._depLivreFut(lid, id) : true; }catch(e){ return true; } }
   function etapeAuto(r){
     var n = 0, depuis = (r.creeLe || 0) - 86400000;
     // 06/12/2026 : seulement une fiche marquée Ramadan, ou créée APRÈS l'inscription (une ancienne fiche sans date, d'un client
@@ -89,7 +92,7 @@
     try{
       var cl = window.clientsLiv || {};
       Object.keys(cl).forEach(function(lid){ var m = cl[lid] || {};
-        Object.keys(m).forEach(function(id){ var c = m[id]; if(tel(c) && aFutVendu(c) && recente(c)) n = Math.max(n, 1); }); });
+        Object.keys(m).forEach(function(id){ var c = m[id]; if(tel(c) && aFutVendu(c) && recente(c) && futDepose(lid, id)) n = Math.max(n, 1); }); });
     }catch(e){}
     // 3. / 4. fût rempli : fiche de collecte ou de dépôt créée après l'inscription, avec un fût ; rangée dans un container = étape 4
     var voir = function(c){
@@ -428,10 +431,20 @@
     }catch(e){}
     return null;
   }
+  // Une fiche de fût dans une vraie livraison (pas « À placer ») pour ce numéro : le fût est déjà prévu dans une tournée.
+  function ficheEnTournee(r){
+    try{
+      var cl = window.clientsLiv || {}, att = window._depLivAttenteId || 'liv_attente', depuis = (r.creeLe || 0) - 86400000;
+      return Object.keys(cl).some(function(lid){ if(lid === att) return false; var m = cl[lid] || {};
+        return Object.keys(m).some(function(id){ var c = m[id];
+          return c && (memeTel(c.tel, r.tel) || memeTel(c.tel2, r.tel)) && aFutVendu(c) && (c.ramadan || (+c.creeLe || 0) >= depuis); }); });
+    }catch(e){ return false; }
+  }
   function aLivrer(){
     return places().filter(function(x){ return !x.att; }).map(function(x){
       var r = x.r, fa = ficheAttente(r);
       if(fa) return { r: r, nb: (window._depNbFutsFiche ? window._depNbFutsFiche(fa.c) : 0) || x.nb, fiche: fa.id };
+      if(ficheEnTournee(r)) return null;   // déjà prévu dans une livraison (pas encore déposé) : pas une 2e fois
       if(etapeDe(r) === 0) return { r: r, nb: x.nb, fiche: '' };
       return null;
     }).filter(Boolean);
