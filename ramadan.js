@@ -64,6 +64,11 @@
   function aFutVendu(c){ try{ return typeof window._depNbFutsFiche === 'function' && window._depNbFutsFiche(c) > 0; }catch(e){ return false; } }
   // 13/12/2026 : une ligne d'ACHAT de fût (vendu ou offert Ramadan) n'est pas un fût rempli ramassé — sauf si la fiche n'a que ça (fiche fût basculée en collecte).
   var RE_ACHAT = /^\s*achat\s+(d['’]\s*un\s+)?f[uû]ts?\b/i, RE_FUT = /f[uû]t|barigo|bargo/i;
+  function futOffertIci(c){
+    var d = Array.isArray(c && c.colisDetail) ? c.colisDetail : [];
+    var offert = d.some(function(l){ return RE_ACHAT.test((l && l.nom) || '') && /ramadan/i.test((l && l.nom) || ''); });
+    return offert && d.some(function(l){ return !RE_ACHAT.test((l && l.nom) || ''); });
+  }
   function contientFut(c){
     if(!c) return false;
     var d = Array.isArray(c.colisDetail) ? c.colisDetail : [];
@@ -88,7 +93,11 @@
     }catch(e){}
     // 3. / 4. fût rempli : fiche de collecte ou de dépôt créée après l'inscription, avec un fût ; rangée dans un container = étape 4
     var voir = function(c){
-      if(!tel(c) || !contientFut(c) || !recente(c)) return;
+      if(!tel(c)) return;
+      // 13/12/2026 — Cobey (Mme Tine) : la fiche où le fût Ramadan a été OFFERT pendant la collecte ne prouve pas son retour :
+      // ses colis (ex. 2 Barigo) sont partis AVANT. Elle compte seulement comme « Fût vide remis ».
+      if(futOffertIci(c)){ n = Math.max(n, 1); return; }
+      if(!contientFut(c) || !recente(c)) return;
       n = Math.max(n, (c.departId && c.rangDepart && c.rangDepartId === c.departId) ? 3 : 2);
     };
     try{ var cp = window.clientsParCollecte || {}; Object.keys(cp).forEach(function(col){ if(String(col).indexOf('liv_') === 0) return; var m = cp[col] || {}; Object.keys(m).forEach(function(id){ voir(m[id]); }); }); }catch(e){}

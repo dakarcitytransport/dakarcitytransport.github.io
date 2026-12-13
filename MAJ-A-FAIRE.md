@@ -8144,3 +8144,12 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 - Carte fût de la feuille de route : pour un client Ramadan, « Ajouté par » = l'auteur de l'inscription Ramadan (même numéro), aussi pour les fiches déjà créées.
 - Nouvelles fiches créées depuis la liste Ramadan (Carte des livraisons, ou « Ajouter des livraisons de fûts » du camion) : `by` = l'inscripteur,
   `placePar` = celui qui l'a mis dans la tournée.
+
+## 13/12/2026 — v3.99.512 : liste Ramadan, étape fausse « Dans le container » après un fût offert en collecte
+
+> « on voit l'étape qui est déjà dans le conteneur […] c'est lié au fait qu'on a fait sa ramasse de ses colis, mais du coup ça reste pour le fût une info fausse » — « Ok »
+
+- Cas Mme Tine : 2 Barigo ramassés puis rangés dans un container, puis « 🌙 Fût Ramadan offert » sur cette même fiche → l'étape automatique
+  voyait les Barigo (= fût rempli) et mettait « Dans le container ».
+- ramadan.js : la fiche où le fût Ramadan a été OFFERT (ligne « Offre Ramadan » + d'autres colis) compte seulement comme « Fût vide remis » ;
+  le fût rempli sera reconnu sur une prochaine fiche de collecte.
