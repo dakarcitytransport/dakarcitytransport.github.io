@@ -8127,3 +8127,10 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 - ramadan.js : une ligne d'ACHAT de fût (vendu ou offert) ne fait plus passer le client à « Fût rempli récupéré » ; seuls les colis réellement
   ramassés comptent (une fiche qui n'a que l'achat du fût, basculée en collecte, compte toujours).
 - Bouton masqué s'il n'y a plus de fût Ramadan en stock (message) ou si la fiche a déjà son fût Ramadan.
+
+## 13/12/2026 — v3.99.510 (DEP v2.22.185) : « Ajouté par » sur les cartes fût de la feuille de route
+
+> « Pk on voit pas les noms de celui qui l'a ajouté ? »
+
+- Les cartes « 🛢️ Livrer un fût » de la feuille de route du camion ont maintenant la même bande « Ajouté par » (avatar + prénom) que les colis
+  (auteur de la fiche : `by`, sinon `creePar`).

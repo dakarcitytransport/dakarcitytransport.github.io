@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.184';
+var DEP_VERSION = 'v2.22.185';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -26103,7 +26103,15 @@ function _depTourneeCarteFut(k, F, id, tc){
     + (obs.length ? 'background:#FFF3E0;color:#B45309;border:2px solid #E58A00;' : 'background:#F0F0F0;color:#555;border:2px solid #bbb;');
   bo.innerHTML = obs.length ? '&#9888;&#65039; Observation &agrave; lire' : '&#128221; Observation';
   bo.onclick = function(e){ if(e) e.stopPropagation(); window.depOuvrirObservation(F.liv, id, 'collecte'); };
-  card.appendChild(top); card.appendChild(det); card.appendChild(bo); card.appendChild(act);
+  // 13/12/2026 — Cobey : « pourquoi on ne voit pas le nom de celui qui l'a ajouté ? » → même bande « Ajouté par » que les colis.
+  var auteur = c.by || c.creePar || '';
+  card.appendChild(top);
+  if(auteur && typeof _pastilleAuteurClient === 'function'){
+    var pb = document.createElement('div'); pb.className = 'route-by';
+    pb.innerHTML = '<span class="rb-l">Ajout&eacute; par</span>' + _pastilleAuteurClient(auteur);
+    card.appendChild(pb);
+  }
+  card.appendChild(det); card.appendChild(bo); card.appendChild(act);
   return card;
 }
 // 13/12/2026 — Cobey : les boutons WhatsApp / Copier des clients de la collecte, aussi pour les fûts de la tournée.
