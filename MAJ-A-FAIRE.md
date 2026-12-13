@@ -8074,3 +8074,11 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 - En haut de son espace : avatars/MN.png (au lieu de sa photo), et sa photo enregistrée n'écrase plus le dessin.
 - « Ajouté par » sur les fiches : les dessins de l'équipe (AD, AB, AM, BO, IB, IS, MN, SA), comme dans l'appli.
 - Test : fond = MN.png même avec une photo enregistrée ; « Ajouté par Aminata » → AM.png ; test Mamadou sans erreur.
+
+## 13/12/2026 — v3.99.504 (DEP v2.22.179) : la fiche d'un client fût s'ouvre depuis la tournée
+> « Sur les dispatchs, quand on clique sur les clients fût, on n'a pas accès à leurs fiches » ; « Ok vas-y fais les deux »
+- Écran du camion : toucher le nom d'un fût ouvre sa fiche ; Dispatch (liste « Voir les N arrêts » et pastilles) : toucher un fût ouvre
+  sa fiche ; carte du camion : menu d'un fût + « 📄 Ouvrir la fiche ». « ← » ramène au camion de la collecte.
+- Nombre de colis : pas encore changé. Dans la base, les fiches de la collecte du 13/12 ne comptent pas l'achat de fût ; seules les fiches
+  de la livraison (fût seul, offert) ont « 1 colis ». Demandé à Cobey où il voit le mauvais compte.
+- Test : fiche ouverte depuis le camion et depuis le Dispatch, retour au camion ; balayage sans erreur.

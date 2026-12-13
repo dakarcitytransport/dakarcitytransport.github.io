@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.178';
+var DEP_VERSION = 'v2.22.179';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -23041,6 +23041,7 @@ window.depCarteActionsFut = function(id){
     +     'onclick="depCarteDeplacerMode(\'f:' + id + '\')">&#8597; Placer entre deux clients</button>'
     +   (fait ? '' : '<button class="btn-sm" style="background:#fff3e0;color:#92400e;border:1.5px solid #e08e0b;" '
     +     'onclick="depCarteHeureFut(\'' + id + '\')">&#128336; Fixer l\'heure de passage</button>')
+    +   '<button class="btn-sm btn-green-sm" onclick="depCarteFermerActions();depTourneeFiche(\'' + _depCarteCamionK + '\',\'' + id + '\')">&#128196; Ouvrir la fiche</button>'
     +   (fait ? '' : '<button class="btn-sm" style="background:#FDEDED;color:#992020;border:1.5px solid #F5C6C6;" '
     +     'onclick="depCarteSortirFut(\'' + id + '\')">&#10005; Sortir de cette tourn&eacute;e</button>')
     +   '<button class="btn-sm btn-gray-sm" onclick="depCarteFermerActions()">Annuler</button>'
@@ -26004,6 +26005,7 @@ function _depTourneeCarteFut(k, F, id, tc){
   var top = document.createElement('div'); top.className = 'route-top';
   var num = document.createElement('div'); num.className = 'route-num'; num.style.background = fait ? '#006b2d' : tc.bar; num.style.borderRadius = '9px';
   var info = document.createElement('div'); info.style.flex = '1';
+  info.style.cursor = 'pointer'; info.onclick = function(){ window.depTourneeFiche(k, id); };
   info.innerHTML = '<div class="route-client-name" style="color:' + tc.color + ';">' + esc(c.name || 'Client') + '</div>'
     + '<div style="font-size:11.5px;font-weight:800;letter-spacing:.05em;color:#8d5524;margin-top:2px;">&#128738;&#65039; ' + (fait ? 'F&Ucirc;T LIVR&Eacute;' : 'LIVRER UN F&Ucirc;T') + '</div>';
   var hEl;
@@ -26078,6 +26080,20 @@ window.depTourneeLivrer = function(k, id){
   if(!window.depEntrerLivraison(F.liv)){ window._depTourneeRetour = null; toast('⚠️ Livraison introuvable.'); return; }
   window.currentCamion = F.livK;
   try{ window.askValider(id, F.livK, c.name || 'Client', c.prix || 0); }catch(e){ console.error('tournée : livrer', e); }
+};
+// 13/12/2026 — Cobey : « quand on clique sur les clients fûts, on n'a pas accès à leurs fiches » : la fiche du fût s'ouvre (dans sa livraison)
+// et « ← » ramène au camion de la collecte.
+window.depTourneeFiche = function(k, id){
+  var F = _depTourneeFuts(k); if(!F || !F.cl[id]) return;
+  var col = window.currentCollecteId;
+  try{ if(typeof depFermerCarteCamion === 'function' && $('dep-carte-map')) depFermerCarteCamion(); }catch(e){}
+  window.depOuvrirFicheFut(id, 'liv', F.liv);
+  var bk = $('client-back');
+  if(bk) bk.onclick = function(){
+    if(_livOuverte) window.depSortirLivraison();
+    window.currentCollecteId = col; window.currentCamion = k;
+    try{ openCamion(k); }catch(e){ goTo('s-camion'); try{ renderCamion(k); }catch(e2){} }
+  };
 };
 function _depTourneeRevenir(){
   var R = window._depTourneeRetour; if(!R) return false;
@@ -26470,8 +26486,9 @@ function _depDispatchFutsCartes(){
         var f = F.cl[x.id]; if(!f) return;
         var livre = F.valides.indexOf(x.id) !== -1;
         if(!livre && !prochain) prochain = { nom: '\ud83d\udee2\ufe0f ' + (f.name || ''), h: x.h };
-        lignes += '<div class="cam-r dep-cam-fut" style="color:#8d5524;"><span class="cam-h">' + (x.h || '--h--') + '</span>\ud83d\udee2\ufe0f ' + esc(f.name || '') + (livre ? ' \u2705' : '') + '</div>';
-        pills += '<span class="truck-pill-item" style="background:' + (livre ? '#d4f0e0' : '#f6ece4') + ';color:' + (livre ? '#006b2d' : '#8d5524') + ';border-color:#8d5524;">\ud83d\udee2\ufe0f ' + esc(f.name || '') + (x.h ? ' · ' + x.h : '') + (livre ? ' \u2705' : '') + '</span>';
+        var ouvre = ' onclick="event.stopPropagation();depTourneeFiche(\'' + k + '\',\'' + x.id + '\')"';
+        lignes += '<div class="cam-r dep-cam-fut"' + ouvre + ' style="color:#8d5524;cursor:pointer;"><span class="cam-h">' + (x.h || '--h--') + '</span>\ud83d\udee2\ufe0f ' + esc(f.name || '') + (livre ? ' \u2705' : '') + '</div>';
+        pills += '<span class="truck-pill-item"' + ouvre + ' style="cursor:pointer;background:' + (livre ? '#d4f0e0' : '#f6ece4') + ';color:' + (livre ? '#006b2d' : '#8d5524') + ';border-color:#8d5524;">\ud83d\udee2\ufe0f ' + esc(f.name || '') + (x.h ? ' · ' + x.h : '') + (livre ? ' \u2705' : '') + '</span>';
       }
     });
     var cnt = carte.querySelector('.truck-count');
