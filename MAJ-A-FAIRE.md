@@ -8172,3 +8172,12 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 - Mme Tine : son fût (inscription Ramadan) est à la même adresse que son arrêt colis → le carré marron était sous le rond, impossible à toucher.
 - Chaque carré marron porte le nom du client ; il passe au-dessus des ronds, et se décale vers le haut quand il touche un arrêt du camion.
 - La bulle de survol (qui répétait le nom et couvrait le carré) est retirée.
+
+## 13/12/2026 — v3.99.515 : Mme Tine absente de la carte « Fûts à livrer » (marque Ramadan restée sur sa fiche de collecte)
+
+> « Ça fonctionne toujours pas, regarde, je peux pas cliquer sur le client pour le rajouter à la tournée. » — « le client 2 c'est le client que j'ai ramassé, c'est pas le client fût »
+
+- Après le retrait du fût offert, sa fiche de collecte gardait `ramadan:true` : avec ses 2 Barigo rangés dans un container, sa nouvelle inscription
+  Ramadan passait directement à « Dans le container » → plus rien « à livrer », pas de carré marron sur la carte.
+- ramadan.js : sur une fiche de collecte / dépôt, la marque `ramadan` ne compte plus que si la fiche porte encore une ligne de fût Ramadan.
+- Le nettoyage d'un fût offert retiré efface aussi `ramadan` et `futLots` de la fiche de collecte.

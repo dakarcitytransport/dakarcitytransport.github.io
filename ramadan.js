@@ -97,7 +97,10 @@
       // 13/12/2026 — Cobey (Mme Tine) : la fiche où le fût Ramadan a été OFFERT pendant la collecte ne prouve pas son retour :
       // ses colis (ex. 2 Barigo) sont partis AVANT. Elle compte seulement comme « Fût vide remis ».
       if(futOffertIci(c)){ n = Math.max(n, 1); return; }
-      if(!contientFut(c) || !recente(c)) return;
+      // 13/12/2026 (Mme Tine) : la marque « ramadan » restée sur une fiche de collecte après le retrait du fût offert ne compte plus ;
+      // sur une fiche de collecte / dépôt, elle ne vaut que si la fiche porte encore une ligne Ramadan (fiche fût basculée en collecte).
+      var recenteCol = (+c.creeLe > 0 && c.creeLe >= depuis) || (!!c.ramadan && aLigneOfferte(c));
+      if(!contientFut(c) || !recenteCol) return;
       n = Math.max(n, (c.departId && c.rangDepart && c.rangDepartId === c.departId) ? 3 : 2);
     };
     try{ var cp = window.clientsParCollecte || {}; Object.keys(cp).forEach(function(col){ if(String(col).indexOf('liv_') === 0) return; var m = cp[col] || {}; Object.keys(m).forEach(function(id){ voir(m[id]); }); }); }catch(e){}
@@ -374,6 +377,10 @@
         var copie = JSON.parse(JSON.stringify(r)); delete copie.id;
         try{ if(typeof window._depCorbeille === 'function') window._depCorbeille('ramadan', id, { titre: nomAff(r) + ' · ' + (r.tel || ''), sous: 'Offre Ramadan · fût offert annulé sur la fiche', conteneur: '', ecritures: [{ p: K + '/' + id, v: copie }] }); }catch(e){}
         ref(id).remove().catch(function(e){ nettoyes[id] = 0; console.error('ramadan : nettoyage', e); });
+        // la fiche de collecte perd aussi sa marque Ramadan (si elle n'a plus aucune ligne de fût Ramadan)
+        if(c && c.ramadan && !aLigneOfferte(c)){
+          try{ c.ramadan = null; c.futLots = null; window.db.ref('dct/clients/' + r.collecteId + '/' + r.clientId).update({ ramadan: null, futLots: null }); }catch(e){}
+        }
       } else {
         var av = r.offertAvant || {};
         ref(id).update({ etape: av.etape || null, etapePar: av.etapePar || null, etapeLe: av.etapeLe || null, offertAvant: null, offertFiche: null, collecteId: null, clientId: null })
