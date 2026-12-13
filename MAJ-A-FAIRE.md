@@ -8207,3 +8207,10 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 
 - Formulaire « Inscrire un client » de la case Ramadan : en tapant le début du téléphone, du prénom ou du nom, les clients du carnet
   s'affichent (5 max) ; toucher un client remplit téléphone, prénom, nom, adresse, code postal et ville (même mécanisme que dépôt / France).
+
+## 13/12/2026 — v3.99.519 (DEP v2.22.192) : après le paiement d'un fût livré en tournée, « Retour à la tournée »
+
+> « j'ai validé le paiement. Une fois que j'ai validé le paiement, le bouton que j'ai c'est retour au fût. Alors que normalement je devrais revenir à ma collecte. »
+
+- Écran des documents (après la validation de la facture) d'un fût livré pendant la tournée d'une collecte : « 🚚 Retour à la tournée »
+  (ramène au camion de la collecte) au lieu de « 🛢️ Retour aux fûts ». Hors tournée, rien ne change.

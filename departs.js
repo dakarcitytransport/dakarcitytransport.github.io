@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.191';
+var DEP_VERSION = 'v2.22.192';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -9702,8 +9702,11 @@ function _depAfficherEcranDocuments(){
   }
   try{
     var cF = _depFactureCtx ? _depClientFacture(_depFactureCtx) : null, estFut = _depEstFutFiche(cF);
-    var bFut = $('dep-doc-retour-futs'); if(bFut) bFut.style.display = estFut ? '' : 'none';
-    if(estFut && btnTournee) btnTournee.style.display = 'none';
+    // 13/12/2026 — Cobey : « une fois que j'ai validé le paiement, le bouton que j'ai c'est retour au fût, alors que normalement je devrais revenir
+    // à ma collecte » : un fût livré pendant la tournée d'une collecte garde « Retour à la tournée » (le goTo greffé ramène au camion de la collecte).
+    var Rt = window._depTourneeRetour, enTournee = !!(estFut && Rt && _livOuverte && Rt.liv === _livOuverte);
+    var bFut = $('dep-doc-retour-futs'); if(bFut) bFut.style.display = (estFut && !enTournee) ? '' : 'none';
+    if(estFut && btnTournee){ btnTournee.style.display = enTournee ? '' : 'none'; if(enTournee) btnTournee.innerHTML = '&#128666; Retour &agrave; la tourn&eacute;e'; }
     var tit = $('dep-doc-titre'); if(tit) tit.textContent = estFut ? 'F\u00fbt enregistr\u00e9' : 'Collecte valid\u00e9e';
   }catch(e){}
   try{
