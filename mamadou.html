@@ -598,7 +598,7 @@ body.mn-cristal{background:linear-gradient(180deg,rgba(4,40,22,.55) 0%,rgba(4,30
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.25.4';
+var MAMADOU_VERSION = 'v1.25.5';
 // Version affichée sous le titre de l'accueil (Cobey, 03/12/2026 : « c'est quelle version là ? »).
 document.addEventListener('DOMContentLoaded', function(){ var e = document.getElementById('mn-version'); if(e) e.textContent = 'Version ' + MAMADOU_VERSION; });
 function $(id){ return document.getElementById(id); }
@@ -1833,7 +1833,7 @@ function cdAppliquerFiltres(){
   // Bandeau du haut + total par région (Cobey : « il doit avoir le nombre total par région, sans compter lui-même »).
   var tousLesVisibles = clientsDuContainer(_cdDepartId), complet = containerComplet(_cdDepartId);
   var regionDe = function(c){ return c.livraisonDakar ? (c.livraisonVille || c.livraisonVilleAutre || 'Région non précisée') : '__retrait'; };
-  var nbColisDe = function(c){ return parseInt(c.nbColis, 10) || parseInt(c.nb, 10) || 1; };
+  var nbColisDe = function(c){ return c.nbColis === 0 ? 0 : (parseInt(c.nbColis, 10) || parseInt(c.nb, 10) || 1); };   // 0 = fût offert/acheté seul (pas un colis)
   var totReg = {}, nbLiv = 0, regionsLiv = {};
   tousLesVisibles.forEach(function(x){ var k = regionDe(x.c); if(!totReg[k]) totReg[k] = { n: 0, colis: 0, remis: 0 }; totReg[k].n++; if(x.c.remisAuClient) totReg[k].remis++; totReg[k].colis += nbColisDe(x.c); if(x.c.livraisonDakar){ nbLiv++; regionsLiv[k] = true; } });
   var nbRegions = Object.keys(regionsLiv).length, plur = function(n, mot){ return n + ' ' + mot + (n > 1 ? 's' : ''); };

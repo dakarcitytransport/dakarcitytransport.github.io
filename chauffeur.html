@@ -186,7 +186,7 @@ input{width:100%;padding:14px;border:1.5px solid var(--border);border-radius:10p
 // Repère visible en bas de l'écran de tournée (#tr-version) pour vérifier
 // rapidement qu'une mise à jour est bien en ligne, sans deviner via le
 // comportement — même principe que "Module départs vX.X.X" dans departs.js.
-var CHAUFFEUR_VERSION = 'v1.10.1';
+var CHAUFFEUR_VERSION = 'v1.10.2';
 
 function $(id){ return document.getElementById(id); }
 function esc(s){
@@ -395,11 +395,16 @@ function lignesDepuisFiche(c){
 function totalLignes(){
   return Math.round(lignesColis.reduce(function(s, l){ return s + (l.total || 0); }, 0) * 100) / 100;
 }
+// 13/12/2026 — Cobey : la ligne « Achat d'un fût » (vendu ou offert) n'est pas un colis transporté : ni dans le nombre, ni dans le résumé
+// (elle reste sur la facture). Même règle que l'appli (departs.js, _depColisTransportes).
+var RE_ACHAT_FUT = /^\s*achat\s+(d['’]\s*un\s+)?f[uû]ts?\b/i;
+function lignesTransportees(){ return lignesColis.filter(function(l){ return !RE_ACHAT_FUT.test((l && l.nom) || ''); }); }
 function nbColisLignes(){
-  return lignesColis.reduce(function(s, l){ return s + (l.qte || 0); }, 0);
+  return lignesTransportees().reduce(function(s, l){ return s + (l.qte || 0); }, 0);
 }
 function resumeLignes(){
-  return lignesColis.map(function(l){
+  var t = lignesTransportees(); if(!t.length) t = lignesColis;
+  return t.map(function(l){
     var deja = /^\s*\d/.test(l.nom || '');
     return (l.qte > 1 && !deja ? l.qte + ' ' : '') + l.nom;
   }).join(', ');
@@ -667,7 +672,7 @@ function _executerClotureChartres(){
       return l.nom !== lignes[i].nom || l.qte !== lignes[i].qte;
     });
     if(lignes.length && bouge){
-      var n = lignes.reduce(function(s, l){ return s + (parseInt(l.qte, 10) || 1); }, 0) || 1;
+      var n = lignes.filter(function(l){ return !RE_ACHAT_FUT.test((l && l.nom) || ''); }).reduce(function(s, l){ return s + (parseInt(l.qte, 10) || 1); }, 0);   // sans l'achat de fût
       maj['clients/' + id + '/colisDetail'] = lignes;
       maj['clients/' + id + '/colis'] = resumeLignes();
       maj['clients/' + id + '/nb'] = n;

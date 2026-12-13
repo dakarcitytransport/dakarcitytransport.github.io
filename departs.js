@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.179';
+var DEP_VERSION = 'v2.22.180';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -1327,9 +1327,11 @@ function _depColisTransportes(c, lignes){
   lignes = lignes || _depLignesColis(c);
   var sans = _depSansAchatFut(lignes);
   var util = sans.length ? sans : lignes;
+  // 13/12/2026 — Cobey : « un client qui reçoit un fût offert […] il ne faut pas qu'il soit compté comme colis : Mamadou va récupérer le fût
+  // en lui-même, pas le fût offert. Ça va faire doublon. » → une fiche qui n'a QUE des achats de fût : 0 colis (la description reste).
   return {
     colis: util.map(function(l){ return (l.qte > 1 ? (l.qte + ' ') : '') + l.nom; }).join(', '),
-    nb: util.reduce(function(s2, l){ return s2 + (l.qte || 0); }, 0) || 1
+    nb: sans.length ? (sans.reduce(function(s2, l){ return s2 + (l.qte || 0); }, 0) || 1) : 0
   };
 }
 window._depColisTransportes = _depColisTransportes;
@@ -2555,7 +2557,7 @@ function compteursDepart(departId){
     if(!c || c.departId !== departId || _depEstFusionnee(c)) return;
     if(!silencieux){ r.clients++;
     // v1.86.0 : le nombre de colis, pour la comparaison de périodes.
-    r.colis += (parseInt(c.nbColis, 10) || parseInt(c.nb, 10) || 1); }
+    r.colis += (c.nbColis === 0 ? 0 : (parseInt(c.nbColis, 10) || parseInt(c.nb, 10) || 1)); }
     r.euros += (parseFloat(c.prix) || 0);
     // v2.14.0 : ce que le partenaire Mali prélève sur ce client — voir
     // depOuvrirTaxePrestataire et le bilan du container (depRapfinContainer).
@@ -12357,7 +12359,7 @@ function depRenderFacture(c){
   h += kv('R&eacute;f. client', esc(depRefClientPour(_depCleContact(c))));
   h += kv('T&eacute;l&eacute;phone', _depLienTel(c.tel, c.tel || '—'));
   h += kv('Colis', esc(c.colis || '—'));
-  h += kv('Nombre de colis', String(c.nbColis || c.nb || 1));
+  h += kv('Nombre de colis', String(c.nbColis === 0 ? 0 : (c.nbColis || c.nb || 1)));
   // v2.20.30 : frais de ramassage France & Europe (voir
   // window.depCalculerPaiement) — gratuit en Île-de-France, payant
   // ailleurs, affiché en plus du prix du colis.
@@ -13158,7 +13160,7 @@ function depRenderFicheLecture(colId, clientId, depot, france){
     +   kv('Adresse', adresseTxt || '—')
     +   (c.infos ? kv('Infos compl&eacute;mentaires', esc(c.infos)) : '')
     +   kv('Colis', esc(c.colis || '—'))
-    +   kv('Nombre de colis', String(c.nbColis || c.nb || 1))
+    +   kv('Nombre de colis', String(c.nbColis === 0 ? 0 : (c.nbColis || c.nb || 1)))
     +   kv('Prix', (c.prixADefinir ? '<span style="color:var(--text3);">&Agrave; d&eacute;finir sur place</span>' : ((c.prix||0) + '&nbsp;&euro;'))
           + (pastilleEncaisse ? ('<br><span style="font-size:10.5px;color:var(--text3);">Encaiss&eacute; par</span><br>'+pastilleEncaisse) : ''))
     // v2.20.30 : frais de ramassage France & Europe, en plus du prix du
@@ -25854,7 +25856,7 @@ function _depPlacerFutsJour(label, clients, opts){
     var fiche = {
       civilite: '', prenom: prenom, nom: nom, name: _composeNom('', prenom, nom) || String(c.tel || 'Client'),
       tel: String(c.tel || ''), tel2: '', adresse: String(c.adresse || ''), infos: '', ville: String(c.ville || ''), cp: cp, dept: cp.substring(0, 2),
-      futDepose: dateIso, futLots: futLots, colis: tr.colis, nbColis: tr.nb || c.nb, prix: 0, prixADefinir: false,
+      futDepose: dateIso, futLots: futLots, colis: tr.colis, nbColis: tr.nb, prix: 0, prixADefinir: false,
       departId: '', futLiv: id, paysDestination: 'SN', destinataireNom: '', destinataireTel: '', destinataireTel2: '',
       livraisonDakar: false, livraisonAdresse: '', prixLivraison: 0, livraisonVille: '', livraisonVilleAutre: '',
       note: '', colisDetail: lignes, ramadan: true, aPhotoColis: false,
@@ -27098,7 +27100,7 @@ function _depEnregistrerVenteFutExecuter(){
     civilite: civ, prenom: prenom, nom: nom, name: _composeNom(civ, prenom, nom),
     tel: tel, tel2: tel2, adresse: adresseF, infos: infosF, ville: villeF, cp: cpF, dept: cpF.substring(0, 2),
     futDepose: dateDepot, futLots: futLots,
-    colis: _depColisTransportes(null, lignesF).colis, nbColis: _depColisTransportes(null, lignesF).nb || nb,
+    colis: _depColisTransportes(null, lignesF).colis, nbColis: _depColisTransportes(null, lignesF).nb,
     prix: depArrondi2(lignesF.reduce(function(sm, l){ return sm + (l.total || 0); }, 0)), prixADefinir: false,
     departId: '', futLiv: colLiv, paysDestination: 'SN',   // les fûts ne concernent que les containers du Sénégal (pas le Mali)
     destinataireNom: dnom, destinataireTel: dtel, destinataireTel2: dtel2,

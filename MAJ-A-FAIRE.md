@@ -8082,3 +8082,13 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 - Nombre de colis : pas encore changé. Dans la base, les fiches de la collecte du 13/12 ne comptent pas l'achat de fût ; seules les fiches
   de la livraison (fût seul, offert) ont « 1 colis ». Demandé à Cobey où il voit le mauvais compte.
 - Test : fiche ouverte depuis le camion et depuis le Dispatch, retour au camion ; balayage sans erreur.
+
+## 13/12/2026 — v3.99.505 (DEP v2.22.180, mamadou v1.25.5, chauffeur v1.10.2) : un fût offert (ou acheté) seul = 0 colis
+> « un client qui reçoit un fût offert […] il ne faut pas qu'il soit compté comme colis, parce que quand Mamadou Niass va récupérer les
+> colis, lui, il va récupérer le fût en lui-même, pas le fût offert. Ça va faire doublon. »
+- departs.js `_depColisTransportes` : une fiche qui n'a QUE des lignes « Achat d'un fût » → 0 colis (avant : 1). La description reste.
+  Les fiches existantes (ex. livraison du 13/12, 21 fûts offerts) sont corrigées automatiquement (normalisation, téléphone de la direction).
+- Compteurs du container et « Nombre de colis » de la fiche : 0 respecté (plus de « 1 » par défaut). Mamadou : total par région aussi.
+- Page chauffeur : quand le chauffeur modifie les lignes au ramassage, la ligne « Achat d'un fût » ne compte plus dans le nombre de colis
+  ni dans le résumé (elle restait comptée : doublon).
+- Test : fiche fût offert seul → 0 colis ; offert + « Fût » expédié → 1 ; normalisation écrit nbColis 0 ; pages appli / chauffeur / Mamadou sans erreur ; balayage OK.
