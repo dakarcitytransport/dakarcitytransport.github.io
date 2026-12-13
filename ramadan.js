@@ -62,7 +62,18 @@
 
   /* ---------- étape lue toute seule dans l'appli (même numéro de téléphone) ---------- */
   function aFutVendu(c){ try{ return typeof window._depNbFutsFiche === 'function' && window._depNbFutsFiche(c) > 0; }catch(e){ return false; } }
-  function contientFut(c){ return /f[uû]t|barigo|bargo/i.test(String((c && c.colis) || '')) || aFutVendu(c); }
+  // 13/12/2026 : une ligne d'ACHAT de fût (vendu ou offert Ramadan) n'est pas un fût rempli ramassé — sauf si la fiche n'a que ça (fiche fût basculée en collecte).
+  var RE_ACHAT = /^\s*achat\s+(d['’]\s*un\s+)?f[uû]ts?\b/i, RE_FUT = /f[uû]t|barigo|bargo/i;
+  function contientFut(c){
+    if(!c) return false;
+    var d = Array.isArray(c.colisDetail) ? c.colisDetail : [];
+    if(d.length){
+      var tr = d.filter(function(l){ return !RE_ACHAT.test((l && l.nom) || ''); });
+      if(!tr.length) return aFutVendu(c);
+      return tr.some(function(l){ return RE_FUT.test((l && l.nom) || ''); });
+    }
+    return RE_FUT.test(String(c.colis || '').split(',').filter(function(t){ return !RE_ACHAT.test(t.replace(/^\s*\d+\s+/, '')); }).join(',')) || aFutVendu(c);
+  }
   function etapeAuto(r){
     var n = 0, depuis = (r.creeLe || 0) - 86400000;
     // 06/12/2026 : seulement une fiche marquée Ramadan, ou créée APRÈS l'inscription (une ancienne fiche sans date, d'un client

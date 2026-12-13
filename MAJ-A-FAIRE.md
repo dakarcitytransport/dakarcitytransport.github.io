@@ -8113,3 +8113,17 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 - Détail d'un camion (Suivi live) : les fûts de la tournée à leur place dans l'ordre (carré marron, « 🛢️ nom », adresse,
   « Fût à livrer · heure » ou « ✅ Fût livré ») ; en-tête « X/N arrêts traités · 🛢️ a/b fûts ». `window._depFutsSuiviOrdre(colId, k)`.
 - Test : 4 colis + 2 fûts (1 livré) → 6 lignes, même ordre que la tournée ; balayage sans erreur.
+
+## 13/12/2026 — v3.99.509 (DEP v2.22.184) : « 🌙 Fût Ramadan offert » sur la fiche d'un client de collecte
+
+> « C'est-à-dire on ajoute le bouton ajouter fût de Ramadan, automatiquement ça va créer une fiche […] dans la liste des clients
+> Ramadan, avec toute sa fiche complète, avec aussi ses colis ramassés. » — « Ok, vas-y, fais. »
+
+- Fiche d'un client de collecte (pas dépôt, pas France, pas livraison, collecte non verrouillée) : bouton **🌙 Fût Ramadan offert**.
+- Au toucher (après confirmation) : la fiche garde ses colis et gagne la ligne « Achat d'un fût 270 L · Offre Ramadan » à 0 €
+  (ne compte pas comme colis), prise sur un lot Ramadan (`futLots`) : le stock Ramadan baisse de 1. Une seule fiche, pas de doublon.
+- Liste Ramadan : si le numéro y est déjà, il passe à « Fût remis » ; sinon une inscription complète est créée (`dct_ramadan`, étape `fut_remis`, nbFuts 1).
+- La fiche affiche une ligne « Fût : 🛢️ 1 fût 270 L · 🌙 OFFERT (Ramadan) » sous le nombre de colis (aussi pour un fût acheté : son prix).
+- ramadan.js : une ligne d'ACHAT de fût (vendu ou offert) ne fait plus passer le client à « Fût rempli récupéré » ; seuls les colis réellement
+  ramassés comptent (une fiche qui n'a que l'achat du fût, basculée en collecte, compte toujours).
+- Bouton masqué s'il n'y a plus de fût Ramadan en stock (message) ou si la fiche a déjà son fût Ramadan.

@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.183';
+var DEP_VERSION = 'v2.22.184';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -13169,6 +13169,16 @@ function depRenderFicheLecture(colId, clientId, depot, france){
     +   (c.infos ? kv('Infos compl&eacute;mentaires', esc(c.infos)) : '')
     +   kv('Colis', esc(c.colis || '—'))
     +   kv('Nombre de colis', String(c.nbColis === 0 ? 0 : (c.nbColis || c.nb || 1)))
+    // 13/12/2026 : le fût acheté / offert (Ramadan) se voit à côté des colis, sans compter comme un colis.
+    +   (function(){
+          var fl = []; try{ fl = _depLignesColis(c).filter(function(l){ return DEP_RE_LIGNE_ACHAT_FUT.test(l.nom || ''); }); }catch(e){}
+          if(!fl.length || fl.length === _depLignesColis(c).length) return '';
+          return kv('F&ucirc;t', fl.map(function(l){
+            var n = l.qte || 1, ram = /ramadan/i.test(l.nom || '');
+            return '&#128738;&#65039; ' + n + ' f&ucirc;t' + (n > 1 ? 's' : '') + ' 270 L &middot; '
+              + (ram || !(l.total > 0) ? '<span style="color:#5b21b6;font-weight:800;">' + (ram ? '&#127769; OFFERT (Ramadan)' : 'OFFERT') + '</span>' : (l.total + '&nbsp;&euro;'));
+          }).join('<br>'));
+        })()
     +   kv('Prix', (c.prixADefinir ? '<span style="color:var(--text3);">&Agrave; d&eacute;finir sur place</span>' : ((c.prix||0) + '&nbsp;&euro;'))
           + (pastilleEncaisse ? ('<br><span style="font-size:10.5px;color:var(--text3);">Encaiss&eacute; par</span><br>'+pastilleEncaisse) : ''))
     // v2.20.30 : frais de ramassage France & Europe, en plus du prix du
@@ -13267,6 +13277,12 @@ function depRenderFicheLecture(colId, clientId, depot, france){
         + '<button class="btn btn-gray" style="margin-top:8px;background:#FFF8E1;border-color:#F0E2A0;color:#8A7300;" '
         + 'onclick="depRouvrirFicheTerminee()">&#128275; Modifier quand m&ecirc;me la facture</button>'
       : '<button class="btn btn-green" style="margin-top:4px;" onclick="depModifierFicheActuelle()">&#9999;&#65039; Modifier la fiche</button>';
+    // 13/12/2026 — Cobey : « on ajoute le bouton ajouter fût de Ramadan […] dans la liste des clients Ramadan, avec toute sa fiche complète ».
+    // Un client de COLLECTE reçoit un fût Ramadan vide : une seule fiche (pas de doublon), la ligne offerte s'ajoute à ses colis.
+    if(c && !loc && !depot && !france && colId && String(colId).indexOf('liv_') !== 0 && !_depFicheARamadanOffert(c)){
+      act.innerHTML += '<button class="btn btn-gray" style="margin-top:8px;background:#F3EFFF;border-color:#C9B6F2;color:#5b21b6;" '
+        + 'onclick="depFutRamadanOffert()">&#127769; F&ucirc;t Ramadan offert</button>';
+    }
 
     // v1.31.0 : regrouper avec une autre facture du même client dans ce
     // container — ou défaire un regroupement déjà fait.
@@ -27012,9 +27028,60 @@ window.depFutMethode = function(m){
   if(v) v.classList.toggle('on', m === 'virement');
 };
 window._depRamadanFut = false;
+function _depFicheARamadanOffert(c){
+  try{ return _depLignesColis(c).some(function(l){ return DEP_RE_FUT.test(l.nom || '') && /ramadan/i.test(l.nom || ''); }); }catch(e){ return false; }
+}
+/* « 🌙 Fût Ramadan offert » sur la fiche d'un client de collecte (Cobey, 13/12/2026) : le fût vide est donné pendant la collecte.
+   La fiche garde ses colis et gagne la ligne « Achat d'un fût 270 L · Offre Ramadan » à 0 € (prise sur un lot Ramadan : le stock baisse de 1),
+   et le client entre dans la liste Ramadan à l'étape « Fût remis » (ou y passe, s'il y était déjà inscrit). */
+window.depFutRamadanOffert = function(){
+  var ctx = _depFicheLectureCtx || {};
+  var colId = ctx.colId, cid = ctx.clientId;
+  var c = ((window.clientsParCollecte || {})[colId] || {})[cid];
+  if(!c || ctx.depot || ctx.france || String(colId || '').indexOf('liv_') === 0){ toast('⚠️ Seulement pour un client de collecte.'); return; }
+  if(_depFicheARamadanOffert(c)){ toast('ℹ️ Ce client a déjà son fût Ramadan.'); return; }
+  if(!window.db || !window.firebaseReady){ toast('⚠️ Connexion indisponible, réessayez.'); return; }
+  var lot = _depLotsFuts().filter(function(l){ return _depLotRamadan(l) && l.restants > 0; })[0];
+  if(!lot){ toast('⛔ Plus de fût Ramadan en stock.'); return; }
+  if(!confirm('🌙 Donner un fût Ramadan offert à ' + (c.name || 'ce client') + ' ?\n\nIl s’ajoute à sa fiche (0 €) et le client entre dans la liste Ramadan (« Fût remis »).')) return;
+  var u = window.currentUser || {};
+  var lignes = _depLignesColis(c).concat([{ nom: DEP_NOM_FUT_RAMADAN, qte: 1, pu: 0, total: 0 }]);
+  var tr = _depColisTransportes(null, lignes);
+  var futLots = Object.assign({}, c.futLots || {}); futLots[lot.id] = (parseInt(futLots[lot.id], 10) || 0) + 1;
+  var hist = Array.isArray(c.hist) ? c.hist.slice() : [];
+  hist.push({ q: u.name || u.id || '', a: 'a donn&eacute; un f&ucirc;t Ramadan offert', ts: Date.now(), type: 'ramadan' });
+  c.colisDetail = lignes; c.colis = tr.colis; c.nbColis = tr.nb;
+  c.prix = depArrondi2(lignes.reduce(function(s, l){ return s + (l.total || 0); }, 0));
+  c.futLots = futLots; c.ramadan = true; c.hist = hist;
+  window._lastWriteTime = Date.now();
+  _depEcrireClient({ collecteId: colId, clientId: cid }, { colisDetail: lignes, colis: c.colis, nbColis: c.nbColis, prix: c.prix, futLots: futLots, ramadan: true, hist: hist });
+  try{ sauvegarder(); }catch(e){}
+  // Liste Ramadan : même numéro déjà inscrit → il passe à « Fût remis » ; sinon une inscription neuve, complète.
+  var chif = function(t){ return String(t || '').replace(/\D/g, ''); };
+  var memeTel = function(a, b){ var x = chif(a), y = chif(b); return x.length >= 6 && y.length >= 6 && x.slice(-9) === y.slice(-9); };
+  var maintenant = Date.now(), par = u.name || u.id || '';
+  db.ref('dct_ramadan').once('value').then(function(snap){
+    var tous = snap.val() || {}, deja = '';
+    Object.keys(tous).forEach(function(k){ var r = tous[k]; if(!deja && r && c.tel && (memeTel(r.tel, c.tel) || (c.tel2 && memeTel(r.tel, c.tel2)))) deja = k; });
+    if(deja){
+      return db.ref('dct_ramadan/' + deja).update({ etape: 'fut_remis', etapePar: par, etapeLe: maintenant, collecteId: colId, clientId: cid });
+    }
+    var dates = (window.collectes || []).filter(function(x){ return x.id === colId; })[0];
+    return db.ref('dct_ramadan').push({
+      tel: String(c.tel || ''), prenom: String(c.prenom || ''), nom: String(c.nom || (c.prenom ? '' : (c.name || ''))),
+      adresse: String(c.adresse || ''), cp: String(c.cp || ''), villeFr: String(c.ville || ''),
+      note: 'Fût remis pendant la collecte' + (dates && dates.date ? ' du ' + dates.date : ''),
+      par: par, parId: u.id || '', creeLe: maintenant, etape: 'fut_remis', etapePar: par, etapeLe: maintenant, nbFuts: 1,
+      collecteId: colId, clientId: cid
+    });
+  }).then(function(){ toast('🌙 Fût Ramadan offert ajouté · client dans la liste Ramadan'); })
+    .catch(function(e){ toast('❌ Liste Ramadan : ' + ((e && e.message) || 'échec')); });
+  try{ depRenderFicheLecture(colId, cid, false, false); }catch(e){}
+};
 function _depLotRamadan(l){ return /ramadan/i.test(String((l && l.type) || '')); }
 // Fûts restants dans les lots Ramadan (oui) ou dans les lots classiques à 35 € (non).
 function _depStockMode(ram){ return _depLotsFuts().filter(function(l){ return _depLotRamadan(l) === !!ram; }).reduce(function(s, l){ return s + Math.max(0, l.restants); }, 0); }
+window._depStockMode = _depStockMode;
 window._depStockRamadan = function(){ return _depStockMode(true); };
 /* 10/12/2026 — Cobey : « pour pas se tromper, il faut qu'on puisse que choisir les fûts de Ramadan et pas les fûts classiques » ;
    « depuis la case Fût, on peut attribuer des gens pour le Ramadan, mais c'est pas possible : les gens pour le Ramadan, ils sont à l'inscription ».
