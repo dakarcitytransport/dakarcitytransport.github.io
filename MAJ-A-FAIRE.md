@@ -8237,3 +8237,15 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 - Tournée d'une collecte, carte d'un fût « ✅ Fût livré » : bouton ↩️ (comme les colis). Confirmation « Annuler la livraison ? »,
   puis le fût repasse « 🛢️ Livré — fût déposé » (à livrer), sans quitter le camion de la collecte. Même mécanisme que l'annulation
   d'un colis (retiré des validés de la livraison, écrit dans la base, activité notée). Un paiement déjà encaissé n'est pas touché.
+
+## 15/12/2026 — v3.99.522 (DEP v2.22.195) : Eric et Issyaka travaillent sur un container parti comme s'il était à Mitry
+
+> « des fois il y a des modifications à faire, des choses qui ont été faites en vrai, mais pas sur l'application […] On remet le statut du conteneur […] à Mitry, on fait les modifs et on remet après le statut […] pour Isaka et moi, on puisse faire toutes les manipulations comme si le conteneur n'était pas en statut parti » — « Ok vas-y fais-le »
+
+- `_depPeutForcerParti()` : Eric (AD) et Issyaka (AI / IS) seulement.
+- Pour eux, un container **parti** (pas encore arrivé) reste proposé partout où seul un container en préparation l'était :
+  choix du départ (inscription, validation de collecte, France, devis), inscription au dépôt (carré Dépôt), boutons Déplacer /
+  Détacher sur la liste du container, liste « Déplacer vers ». Il est marqué « · 🚢 parti ». Un container arrivé n'est jamais proposé.
+- Les compteurs des cases de l'accueil (départs ouverts, inscrits au dépôt, case pays) comptent toujours les seuls vrais départs ouverts.
+- Le statut du container n'est pas touché ; les modifications restent notées dans l'historique des fiches comme avant.
+- Pour tous les autres, rien ne change.

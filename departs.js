@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.194';
+var DEP_VERSION = 'v2.22.195';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -2786,7 +2786,18 @@ function _depAlerteTrop(cp, quoi){
 // Les départs proposés aux collaborateurs à l'inscription
 // v1.19.16 : filtre optionnel par pays ('SN'|'ML') — un départ sans champ
 // "pays" (créé avant ce chantier) compte comme Sénégal (voir depPaysDepart).
-function departsDisponibles(pays){
+// 15/12/2026 — Cobey : « pour Issyaka et moi, on puisse faire toutes les manipulations comme si le conteneur n'était pas en statut
+// parti, même s'il est en statut parti » (avant : remettre le statut à Mitry, faire les modifs, remettre « parti »).
+// Pour eux, un container PARTI (pas encore arrivé) reste proposé partout (inscription, validation, déplacer / détacher, dépôt),
+// marqué « 🚢 parti ». Pour les autres, rien ne change. `strict` = compter seulement les vrais départs ouverts (cases de l'accueil).
+function _depPeutForcerParti(){
+  var u = window.currentUser;
+  return !!(u && ['AD', 'AI', 'IS'].indexOf(u.id) >= 0);
+}
+window._depPeutForcerParti = _depPeutForcerParti;
+window._depDepartsDisponibles = function(p, strict){ return departsDisponibles(p, strict); };
+function departsDisponibles(pays, strict){
+  var forcer = !strict && _depPeutForcerParti();
   var d = window.departsData || {};
   return Object.keys(d)
     .map(function(k){ var o = Object.assign({}, d[k]); o._id = k; return o; })
@@ -2794,8 +2805,9 @@ function departsDisponibles(pays){
     // l'inscription, ni comme destination de "Déplacer"/"Valider" — on
     // n'y arrive que via "Détacher" (voir DEP_ID_DEPOT).
     .filter(function(o){ return o.special !== 'depot'; })
-    .filter(function(o){ return o.ouvertInscription === true && o.statut === 'preparation'; })
+    .filter(function(o){ return (o.ouvertInscription === true && o.statut === 'preparation') || (forcer && o.statut === 'parti'); })
     .filter(function(o){ return !pays || depPaysDepart(o) === pays; })
+    .map(function(o){ if(o.statut === 'parti') o.nom = (o.nom || 'Départ') + ' · 🚢 parti'; return o; })
     .sort(function(a,b){ return String(a.dateDepart||'').localeCompare(String(b.dateDepart||'')); });
 }
 
@@ -5395,7 +5407,7 @@ window.depCarreDepotContainer = function(departId){
   var t = $('depot-carre-d-nom'); if(t) t.textContent = (drapeauPlain ? drapeauPlain + ' ' : '') + (d.nom || 'Départ');
   var s = $('depot-carre-d-sub'); if(s) s.textContent = (DEP_PAYS_NOM_PLAIN[depPaysDepart(d)] || '') + ' · Part le ' + dateFr(d.dateDepart);
 
-  var peutInscrire = (d.statut === 'preparation');
+  var peutInscrire = (d.statut === 'preparation') || (d.statut === 'parti' && _depPeutForcerParti());
   // v1.19.55 : reprend tous les clients rattachés à ce départ — venus
   // d'une collecte OU inscrits directement au dépôt (comme depDetail),
   // pas seulement ces derniers (retour de Cobey du 28/08/2026 : un
@@ -6070,7 +6082,7 @@ window.depRenderEspaces = function(){
 
   // Case DÉPARTS
   if(_voit('departs')){
-    var ouverts = departsDisponibles().length;
+    var ouverts = departsDisponibles(null, true).length;
     var total   = tousLesDeparts().filter(function(d){ return d.statut !== 'cloture'; }).length;
     var sd = $('dep-case-sub-dep');
     if(sd){
@@ -6145,7 +6157,7 @@ window.depRenderEspaces = function(){
     // inscriptions au dépôt. » Le total est celui de tout le container
     // (collecte + France + dépôt) : on ne compte plus que les inscriptions
     // directes au dépôt (le récap du container reste dans Départs).
-    var nbDp = departsDisponibles().reduce(function(somme, d){
+    var nbDp = departsDisponibles(null, true).reduce(function(somme, d){
       return somme + _depNbInscritsDepot(d._id);
     }, 0);
     sdp.innerHTML = nbDp === 0 ? 'Aucun client inscrit' : '<b style="color:#B8720C;">'+nbDp+'</b> client'+(nbDp>1?'s':'')+' inscrit'+(nbDp>1?'s':'')+'<br>au d&eacute;p&ocirc;t';
@@ -6338,7 +6350,7 @@ function depRenderDepartsPaysChoix(){
   ['SN','ML'].forEach(function(code){
     var p = DEP_PAYS_DEST[code];
     var total = tousLesDeparts(code).filter(function(d){ return d.statut !== 'cloture'; }).length;
-    var _dispo = departsDisponibles(code);
+    var _dispo = departsDisponibles(code, true);
     var ouverts = _dispo.length;
     var suivant = _dispo[0] || null;
     var sousTitre = total === 0
@@ -9179,7 +9191,7 @@ window.depDetail = function(id, gardeFiltres){
       // que "Facture" et "Photos" là où les autres en ont quatre (retour de
       // Cobey du 19/09/2026 : "les clients France & Europe n'ont pas les
       // mêmes boutons que dépôt direct").
-      var peutBouger = (d.statut === 'preparation');
+      var peutBouger = (d.statut === 'preparation') || (d.statut === 'parti' && _depPeutForcerParti());
       // v1.19.44 : "Détacher" n'a pas de sens depuis le Dépôt lui-même —
       // le client y est déjà "détaché", seul "Déplacer" (vers un vrai
       // container) reste utile ici.
@@ -15112,7 +15124,7 @@ window.depOuvrirMove = function(collecteId, clientId, depot, france){
 
   // Uniquement les départs en préparation, sauf celui d'origine
   var opts = tousLesDeparts().filter(function(d){
-    return d.statut === 'preparation' && d._id !== c.departId;
+    return (d.statut === 'preparation' || (d.statut === 'parti' && _depPeutForcerParti())) && d._id !== c.departId;
   });
   var sel = $('dep-move-select');
   if(sel){
@@ -15121,7 +15133,7 @@ window.depOuvrirMove = function(collecteId, clientId, depot, france){
     } else {
       sel.innerHTML = '<option value="">— Choisir le nouveau d&eacute;part —</option>'
         + opts.map(function(d){
-            return '<option value="'+d._id+'">'+esc(d.nom)+' — part le '+dateFr(d.dateDepart)+'</option>';
+            return '<option value="'+d._id+'">'+esc(d.nom)+(d.statut === 'parti' ? ' · 🚢 parti' : '')+' — part le '+dateFr(d.dateDepart)+'</option>';
           }).join('');
     }
   }
