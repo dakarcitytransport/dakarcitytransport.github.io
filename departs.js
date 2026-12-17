@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.195';
+var DEP_VERSION = 'v2.22.196';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -18153,7 +18153,18 @@ function _depAjouterDrapeauxCollecte(){
         (function(cid){
           btn.onclick = function(ev){ ev.stopPropagation(); window.depOuvrirMoveCollecte(cid); };
         })(c.id);
-        colDroite.appendChild(btn);
+        // 17/12/2026 — Cobey : dans une LIVRAISON de fûts, « Changer de date » proposait des collectes. On y met « ↩ Remettre en attente »
+        // (liste « À placer »), seulement pour un client pas encore livré.
+        var _livIci = window._depLivPourBouton ? window._depLivPourBouton() : '';
+        if(_livIci){
+          if(window._depLivreFut(_livIci, c.id)){ btn = null; }
+          else {
+            btn.title = 'Remettre en attente';
+            btn.innerHTML = '<span class="cr-chg-i">↩️</span> <span class="cr-chg-t">Remettre en attente</span>';
+            (function(cid, lid){ btn.onclick = function(ev){ ev.stopPropagation(); window.depLivRemettreEnAttente(cid, lid); }; })(c.id, _livIci);
+          }
+        }
+        if(btn) colDroite.appendChild(btn);
       }
       rows[i]._depBoutonMoveAjoute = true;
     }
@@ -18663,6 +18674,7 @@ function greffer(){
       origRCC.apply(this, arguments);
       _depBanniereFut();
       window.depBlocBeneficeLivraison();
+      window.depBlocNonLivres();
     };
     window.renderCollecteContent._depFut = true;
   }
@@ -25580,7 +25592,7 @@ function _depLotsFuts(){
   lots.sort(function(a, b){ return String(a.date).localeCompare(String(b.date)) || (a.ts - b.ts); });
   // « réservés » (Cobey, 11/12/2026) : fût pris par un client inscrit mais pas encore déposé chez lui (à placer / en transit) ; il peut se désister.
   // Le reste des fûts pris est « vendu » (déposé chez le client, ramassé ou parti). l.vendus garde le total des fûts pris.
-  var sansLot = 0, sansLotRes = 0;
+  var sansLot = 0, sansLotRes = 0, sansRm = 0, sansRmRes = 0;
   lots.forEach(function(l){ l.res = 0; });
   _depFichesFuts().forEach(function(f){
     var pl = f.c.futLots || {}, deja = 0, et = '';
@@ -25590,8 +25602,21 @@ function _depLotsFuts(){
       var n = parseInt(pl[k], 10) || 0, L = lots.filter(function(l){ return l.id === k; })[0];
       if(L){ L.vendus += n; deja += n; if(estRes) L.res += n; }
     });
-    if(f.nb - deja > 0){ sansLot += f.nb - deja; if(estRes) sansLotRes += f.nb - deja; }
+    // 17/12/2026 — Mme Fall : 2 fûts « Offre Ramadan » sur la facture, 1 seul noté dans futLots → le 2e partait sur le stock des fûts
+    // normaux. Un fût sans lot d'une ligne « Offre Ramadan » se prend maintenant sur les lots Ramadan.
+    var manque = f.nb - deja;
+    if(manque > 0){
+      var estRm = false; try{ estRm = _depLignesColis(f.c).some(function(l){ return DEP_RE_FUT.test(l.nom || '') && /ramadan/i.test(l.nom || ''); }); }catch(e){}
+      if(estRm){ sansRm += manque; if(estRes) sansRmRes += manque; }
+      else { sansLot += manque; if(estRes) sansLotRes += manque; }
+    }
   });
+  lots.forEach(function(l){
+    if(sansRm <= 0 || !_depLotRamadan(l)) return;
+    var pris = Math.min(Math.max(0, l.achetes - l.vendus), sansRm), r = Math.min(sansRmRes, pris);
+    l.vendus += pris; l.res += r; sansRm -= pris; sansRmRes -= r;
+  });
+  if(sansRm > 0){ var lr = lots.filter(_depLotRamadan); if(lr.length){ lr[lr.length - 1].vendus += sansRm; lr[lr.length - 1].res += sansRmRes; } else { sansLot += sansRm; sansLotRes += sansRmRes; } }
   var prendreRes = function(pris){ var r = Math.max(0, Math.min(sansLotRes, pris - (sansLot - sansLotRes))); sansLotRes -= r; return r; };
   lots.forEach(function(l){
     if(sansLot <= 0 || _depLotRamadan(l)) return;   // une ancienne vente sans lot est une vente à 35 € : jamais prise sur un lot Ramadan
@@ -25748,7 +25773,13 @@ function _depEcrireLivraison(id){
       Object.keys(window.clientsParCollecte || {}).forEach(function(cid){
         if(!ex[cid] || String(cid).indexOf('liv_') === 0 || cid === id) return;
         var js = JSON.stringify(window.clientsParCollecte[cid]);
-        if(js !== bs.clients[cid]){ try{ if(typeof window._prevuAvantEcriture === 'function') window._prevuAvantEcriture(cid, bs.clients[cid]); }catch(e){} u['dct/clients/' + cid] = window.clientsParCollecte[cid]; bs.clients[cid] = js; }
+        if(js !== bs.clients[cid]){
+          try{ if(typeof window._prevuAvantEcriture === 'function') window._prevuAvantEcriture(cid, bs.clients[cid]); }catch(e){}
+          // 17/12/2026 : client par client, sans effacer un paiement saisi ailleurs (voir _ecrireClientsParFiche, dct-app.html).
+          if(typeof window._ecrireClientsParFiche === 'function') window._ecrireClientsParFiche(cid, window.clientsParCollecte[cid], bs.clients[cid], u, 'dct/clients/');
+          else u['dct/clients/' + cid] = window.clientsParCollecte[cid];
+          bs.clients[cid] = js;
+        }
       });
     }
   }catch(eF){ console.error('livraison: envoi des collectes en attente', eF); }
@@ -25925,6 +25956,75 @@ window.depConfirmerPlacementFut = function(clientId){
   closeModal('modal-fut-placer');
   _depPlacerListeFuts([clientId], toId);
 };
+/* 17/12/2026 — Cobey : « on a finalement livré que 2 clients […] il y avait 10 clients […] Comment je retire ces clients ? Et après, comment je clôture ? »
+   Sur l'écran d'une livraison : « ↩️ Remettre en attente » sur chaque client pas livré, et en haut « ↩️ Remettre en attente les N non livrés »
+   (les sort aussi de leur camion), puis propose d'archiver la journée. Les clients repartent dans « À placer » (rien n'est supprimé). */
+window._depLivPourBouton = function(){
+  var id = window.currentCollecteId;
+  return (id && id !== DEP_LIV_ATTENTE && _depColFuts(id) && _livOuverte === id) ? id : '';
+};
+function _depNonLivres(lid){
+  var cl = (window.clientsLiv || {})[lid] || {};
+  return Object.keys(cl).filter(function(cid){ return cl[cid] && !_depLivreFut(lid, cid); });
+}
+// Sort un client du camion où il est (sans le valider) : liste du camion, heure, affectation.
+function _depRetirerDuCamionLiv(lid, cid){
+  var D = (window.dispatchLiv || {})[lid]; if(!D) return;
+  Object.keys(D.trucks || {}).forEach(function(k){
+    var T = D.trucks[k]; if(!T) return;
+    ['clients', 'refused', 'cancelled', 'reported'].forEach(function(ch){ if(Array.isArray(T[ch])) T[ch] = T[ch].filter(function(i){ return i !== cid; }); });
+    if(T.hours) delete T.hours[cid];
+  });
+  if(D.assigned) delete D.assigned[cid];
+}
+function _depRemettreEnAttente(lid, ids){
+  _depAssurerAttente();
+  var L = _depColFuts(lid), noms = [];
+  ids.forEach(function(cid){ _depRetirerDuCamionLiv(lid, cid); });
+  ids.forEach(function(cid){
+    var c = ((window.clientsLiv || {})[lid] || {})[cid]; if(!c) return;
+    if(_depDeplacerFicheLiv(cid, lid, DEP_LIV_ATTENTE)) noms.push(c.name || 'Client');
+  });
+  if(noms.length){ try{ depActivite('&#8617;', 'a remis en attente <strong>' + esc(noms.join(', ')) + '</strong> (pas livr&eacute;' + (noms.length > 1 ? 's' : '') + ' le ' + esc((L || {}).date || '') + ')'); }catch(e){} }
+  return noms.length;
+}
+function _depRevenirLivraison(lid){
+  try{ if(_depNonLivres(lid).length === 0 && _depLivraisonsReelles().some(function(k){ return k.id === lid; })){
+    if(confirm('Plus aucun client à livrer ce jour-là.\nArchiver la livraison ? (rien n\'est supprimé)')){ window.depArchiverLivraisonFuts(lid); try{ depOuvrirEspaceFuts(); }catch(e){} return; }
+  } }catch(e){}
+  window.depOuvrirLivraisonFuts(lid);
+}
+window.depLivRemettreEnAttente = function(cid, lid){
+  if(!_depPeutCase('futs')){ toast('⛔ Réservé.'); return; }
+  if(!window.db || !window.firebaseReady){ toast('⚠️ Connexion indisponible, réessayez.'); return; }
+  var c = ((window.clientsLiv || {})[lid] || {})[cid]; if(!c) return;
+  if(_depLivreFut(lid, cid)){ toast('⚠️ ' + (c.name || 'Ce client') + ' est déjà livré.'); return; }
+  if(!confirm('Remettre ' + (c.name || 'ce client') + ' en attente (liste « À placer ») ?')) return;
+  if(_depRemettreEnAttente(lid, [cid])) toast('↩️ ' + (c.name || 'Client') + ' remis en attente');
+  _depRevenirLivraison(lid);
+};
+window.depLivRemettreTousEnAttente = function(lid){
+  if(!_depPeutCase('futs')){ toast('⛔ Réservé.'); return; }
+  if(!window.db || !window.firebaseReady){ toast('⚠️ Connexion indisponible, réessayez.'); return; }
+  var ids = _depNonLivres(lid); if(!ids.length){ toast('Tout le monde est livré.'); return; }
+  if(!confirm('Remettre en attente les ' + ids.length + ' client' + (ids.length > 1 ? 's' : '') + ' pas livré' + (ids.length > 1 ? 's' : '') + ' ?\nIls repartent dans « À placer » (et sortent de leur camion). Rien n\'est supprimé.')) return;
+  var n = _depRemettreEnAttente(lid, ids);
+  toast('↩️ ' + n + ' client' + (n > 1 ? 's' : '') + ' remis en attente');
+  _depRevenirLivraison(lid);
+};
+window.depBlocNonLivres = function(){
+  try{
+    var old = $('liv-nonlivres'); if(old) old.remove();
+    var lid = window._depLivPourBouton(); if(!lid || !_depPeutCase('futs')) return;
+    var cl = (window.clientsLiv || {})[lid] || {}, tous = Object.keys(cl).length, n = _depNonLivres(lid).length;
+    if(!n || n === tous && !_depLivreFutUnSeul(lid)) return;   // rien de livré encore : la journée n'a pas commencé, pas de bouton
+    var cont = $('collecte-content'); if(!cont) return;
+    var b = document.createElement('div'); b.id = 'liv-nonlivres';
+    b.innerHTML = '<button type="button" onclick="depLivRemettreTousEnAttente(\'' + lid + '\')" style="width:100%;padding:12px;margin:0 0 12px;background:#fff3cd;color:#856404;border:2px solid #856404;border-radius:12px;font-size:14px;font-weight:800;cursor:pointer;font-family:var(--font);">&#8617;&#65039; Remettre en attente les ' + n + ' non livr&eacute;' + (n > 1 ? 's' : '') + '</button>';
+    cont.insertBefore(b, cont.firstChild);
+  }catch(e){ console.error('livraison: non livrés', e); }
+};
+function _depLivreFutUnSeul(lid){ var cl = (window.clientsLiv || {})[lid] || {}; return Object.keys(cl).some(function(cid){ return _depLivreFut(lid, cid); }); }
 window.depRemettreAPlacerFut = function(clientId, fromId){
   if(!_depPeutCase('futs')){ toast('⛔ Réservé.'); return; }
   if(!window.db || !window.firebaseReady){ toast('⚠️ Connexion indisponible, réessayez.'); return; }
@@ -26789,6 +26889,7 @@ function _depEncaissementEnCours(departId){
   return r;
 }
 window._depEncaissementEnCours = _depEncaissementEnCours;
+window._depLotsFutsTest = function(){ return _depLotsFuts(); };
 function _depStockFuts(){
   var fs = _depFichesFuts(), a = _depFutsAchetes(), v = fs.reduce(function(s, o){ return s + o.nb; }, 0);
   // « chez les clients » : vendus, fiche pas encore basculée dans une collecte (le client remplit son fût)

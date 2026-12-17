@@ -72,7 +72,7 @@ if(/[?&]facture=/.test(location.search)){
 (function(){ try{ var t=localStorage.getItem('dct_look_test'), c=localStorage.getItem('dct_look_cache'), v=(t==='v1'||t==='v2')?t:c;
   var h=document.documentElement; if(v==='v2') h.classList.add('look-v2'); h.setAttribute('data-mode', localStorage.getItem('dct_look_mode')||'auto'); }catch(e){} })();
 </script>
-<link rel="stylesheet" href="look-v2.css?v=3.99.522">
+<link rel="stylesheet" href="look-v2.css?v=3.99.523">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -2256,7 +2256,7 @@ function sauvegarderFirebase(){
       Object.keys(clientsParCollecte).forEach(function(id){
         if(supp[id] || !existe[id]) return;
         var js = JSON.stringify(clientsParCollecte[id]);
-        if(js !== _baseSync.clients[id]){ _prevuAvantEcriture(id, _baseSync.clients[id]); maj['clients/'+id] = clientsParCollecte[id]; _baseSync.clients[id] = js; }
+        if(js !== _baseSync.clients[id]){ _prevuAvantEcriture(id, _baseSync.clients[id]); _ecrireClientsParFiche(id, clientsParCollecte[id], _baseSync.clients[id], maj, 'clients/'); _baseSync.clients[id] = js; }
       });
       Object.keys(dispatchParCollecte).forEach(function(id){
         if(supp[id] || !existe[id]) return;
@@ -2281,6 +2281,55 @@ function sauvegarderFirebase(){
     }, function(){ ecrire(Object.assign({}, _collectesSupprimees)); });
   }, 800); // Debounce 800ms pour grouper les écritures
 }
+/* 17/12/2026 — PROTECTION 3 : les paiements et l'historique d'un client ne s'effacent plus.
+   Cobey (Seynabou, 400 € payés puis disparus après l'ajout de colis) : « ça a enlevé le premier paiement des 400 € ».
+   Avant, dès qu'un téléphone modifiait UN client, il réécrivait TOUTE la collecte avec sa copie : si cette copie était en retard,
+   un paiement (ou une ligne d'historique) saisi entre-temps sur un autre téléphone disparaissait.
+   Maintenant : 1) on n'écrit que les clients que CE téléphone a modifiés, un par un ; 2) pour chacun, on relit la fiche dans la
+   base au moment d'écrire (transaction) et on GARDE les paiements (versements, versementsLivraison) et les lignes d'historique
+   (hist) ajoutés ailleurs entre-temps. Un paiement supprimé volontairement sur ce téléphone reste supprimé (il était dans la
+   copie de départ et n'y est plus). Un client retiré sur ce téléphone est retiré dans la base, comme avant. */
+var _FICHE_LISTES_PROTEGEES = ['versements', 'versementsLivraison', 'hist'];
+function _listeDe(v){ if(!v) return []; if(Array.isArray(v)) return v.filter(function(x){ return x != null; }); if(typeof v === 'object') return Object.keys(v).map(function(k){ return v[k]; }).filter(function(x){ return x != null; }); return []; }
+function _cleElement(x){
+  if(!x || typeof x !== 'object') return JSON.stringify(x);
+  return [x.ts || '', x.montant != null ? x.montant : '', x.mode || '', x.a || '', x.q || x.par || ''].join('|');
+}
+// local : la fiche de ce téléphone ; avant : la fiche telle que ce téléphone l'avait reçue ; distant : la fiche dans la base maintenant.
+function _fusionnerFicheClient(local, avant, distant){
+  if(!local || !distant || typeof distant !== 'object') return local;
+  var out = JSON.parse(JSON.stringify(local)), ajouts = 0;
+  _FICHE_LISTES_PROTEGEES.forEach(function(ch){
+    var d = _listeDe(distant[ch]); if(!d.length) return;
+    var l = _listeDe(out[ch]), vusL = {}, vusA = {};
+    l.forEach(function(x){ vusL[_cleElement(x)] = 1; });
+    _listeDe(avant && avant[ch]).forEach(function(x){ vusA[_cleElement(x)] = 1; });
+    var aj = d.filter(function(x){ var k = _cleElement(x); return !vusL[k] && !vusA[k]; });
+    if(!aj.length) return;
+    l = l.concat(aj); ajouts += aj.length;
+    if(l.every(function(x){ return x && x.ts; })) l.sort(function(a, b){ return a.ts - b.ts; });
+    out[ch] = l;
+  });
+  if(ajouts) console.warn('[SAVE] ' + ajouts + ' paiement(s) / ligne(s) d\'historique ajouté(s) ailleurs : gardés');
+  return out;
+}
+window._fusionnerFicheClient = _fusionnerFicheClient;
+// Écrit les clients modifiés d'une collecte, un par un. maj/prefixe : les suppressions partent dans la même écriture groupée.
+function _ecrireClientsParFiche(colId, locaux, jsAvant, maj, prefixe){
+  var avant = {}; try{ avant = jsAvant ? (JSON.parse(jsAvant) || {}) : {}; }catch(e){ avant = {}; }
+  locaux = locaux || {};
+  Object.keys(locaux).forEach(function(cid){
+    var loc = locaux[cid]; if(!loc) return;
+    var js = JSON.stringify(loc);
+    if(js === JSON.stringify(avant[cid])) return;
+    var copie = JSON.parse(js), av = avant[cid] || null;
+    db.ref('dct/clients/' + colId + '/' + cid).transaction(function(distant){
+      return _fusionnerFicheClient(copie, av, distant);
+    }, function(err){ if(err) console.log('Erreur sync client:', err); }, false);
+  });
+  Object.keys(avant).forEach(function(cid){ if(!locaux[cid]) maj[prefixe + colId + '/' + cid] = null; });
+}
+window._ecrireClientsParFiche = _ecrireClientsParFiche;
 var _collectesSupprimees = {};   // identifiants supprimés volontairement depuis ce téléphone
 // Ce que ce téléphone a vu dans la base à sa dernière synchronisation, par
 // collecte (clients, camions) et par contact : sert à ne réécrire que ce qui
@@ -2324,7 +2373,7 @@ function _fusionnerListeCollectes(distant, local, supprimees){
 
 // ===== FIN FIREBASE =====
 
-var APP_VERSION = 'v3.99.522';
+var APP_VERSION = 'v3.99.523';
 var APP_UPDATE = '19/08/2026 à 13:40';
 var COLLABS = [
   {id:'IS',name:'Issyaka',   bg:'#FFE8CC',color:'#A04800'},

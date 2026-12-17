@@ -8249,3 +8249,28 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 - Les compteurs des cases de l'accueil (départs ouverts, inscrits au dépôt, case pays) comptent toujours les seuls vrais départs ouverts.
 - Le statut du container n'est pas touché ; les modifications restent notées dans l'historique des fiches comme avant.
 - Pour tous les autres, rien ne change.
+
+## 17/12/2026 — v3.99.523 (DEP v2.22.196) : paiements protégés, « Remettre en attente » dans une livraison, stock Ramadan de Mme Fall
+
+> « Ok vas-y fais la correction des paiements » — « Faut tout »
+
+**1. Les paiements ne s'effacent plus (cas Seynabou, 400 € disparus)** — `dct-app.html`, `_ecrireClientsParFiche` / `_fusionnerFicheClient`.
+- Avant : dès qu'un téléphone modifiait un client, `sauvegarderFirebase` réécrivait TOUTE la collecte (`dct/clients/<col>`) avec sa copie ;
+  une copie en retard effaçait les paiements / l'historique saisis ailleurs entre-temps.
+- Maintenant : seuls les clients modifiés sur ce téléphone sont écrits, un par un, par transaction ; au moment d'écrire, on relit la fiche
+  dans la base et on garde les `versements`, `versementsLivraison` et `hist` ajoutés ailleurs (fusion à 3 : ce que le téléphone avait reçu,
+  ce qu'il a maintenant, ce qu'il y a dans la base). Un paiement supprimé volontairement sur ce téléphone reste supprimé. Un client retiré
+  sur ce téléphone est retiré (comme avant). Même règle pour l'envoi des collectes depuis une livraison (`_depEcrireLivraison`).
+- Testé : Seynabou (copie en retard qui ajoute un carton pendant qu'un paiement de 400 € est saisi ailleurs) → 400 € gardé, historique
+  complet, nouveau prix ; paiement supprimé ici → reste supprimé ; client non touché → pas réécrit ; client retiré → retiré.
+- Pas encore protégé : l'écriture de la livraison de fûts elle-même (`dct/clients/<liv_…>` en entier, à la sortie d'une livraison).
+
+**2. Livraison de fûts : remettre les non-livrés en attente** — Cobey : « on a finalement livré que 2 clients […] Comment je retire ces clients ? Et après, comment je clôture ? »
+- Sur l'écran d'une livraison, « 🔁 Changer de date » (qui proposait des COLLECTES) devient « ↩️ Remettre en attente » sur chaque client pas livré
+  (rien sur un client livré).
+- En haut, dès qu'au moins un client est livré : « ↩️ Remettre en attente les N non livrés » (les sort aussi de leur camion).
+- Les clients repartent dans « À placer » ; quand il ne reste plus personne à livrer, l'appli propose d'archiver la journée, puis revient à l'écran Fûts.
+
+**3. Stock Ramadan** — Mme Fall : 2 fûts « Offre Ramadan » sur la facture, 1 seul noté dans `futLots` → le 2e était compté sur le stock des
+fûts normaux. `_depLotsFuts` : un fût sans lot d'une ligne « Offre Ramadan » se prend maintenant sur les lots Ramadan (testé : Ramadan 3, normal 1).
+Mme Tine : sa fiche de collecte garde `ramadan:true` / `futLots`, mais sans ligne d'achat de fût elle n'est comptée nulle part (pas de double compte).
