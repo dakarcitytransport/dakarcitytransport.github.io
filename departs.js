@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.200';
+var DEP_VERSION = 'v2.22.201';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25457,6 +25457,22 @@ var DEP_PRIX_FUT = 35;   // prix de vente d'un fût 270 L : toujours 35 € (Cob
 var DEP_NOM_FUT = 'Achat d\'un fût 270 L';
 // 05/12/2026 — Offre Ramadan : même ligne (le fût sort du stock comme une vente), à 0 €, affichée « OFFERT » sur la facture.
 var DEP_NOM_FUT_RAMADAN = 'Achat d\'un fût 270 L · Offre Ramadan';
+/* 17/12/2026 — Cobey : « pour chaque client qui prend un fût Ramadan […] il faudrait automatiquement lui mettre le fût 270 litres à 130 € pour sa facture ».
+   Le fût est offert, l'envoi du fût rempli se paie : une ligne « Fut 270 L » à 130 € par fût Ramadan, ajoutée si la fiche n'en a pas déjà assez. */
+var DEP_NOM_TRANSPORT_FUT = 'Fut 270 L', DEP_PRIX_TRANSPORT_FUT = 130;
+function _depAvecTransportRamadan(lignes){
+  lignes = (lignes || []).slice();
+  var q = function(l){ return parseInt(l && l.qte, 10) || 1; };
+  var nr = 0, nt = 0;
+  lignes.forEach(function(l){ var n = String((l && l.nom) || '');
+    if(/ramadan/i.test(n)) nr += q(l);
+    else if(/f[uû]t/i.test(n) && !DEP_RE_FUT.test(n)) nt += q(l); });
+  if(nt >= nr) return lignes;
+  var k = nr - nt;
+  lignes.push({ nom: DEP_NOM_TRANSPORT_FUT, qte: k, pu: DEP_PRIX_TRANSPORT_FUT, total: k * DEP_PRIX_TRANSPORT_FUT });
+  return lignes;
+}
+window._depAvecTransportRamadan = _depAvecTransportRamadan;
 window._depLigneOfferte = function(l){ return !!l && /offre ramadan/i.test(String(l.nom || '')) && !(parseFloat(l.total) > 0); };
 var DEP_RE_FUT = /^achat d['’]un f[uû]t 270/i;   // nom exact de la ligne : les fûts que des clients EXPÉDIENT comme colis ne sont pas des fûts vendus par DCT
 function _depFutsAchetes(){
@@ -25979,6 +25995,30 @@ window._depRetirerFichesDesiste = function(tel, quand){
   try{ var sc = document.querySelector('.screen.active'); if(sc && sc.id === 's-dep-futs') depRenderFuts(); }catch(e){}
   return out;
 };
+/* Rattrapage (17/12/2026, une fois par ouverture, téléphones qui ont la case Fûts) : les fiches Ramadan des livraisons de fûts créées avant
+   la ligne automatique « Fut 270 L » à 130 € la reçoivent (seulement s'il en manque ; rien n'est retiré). */
+var _depRattrapageTransportFait = false;
+window._depRattrapageTransportRamadan = function(){
+  if(_depRattrapageTransportFait || !window.db || !window.firebaseReady || !_depPeutCase('futs')) return;
+  var cl = window.clientsLiv || {}; if(!Object.keys(cl).length) return;
+  _depRattrapageTransportFait = true;
+  var u = window.currentUser || {}, noms = [];
+  Object.keys(cl).forEach(function(lid){
+    var m = cl[lid] || {};
+    Object.keys(m).forEach(function(cid){
+      var c = m[cid]; if(!c || !c.ramadan) return;
+      var avant = _depLignesColis(c), apres = _depAvecTransportRamadan(avant);
+      if(apres.length === avant.length) return;
+      c.colisDetail = apres; _depMajDepuisLignes(c);
+      var hist = Array.isArray(c.hist) ? c.hist.slice() : [];
+      hist.push({ q: u.name || u.id || '', a: 'a ajout&eacute; l\'envoi du f&ucirc;t rempli (Fut 270 L &middot; 130 &euro;, Offre Ramadan)', ts: Date.now(), type: 'modif' });
+      c.hist = hist;
+      _depEcrireClient({ collecteId: lid, clientId: cid }, { colisDetail: c.colisDetail, prix: c.prix, colis: c.colis, nbColis: c.nbColis, hist: hist });
+      noms.push(c.name || 'Client');
+    });
+  });
+  if(noms.length){ window._lastWriteTime = Date.now(); try{ depActivite('&#127769;', 'a ajout&eacute; l\'envoi du f&ucirc;t (130 &euro;) aux fiches Ramadan : ' + esc(noms.join(', '))); }catch(e){} }
+};
 /* Rattrapage (une fois par ouverture, bureau seulement) : les désistements déjà faits avant ce correctif. On relit la Corbeille :
    un inscrit Ramadan retiré (désistement) qui n'est plus sur la liste mais garde une fiche non livrée, créée avant son désistement. */
 var _depRattrapageDesisteFait = false;
@@ -26180,7 +26220,7 @@ function _depLivraisonDuJour(label){
    rangée dans la livraison livId (une journée, ou « À placer »). Utilisée par la carte Ramadan, la tournée et l'onglet Clients des Fûts. */
 function _depFicheRamadanNeuve(c, futLots, id, dateIso){
   var u = window.currentUser || {};
-  var lignes = [{ nom: DEP_NOM_FUT_RAMADAN, qte: c.nb, pu: 0, total: 0 }], tr = _depColisTransportes(null, lignes);
+  var lignes = _depAvecTransportRamadan([{ nom: DEP_NOM_FUT_RAMADAN, qte: c.nb, pu: 0, total: 0 }]), tr = _depColisTransportes(null, lignes);
   var prenom = String(c.prenom || '').trim(), nom = String(c.nom || '').trim(), cp = String(c.cp || '').trim();
   var fiche = {
     civilite: '', prenom: prenom, nom: nom, name: _composeNom('', prenom, nom) || String(c.tel || 'Client'),
@@ -27509,7 +27549,7 @@ window.depFutRamadanOffert = function(){
   if(!lot){ toast('⛔ Plus de fût Ramadan en stock.'); return; }
   if(!confirm('🌙 Donner un fût Ramadan offert à ' + (c.name || 'ce client') + ' ?\n\nIl s’ajoute à sa fiche (0 €) et le client entre dans la liste Ramadan (« Fût remis »).')) return;
   var u = window.currentUser || {};
-  var lignes = _depLignesColis(c).concat([{ nom: DEP_NOM_FUT_RAMADAN, qte: 1, pu: 0, total: 0 }]);
+  var lignes = _depAvecTransportRamadan(_depLignesColis(c).concat([{ nom: DEP_NOM_FUT_RAMADAN, qte: 1, pu: 0, total: 0 }]));
   var tr = _depColisTransportes(null, lignes);
   var futLots = Object.assign({}, c.futLots || {}); futLots[lot.id] = (parseInt(futLots[lot.id], 10) || 0) + 1;
   var hist = Array.isArray(c.hist) ? c.hist.slice() : [];
@@ -27663,6 +27703,7 @@ function _depEnregistrerVenteFutExecuter(){
   Object.keys(window.clientsLiv || {}).forEach(function(k){ Object.keys(window.clientsLiv[k] || {}).forEach(function(i){ pris[i] = 1; }); });
   var id = (typeof window._idUnique === 'function') ? window._idUnique('C', pris) : ('C' + Date.now().toString(36).toUpperCase());
   var lignesF = [{ nom: ramF ? DEP_NOM_FUT_RAMADAN : DEP_NOM_FUT, qte: nb, pu: pu, total: total }].concat((function(){ try{ return window.depLignesValeur() || []; }catch(e){ return []; } })());
+  if(ramF) lignesF = _depAvecTransportRamadan(lignesF);
   var fiche = {
     civilite: civ, prenom: prenom, nom: nom, name: _composeNom(civ, prenom, nom),
     tel: tel, tel2: tel2, adresse: adresseF, infos: infosF, ville: villeF, cp: cpF, dept: cpF.substring(0, 2),

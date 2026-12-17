@@ -123,7 +123,7 @@
     var orig = window._demarrerEcoutesApresPin;
     window._demarrerEcoutesApresPin = function(){ var r = orig.apply(this, arguments); setTimeout(demarrer, 900); return r; };
   }
-  setInterval(function(){ demarrer(); try{ nettoyerOffertsRetires(); }catch(e){} try{ if(window._depRattrapageDesistes) window._depRattrapageDesistes(); }catch(e){} majSous(); try{ rendre(); }catch(e){} }, 4000);
+  setInterval(function(){ demarrer(); try{ nettoyerOffertsRetires(); }catch(e){} try{ if(window._depRattrapageDesistes) window._depRattrapageDesistes(); }catch(e){} try{ if(window._depRattrapageTransportRamadan) window._depRattrapageTransportRamadan(); }catch(e){} majSous(); try{ rendre(); }catch(e){} }, 4000);
 
   /* ---------- sous-titre de la case de l'accueil ---------- */
   function majSous(){

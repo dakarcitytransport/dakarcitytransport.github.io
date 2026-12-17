@@ -8325,3 +8325,13 @@ Mme Tine : sa fiche de collecte garde `ramadan:true` / `futLots`, mais sans lign
   désistements déjà dans la Corbeille, inscrit pas réinscrit, fiche non livrée créée avant le désistement.
 - Testé (faux Firebase) : rattrapage (fiche dans une journée + camion → Corbeille, effacée de la base), fiche payée gardée, numéro différent
   gardé, nouveau désistement (fiche « À placer » → Corbeille) ; tests précédents OK ; balayage sans erreur.
+
+## 17/12/2026 — v3.99.529 (DEP v2.22.201) : fiche Ramadan = fût offert + envoi « Fut 270 L » à 130 € automatique
+> « Pour chaque client qui prend un fût Ramadan, il a le colis offert. Mais il faudrait automatiquement lui mettre le fût 270 litres à 130 €
+> pour sa facture, non ? Je dois le faire ou toi ? » — « Ok vas-y fais-le »
+- `_depAvecTransportRamadan(lignes)` : ajoute « Fut 270 L » × (fûts Ramadan − lignes Fut déjà là) à 130 €. Utilisé partout où une fiche Ramadan
+  naît : carte Ramadan / tournée / Fûts › Clients (`_depFicheRamadanNeuve`), « Inscrire un client fût » en Offre Ramadan, bouton « 🌙 Fût Ramadan offert » d'une fiche de collecte.
+- Rattrapage une fois par ouverture (téléphones avec la case Fûts) sur les fiches Ramadan des livraisons de fûts : ligne ajoutée s'il en manque,
+  historique « a ajouté l'envoi du fût rempli ». En base le 17/12 : Rosalie NDIAYE, Diarry Mbodj, Nabintou NOBA (2), Binta, Salimata DANFAKHA,
+  Amara Diallo (2), Awa, Nafissatou Fofana. Fiches déjà complètes (Mme Fall, Kati Mendy…) inchangées.
+- Testé (faux Firebase) : rattrapage (Amara 2 fûts → 260 €), Mme Fall inchangée, placement d'un inscrit 2 fûts → 260 €, vente Ramadan → 130 € ; balayage sans erreur.
