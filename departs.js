@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.201';
+var DEP_VERSION = 'v2.22.202';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25465,7 +25465,7 @@ function _depAvecTransportRamadan(lignes){
   var q = function(l){ return parseInt(l && l.qte, 10) || 1; };
   var nr = 0, nt = 0;
   lignes.forEach(function(l){ var n = String((l && l.nom) || '');
-    if(/ramadan/i.test(n)) nr += q(l);
+    if(/ramadan/i.test(n)){ nr += q(l); nt += Math.min(q(l), Math.round((parseFloat(l.total) || 0) / DEP_PRIX_TRANSPORT_FUT)); }   // 130 € mis à la main sur la ligne du fût offert
     else if(/f[uû]t/i.test(n) && !DEP_RE_FUT.test(n)) nt += q(l); });
   if(nt >= nr) return lignes;
   var k = nr - nt;
@@ -25999,21 +25999,25 @@ window._depRetirerFichesDesiste = function(tel, quand){
    la ligne automatique « Fut 270 L » à 130 € la reçoivent (seulement s'il en manque ; rien n'est retiré). */
 var _depRattrapageTransportFait = false;
 window._depRattrapageTransportRamadan = function(){
-  if(_depRattrapageTransportFait || !window.db || !window.firebaseReady || !_depPeutCase('futs')) return;
+  // Refait à chaque passage (toutes les 4 s) : si un téléphone pas à jour a effacé la ligne, elle revient. Une fiche marquée
+  // transportRamadan (ligne déjà ajoutée une fois) n'est plus touchée : si quelqu'un retire la ligne exprès, elle ne revient pas.
+  if(!window.db || !window.firebaseReady || !_depPeutCase('futs')) return;
   var cl = window.clientsLiv || {}; if(!Object.keys(cl).length) return;
-  _depRattrapageTransportFait = true;
+  if(Date.now() - (window._lastWriteTime || 0) < 3000) return;   // pas pendant une écriture en cours
   var u = window.currentUser || {}, noms = [];
   Object.keys(cl).forEach(function(lid){
     var m = cl[lid] || {};
     Object.keys(m).forEach(function(cid){
-      var c = m[cid]; if(!c || !c.ramadan) return;
+      var c = m[cid]; if(!c || !c.ramadan || c.transportRamadan) return;
       var avant = _depLignesColis(c), apres = _depAvecTransportRamadan(avant);
       if(apres.length === avant.length) return;
-      c.colisDetail = apres; _depMajDepuisLignes(c);
+      c.colisDetail = apres; _depMajDepuisLignes(c); c.transportRamadan = true;
       var hist = Array.isArray(c.hist) ? c.hist.slice() : [];
       hist.push({ q: u.name || u.id || '', a: 'a ajout&eacute; l\'envoi du f&ucirc;t rempli (Fut 270 L &middot; 130 &euro;, Offre Ramadan)', ts: Date.now(), type: 'modif' });
       c.hist = hist;
-      _depEcrireClient({ collecteId: lid, clientId: cid }, { colisDetail: c.colisDetail, prix: c.prix, colis: c.colis, nbColis: c.nbColis, hist: hist });
+      _depEcrireClient({ collecteId: lid, clientId: cid }, { colisDetail: c.colisDetail, prix: c.prix, colis: c.colis, nbColis: c.nbColis, hist: hist, transportRamadan: true });
+      // ce téléphone note la fiche comme « reçue » : il ne la renverra pas comme une modification à lui
+      try{ var bs = window._baseSync; if(bs && bs.clients && bs.clients[lid]){ var o = JSON.parse(bs.clients[lid]) || {}; o[cid] = JSON.parse(JSON.stringify(c)); bs.clients[lid] = JSON.stringify(o); } }catch(e){}
       noms.push(c.name || 'Client');
     });
   });
@@ -26228,7 +26232,7 @@ function _depFicheRamadanNeuve(c, futLots, id, dateIso){
     futDepose: dateIso, futLots: futLots, colis: tr.colis, nbColis: tr.nb, prix: 0, prixADefinir: false,
     departId: '', futLiv: id, paysDestination: 'SN', destinataireNom: '', destinataireTel: '', destinataireTel2: '',
     livraisonDakar: false, livraisonAdresse: '', prixLivraison: 0, livraisonVille: '', livraisonVilleAutre: '',
-    note: '', colisDetail: lignes, ramadan: true, aPhotoColis: false,
+    note: '', colisDetail: lignes, ramadan: true, transportRamadan: true, aPhotoColis: false,
     bg: u.bg || '#eee', color: u.color || '#333', by: c.par || u.name || '', placePar: u.name || '', creeLe: Date.now()
   };
   try{ _depMajDepuisLignes(fiche); }catch(e){}
@@ -27556,9 +27560,9 @@ window.depFutRamadanOffert = function(){
   hist.push({ q: u.name || u.id || '', a: 'a donn&eacute; un f&ucirc;t Ramadan offert', ts: Date.now(), type: 'ramadan' });
   c.colisDetail = lignes; c.colis = tr.colis; c.nbColis = tr.nb;
   c.prix = depArrondi2(lignes.reduce(function(s, l){ return s + (l.total || 0); }, 0));
-  c.futLots = futLots; c.ramadan = true; c.hist = hist;
+  c.futLots = futLots; c.ramadan = true; c.transportRamadan = true; c.hist = hist;
   window._lastWriteTime = Date.now();
-  _depEcrireClient({ collecteId: colId, clientId: cid }, { colisDetail: lignes, colis: c.colis, nbColis: c.nbColis, prix: c.prix, futLots: futLots, ramadan: true, hist: hist });
+  _depEcrireClient({ collecteId: colId, clientId: cid }, { colisDetail: lignes, colis: c.colis, nbColis: c.nbColis, prix: c.prix, futLots: futLots, ramadan: true, transportRamadan: true, hist: hist });
   try{ sauvegarder(); }catch(e){}
   // Liste Ramadan : même numéro déjà inscrit → il passe à « Fût remis » ; sinon une inscription neuve, complète.
   var chif = function(t){ return String(t || '').replace(/\D/g, ''); };
@@ -27715,7 +27719,7 @@ function _depEnregistrerVenteFutExecuter(){
     livraisonDakar: livF, livraisonAdresse: ladr, prixLivraison: lprix, livraisonVille: lville.livraisonVille, livraisonVilleAutre: lville.livraisonVilleAutre,
     note: (($('ft-note') || {}).value || '').trim(),
     colisDetail: lignesF,
-    ramadan: ramF || null,
+    ramadan: ramF || null, transportRamadan: ramF || null,
     aPhotoColis: false,
     bg: u.bg || '#eee', color: u.color || '#333', by: u.name || '', creeLe: Date.now()
   };

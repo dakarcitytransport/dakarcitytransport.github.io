@@ -8335,3 +8335,15 @@ Mme Tine : sa fiche de collecte garde `ramadan:true` / `futLots`, mais sans lign
   historique « a ajouté l'envoi du fût rempli ». En base le 17/12 : Rosalie NDIAYE, Diarry Mbodj, Nabintou NOBA (2), Binta, Salimata DANFAKHA,
   Amara Diallo (2), Awa, Nafissatou Fofana. Fiches déjà complètes (Mme Fall, Kati Mendy…) inchangées.
 - Testé (faux Firebase) : rattrapage (Amara 2 fûts → 260 €), Mme Fall inchangée, placement d'un inscrit 2 fûts → 260 €, vente Ramadan → 130 € ; balayage sans erreur.
+
+## 17/12/2026 — v3.99.530 (DEP v2.22.202) : la ligne « Fut 270 L » ne disparaît plus (écriture champ par champ)
+> « Dans la dispatch de sa livraison d'aujourd'hui, il n'y a pas les 130 € » ; « Nafissatou Fofana n'a pas non plus » ; « moi je suis en 529 et j'ai pas vu les lignes »
+- Constat (base) : le rattrapage v3.99.529 a bien écrit (16h11, ligne dans l'historique), puis un autre téléphone a renvoyé sa vieille copie
+  des fiches : lignes et prix revenus à 0 (l'historique et les paiements, protégés, étaient gardés). Diarry Mbodj et Binta : 130 € mis
+  à la main sur la ligne du fût offert par Abdoulaye.
+- dct-app.html `_fusionnerFicheClient` : en plus des paiements / historique, chaque champ que CE téléphone n'a pas modifié (local = copie reçue)
+  prend la valeur de la base. Un téléphone n'efface plus ce qu'un autre a ajouté (lignes, prix, adresse…).
+- departs.js : rattrapage refait toutes les 4 s (la ligne revient si un téléphone pas à jour l'efface) ; drapeau `transportRamadan` (posé aussi
+  à la création) : une ligne retirée exprès ne revient pas. 130 € déjà mis sur la ligne du fût offert = envoi compté (pas de 2e ligne).
+- Testé : fusion (vieux téléphone qui change l'adresse → ligne gardée, adresse prise ; modification voulue des lignes gardée ; paiements des deux
+  côtés gardés), rattrapage, placement, vente Ramadan, tests paiements ; balayage sans erreur.
