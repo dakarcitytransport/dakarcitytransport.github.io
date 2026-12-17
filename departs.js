@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.199';
+var DEP_VERSION = 'v2.22.200';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25932,6 +25932,72 @@ function _depDeplacerFicheLiv(clientId, fromId, toId){
   try{ db.ref().update(maj).catch(function(e){ toast('❌ Échec : ' + ((e && e.message) || 'écriture refusée')); }); }catch(e){ console.error('fûts: placement', e); return false; }
   return true;
 }
+/* 17/12/2026 — Cobey : « quand on met un client qui désiste, son fût doit être supprimé automatiquement, dans la logique ».
+   Le désistement (liste Ramadan) retirait l'inscrit, mais sa fiche « fût Ramadan offert » restait (« À placer » ou dans une journée) :
+   le fût restait réservé. Maintenant la fiche part aussi à la Corbeille (30 jours) et sort de son camion — seulement si le fût
+   n'est pas encore livré, sans paiement et sans autre ligne que le fût Ramadan ; sinon elle est gardée et on prévient. */
+function _depTel9(t){ return String(t || '').replace(/\D/g, '').slice(-9); }
+function _depFichesRamadanNonLivrees(tel){
+  var t9 = _depTel9(tel), res = []; if(t9.length < 6) return res;
+  Object.keys(window.clientsLiv || {}).forEach(function(lid){
+    var m = window.clientsLiv[lid] || {};
+    Object.keys(m).forEach(function(cid){ var c = m[cid];
+      if(!c || !c.ramadan || (_depTel9(c.tel) !== t9 && _depTel9(c.tel2) !== t9)) return;
+      if(_depLivreFut(lid, cid)) return;
+      res.push({ lid: lid, cid: cid, c: c }); });
+  });
+  return res;
+}
+function _depFicheRamadanSeule(c){
+  var argent = (Array.isArray(c.versements) && c.versements.length) || (Array.isArray(c.versementsLivraison) && c.versementsLivraison.length);
+  var autres = false; try{ autres = _depLignesColis(c).some(function(l){ return !/ramadan/i.test(String(l.nom || '')); }); }catch(e){}
+  return !argent && !autres;
+}
+// Retourne { n: fiches supprimées, gardes: [noms gardés] }.
+window._depRetirerFichesDesiste = function(tel, quand){
+  var out = { n: 0, gardes: [] };
+  if(!window.db || !window.firebaseReady) return out;
+  var l = _depFichesRamadanNonLivrees(tel).filter(function(x){ return !quand || !(x.c.creeLe > quand); });
+  if(!l.length) return out;
+  if(_livOuverte && l.some(function(x){ return x.lid === _livOuverte; })) window.depSortirLivraison();
+  var touchees = {};
+  l.forEach(function(x){
+    if(!_depFicheRamadanSeule(x.c)){ out.gardes.push(x.c.name || 'Client'); return; }
+    var L = _depColFuts(x.lid) || {};
+    try{ window._depCorbeille('clientCol', x.lid + '_' + x.cid, { titre: x.c.name || 'Client', sous: 'Fût Ramadan · désistement (' + (x.lid === DEP_LIV_ATTENTE ? 'À placer' : 'livraison du ' + (L.date || '')) + ')',
+      departId: x.c.departId || '', ecritures: [{ p: 'dct/clients/' + x.lid + '/' + x.cid, v: x.c }] }); }catch(e){}
+    _depRetirerDuCamionLiv(x.lid, x.cid);
+    delete window.clientsLiv[x.lid][x.cid];
+    touchees[x.lid] = 1; out.n++;
+  });
+  window._lastWriteTime = Date.now();
+  // la fiche est effacée directement (pas seulement par comparaison avec la dernière copie reçue de la base)
+  var efface = {}; l.forEach(function(x){ if(!(window.clientsLiv[x.lid] || {})[x.cid]){ efface['dct/clients/' + x.lid + '/' + x.cid] = null; efface['dct/dispatch/' + x.lid + '/assigned/' + x.cid] = null; } });
+  try{ if(Object.keys(efface).length) db.ref().update(efface).catch(function(e){ toast('❌ Échec : ' + ((e && e.message) || 'écriture refusée')); }); }catch(e){ console.error('fûts: désistement', e); }
+  Object.keys(touchees).forEach(function(lid){ try{ _depEcrireLivraison(lid); }catch(e){ console.error('fûts: désistement', e); } });
+  if(out.n){ try{ depActivite('&#128465;&#65039;', 'a retir&eacute; ' + out.n + ' fiche' + (out.n > 1 ? 's' : '') + ' f&ucirc;t Ramadan (d&eacute;sistement) : le f&ucirc;t redevient libre'); }catch(e){} }
+  try{ var sc = document.querySelector('.screen.active'); if(sc && sc.id === 's-dep-futs') depRenderFuts(); }catch(e){}
+  return out;
+};
+/* Rattrapage (une fois par ouverture, bureau seulement) : les désistements déjà faits avant ce correctif. On relit la Corbeille :
+   un inscrit Ramadan retiré (désistement) qui n'est plus sur la liste mais garde une fiche non livrée, créée avant son désistement. */
+var _depRattrapageDesisteFait = false;
+window._depRattrapageDesistes = function(){
+  if(_depRattrapageDesisteFait || !window.db || !window.firebaseReady || !window._ramadanCharge) return;
+  if(!_depPeutCase('futs') || !window.clientsLiv || !Object.keys(window.clientsLiv).length) return;
+  _depRattrapageDesisteFait = true;
+  db.ref('dct_corbeille').once('value').then(function(sn){
+    var tout = sn.val() || {}, vus = {};
+    Object.keys(tout).forEach(function(k){
+      var e = tout[k]; if(!e || e.type !== 'ramadan' || !/d[ée]sistement/i.test(String(e.sous || ''))) return;
+      var w = (e.ecritures || [])[0], tel = w && w.v && w.v.tel; if(!tel) return;
+      var t9 = _depTel9(tel); if(t9.length < 6 || vus[t9]) return; vus[t9] = 1;
+      if(typeof window._ramadanInscritPar === 'function' && window._ramadanSurListe && window._ramadanSurListe(tel)) return;   // réinscrit depuis
+      var r = window._depRetirerFichesDesiste(tel, e.ts);
+      if(r.n) console.log('fûts : désistement rattrapé', tel, r);
+    });
+  }).catch(function(e){ console.error('fûts: rattrapage désistements', e); });
+};
 /* 17/12/2026 — Cobey : « une fois qu'on inscrit un client dans la liste de Ramadan, qu'on le voit dans l'onglet à placer […] si on l'inscrit, c'est qu'il a validé l'offre ».
    Les inscrits de la liste Ramadan qui attendent leur fût et n'ont pas encore de fiche (ni « À placer », ni dans une journée) : affichés dans Fûts › Clients
    et comptés en réservés. Leur fiche est créée au moment où on les place dans une journée. */

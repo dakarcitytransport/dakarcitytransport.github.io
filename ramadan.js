@@ -115,7 +115,7 @@
   /* ---------- écoute Firebase ---------- */
   function demarrer(){
     if(ecoute || !pret()) return; ecoute = true;
-    try{ ref().on('value', function(s){ data = s.val() || {}; majSous(); try{ rendre(); }catch(e){}
+    try{ ref().on('value', function(s){ data = s.val() || {}; window._ramadanCharge = true; majSous(); try{ rendre(); }catch(e){}
       // 17/12/2026 : les inscrits apparaissent dans Fûts › Clients ; l'écran Fûts ouvert se met à jour.
       try{ var sc = document.querySelector('.screen.active'); if(sc && sc.id === 's-dep-futs' && typeof window._depRafraichirFuts === 'function') window._depRafraichirFuts(); }catch(e){} }, function(e){ console.error('ramadan : lecture', e); ecoute = false; }); }catch(e){ console.error('ramadan', e); ecoute = false; }
   }
@@ -123,7 +123,7 @@
     var orig = window._demarrerEcoutesApresPin;
     window._demarrerEcoutesApresPin = function(){ var r = orig.apply(this, arguments); setTimeout(demarrer, 900); return r; };
   }
-  setInterval(function(){ demarrer(); try{ nettoyerOffertsRetires(); }catch(e){} majSous(); try{ rendre(); }catch(e){} }, 4000);
+  setInterval(function(){ demarrer(); try{ nettoyerOffertsRetires(); }catch(e){} try{ if(window._depRattrapageDesistes) window._depRattrapageDesistes(); }catch(e){} majSous(); try{ rendre(); }catch(e){} }, 4000);
 
   /* ---------- sous-titre de la case de l'accueil ---------- */
   function majSous(){
@@ -402,12 +402,15 @@
   window._ramadanNettoyer = nettoyerOffertsRetires;
   function supprimer(id){
     var r = data[id]; if(!r || !pret()) return;
-    if(!window.confirm('Désistement de ' + nomAff(r) + ' (' + (r.tel || '') + ') ? Il sort de la liste (Corbeille 30 jours) et le premier en attente prend sa place.')) return;
+    if(!window.confirm('Désistement de ' + nomAff(r) + ' (' + (r.tel || '') + ') ? Il sort de la liste (Corbeille 30 jours) et le premier en attente prend sa place.\n\nSa fiche fût pas encore livrée part aussi à la Corbeille : le fût redevient libre.')) return;
     var copie = JSON.parse(JSON.stringify(r)); delete copie.id;
     try{ if(typeof window._depCorbeille === 'function') window._depCorbeille('ramadan', id, { titre: nomAff(r) + ' · ' + (r.tel || ''), sous: 'Offre Ramadan · désistement', conteneur: '', ecritures: [{ p: K + '/' + id, v: copie }] }); }catch(e){ console.error('ramadan : corbeille', e); }
     ref(id).remove().then(function(){
       try{ var u = user(); if(typeof addActivity === 'function') addActivity('🗑️', u.bg, '<strong style="color:' + (u.color || '#333') + '">' + esc(moi().nom) + '</strong> a retiré <strong>' + esc(nomAff(r)) + '</strong> de l’offre Ramadan (désistement)', "À l'instant"); }catch(e){}
-      toast('🗑️ Retiré (Corbeille 30 jours)');
+      var rf = { n: 0, gardes: [] };
+      try{ if(typeof window._depRetirerFichesDesiste === 'function') rf = window._depRetirerFichesDesiste(r.tel) || rf; }catch(e){ console.error('ramadan : fiche fût', e); }
+      if(rf.gardes.length) toast('⚠️ Retiré de la liste. Fiche fût gardée (paiement ou colis) : ' + rf.gardes.join(', ') + ' — à voir dans Fûts.');
+      else toast('🗑️ Retiré (Corbeille 30 jours)' + (rf.n ? ' · fiche fût aussi, le fût redevient libre' : ''));
     }).catch(function(e){ toast('❌ Échec : ' + ((e && e.message) || 'refusé')); });
   }
 
@@ -463,6 +466,7 @@
       ville: r.villeFr || r.ville || '', nb: x.nb, fiche: x.fiche || '', note: r.note || '', par: r.par || '' }; });
   };
   // 13/12/2026 — Cobey : « Ajouté par » d'un client Ramadan = la personne qui l'a INSCRIT sur la liste (pas celle qui l'a mis dans une tournée).
+  window._ramadanSurListe = function(tel){ return liste().some(function(r){ return memeTel(r.tel, tel); }); };
   window._ramadanInscritPar = function(tel, tel2){
     var res = ''; Object.keys(data || {}).forEach(function(id){ var r = data[id]; if(!res && r && r.par && (memeTel(r.tel, tel) || (tel2 && memeTel(r.tel, tel2)))) res = r.par; });
     return res;

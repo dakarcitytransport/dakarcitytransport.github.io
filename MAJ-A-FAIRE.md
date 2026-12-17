@@ -8313,3 +8313,15 @@ Mme Tine : sa fiche de collecte garde `ramadan:true` / `futLots`, mais sans lign
 - ramadan.js : chaque choix du menu affiche « (N clients · M fûts) » (tous, chaque étape, liste d'attente). Ex. : 36 clients · 39 fûts ;
   Inscrits 13 clients · 15 fûts ; Fût vide remis 23 clients · 24 fûts. Le grand chiffre « 39 / 50 » compte les fûts.
 - Testé (faux Firebase, cas reproduit) ; balayage sans erreur.
+
+## 17/12/2026 — v3.99.528 (DEP v2.22.200) : un désistement Ramadan libère aussi le fût
+> « Mais quand on met un client qui désiste, son fût doit être supprimé automatiquement de base, non ? Dans la logique. » — « Ok vas-y fais-le »
+- Constat (base, lecture seule) : Moustapha Ndong, Mohamed HAWILI, Diatou SANKARE désistés de la liste Ramadan (12-15/12) mais leur fiche
+  « fût Ramadan offert » restait dans « À placer » → 3 fûts toujours réservés. « Ndiaye » = Rama NDIAYE, numéro différent d'un chiffre
+  (…661 sur la liste, …651 sur la fiche) → comptée deux fois ; à corriger à la main (non touché).
+- ramadan.js : « Désistement » envoie aussi à la Corbeille la fiche fût de ce numéro si le fût n'est pas livré (À placer ou journée),
+  la sort de son camion. Gardée (avec un message) si elle a un paiement ou d'autres lignes que le fût Ramadan.
+- departs.js : `_depRetirerFichesDesiste(tel)` ; rattrapage automatique une fois par ouverture (téléphones qui ont la case Fûts) :
+  désistements déjà dans la Corbeille, inscrit pas réinscrit, fiche non livrée créée avant le désistement.
+- Testé (faux Firebase) : rattrapage (fiche dans une journée + camion → Corbeille, effacée de la base), fiche payée gardée, numéro différent
+  gardé, nouveau désistement (fiche « À placer » → Corbeille) ; tests précédents OK ; balayage sans erreur.
