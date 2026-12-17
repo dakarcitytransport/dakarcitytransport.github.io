@@ -8347,3 +8347,13 @@ Mme Tine : sa fiche de collecte garde `ramadan:true` / `futLots`, mais sans lign
   à la création) : une ligne retirée exprès ne revient pas. 130 € déjà mis sur la ligne du fût offert = envoi compté (pas de 2e ligne).
 - Testé : fusion (vieux téléphone qui change l'adresse → ligne gardée, adresse prise ; modification voulue des lignes gardée ; paiements des deux
   côtés gardés), rattrapage, placement, vente Ramadan, tests paiements ; balayage sans erreur.
+
+## 17/12/2026 — v3.99.531 (DEP v2.22.203) : la vraie cause de la ligne « Fut 270 L » qui disparaissait
+> « Mais pourquoi je vois rien là ? » (fiche de Nafissatou, 0 €, à 16h17)
+- Base : le rattrapage d'Issyaka (16h17, v3.99.529) a écrit le drapeau mais la ligne avait encore disparu → ce n'était pas un autre téléphone.
+- Cause : le rattrapage appelait `_depMajDepuisLignes` en laissant l'ancienne description (`colis` = « Achat d'un fût… Offre Ramadan ») ;
+  `_depLignesColis` juge alors la description plus récente que le détail et reconstruit les lignes sans « Fut 270 L ». Le test d'avant
+  n'avait pas de description sur la fiche (reproduit maintenant : ancien code → 0 €, nouveau → 260 €).
+- Correctif : description / nombre de colis / prix calculés directement à partir des nouvelles lignes. Nouveau drapeau `envoiRamadan`
+  (l'ancien `transportRamadan`, posé sur des fiches restées sans ligne, est ignoré) → les fiches concernées sont reprises.
+- Testé ; balayage sans erreur.
