@@ -177,7 +177,10 @@
   var FILTRE_LIB = ['Inscrits · attendent leur fût', 'Fût vide remis', 'Fût rempli récupéré', 'Dans le container'];
   function pageHtml(){
     var l = places(), n = l.donnes, att = l.attente;
-    var parEt = [0, 0, 0, 0]; l.forEach(function(x){ if(!x.att) parEt[etapeDe(x.r)]++; });
+    // 17/12/2026 — Cobey : « le détail n'est pas très clair, je crois que c'est à cause des clients qui ont deux fûts » → clients ET fûts.
+    var parEt = [0, 0, 0, 0], futsEt = [0, 0, 0, 0], futsTous = 0, futsAtt = 0;
+    l.forEach(function(x){ futsTous += x.nb; if(x.att){ futsAtt += x.nb; return; } var e = etapeDe(x.r); parEt[e]++; futsEt[e] += x.nb; });
+    var cf = function(nc, nf){ return nc + ' client' + (nc > 1 ? 's' : '') + ' · ' + nf + ' fût' + (nf > 1 ? 's' : ''); };
     var h = '<div class="rm-tete"><div class="rm-lune">🌙</div><div><div class="rm-gros' + (n >= NB_FUTS ? ' plein' : '') + '">' + n + ' / ' + NB_FUTS + '</div><div class="rm-sous">fûts attribués · <b>' + (n >= NB_FUTS ? 'plus aucun fût libre' : 'il reste ' + (NB_FUTS - n) + ' fût' + (NB_FUTS - n > 1 ? 's' : '')) + '</b>' + (att ? ' · ' + att + ' en attente' : '') + '</div></div></div>'
       + '<div class="rm-barre"><span style="width:' + Math.round(n / NB_FUTS * 100) + '%"></span></div>'
       + (n >= NB_FUTS ? '<div class="rm-plein">Les 50 fûts sont attribués. Les nouveaux inscrits vont en liste d’attente.</div>'
@@ -185,9 +188,9 @@
       + '<div class="rm-2b"><button type="button" class="rm-nouveau" id="rm-nouveau">＋ Inscrire un client</button>'
       +   '<button type="button" class="rm-nouveau rm-carte-b" id="rm-carte">🗺️ Carte des livraisons</button></div>'
       + '<select class="dep-select-filtre rm-select" id="rm-filtre" aria-label="Filtrer par étape">'
-      +   '<option value=""' + (filtre === '' ? ' selected' : '') + '>Tous les clients (' + l.length + ')</option>'
-      +   ETAPES.map(function(x, i){ return '<option value="' + x.k + '"' + (filtre === x.k ? ' selected' : '') + '>' + x.ico + ' ' + esc(FILTRE_LIB[i]) + ' (' + parEt[i] + ')</option>'; }).join('')
-      +   (att ? '<option value="attente"' + (filtre === 'attente' ? ' selected' : '') + '>⏳ Liste d’attente (' + att + ')</option>' : '')
+      +   '<option value=""' + (filtre === '' ? ' selected' : '') + '>Tous les clients (' + cf(l.length, futsTous) + ')</option>'
+      +   ETAPES.map(function(x, i){ return '<option value="' + x.k + '"' + (filtre === x.k ? ' selected' : '') + '>' + x.ico + ' ' + esc(FILTRE_LIB[i]) + ' (' + cf(parEt[i], futsEt[i]) + ')</option>'; }).join('')
+      +   (att ? '<option value="attente"' + (filtre === 'attente' ? ' selected' : '') + '>⏳ Liste d’attente (' + cf(att, futsAtt) + ')</option>' : '')
       + '</select>';
     var cartes = l.filter(function(x){
       if(!filtre) return true;

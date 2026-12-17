@@ -8307,3 +8307,9 @@ Mme Tine : sa fiche de collecte garde `ramadan:true` / `futLots`, mais sans lign
   container de l'autre pays, elle s'en détache (container à rechoisir). Ligne dans l'historique.
 - Les départs proposés (validation, etc.) suivent ce pays : un départ Mali doit être « ouvert aux inscriptions ».
 - Testé (faux Firebase) : vente Mali → fiche ML ; Ramadan → choix caché, SN ; fiche existante SN → Mali (container SN détaché), départs proposés = Bamako ; balayage sans erreur.
+
+## 17/12/2026 — v3.99.527 : Offre Ramadan, le menu compte clients ET fûts
+> « Le détail n'est pas trop clair ? Je crois que c'est à cause des clients qui ont deux fûts » — « Ok vas-y fais-le »
+- ramadan.js : chaque choix du menu affiche « (N clients · M fûts) » (tous, chaque étape, liste d'attente). Ex. : 36 clients · 39 fûts ;
+  Inscrits 13 clients · 15 fûts ; Fût vide remis 23 clients · 24 fûts. Le grand chiffre « 39 / 50 » compte les fûts.
+- Testé (faux Firebase, cas reproduit) ; balayage sans erreur.
