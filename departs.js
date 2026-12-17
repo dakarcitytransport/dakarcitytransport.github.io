@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.198';
+var DEP_VERSION = 'v2.22.199';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -3540,7 +3540,13 @@ function injecterEcrans(){
   +     '<div id="ft-total" style="font-size:14px;font-weight:800;margin:-4px 0 14px;color:var(--text);">Total : 0 &euro;</div>'
   +     '<div class="fg"><label class="fl">Date du d&eacute;p&ocirc;t du f&ucirc;t chez le client</label><input class="fi" id="ft-date" type="date" style="max-width:100%;min-width:0;box-sizing:border-box;"></div>'
   +     '<div style="font-size:11.5px;color:var(--text3);font-weight:600;line-height:1.45;margin:6px 0 14px;">Les paiements et les photos s\'enregistrent chez le client, &agrave; la livraison : on inscrit ici, puis on organise la livraison sur un camion.</div>'
-  +     '<div class="dep-sec">Destinataire &agrave; Dakar</div>'
+  // 17/12/2026 — Cobey : « exceptionnellement, on lui a vendu un baril, mais lui, il va l'envoyer au Mali ».
+  +     '<div class="fg"><label class="fl">Le client envoie au&hellip;</label>'
+  +       '<div style="display:flex;gap:8px;">'
+  +         '<button type="button" class="dep-st on" id="ft-pays-SN" onclick="depSetPaysFut(\'SN\')">&#127480;&#127475; S&eacute;n&eacute;gal</button>'
+  +         '<button type="button" class="dep-st" id="ft-pays-ML" onclick="depSetPaysFut(\'ML\')">&#127474;&#127473; Mali</button>'
+  +       '</div></div>'
+  +     '<div class="dep-sec" id="ft-sec-dest">Destinataire &agrave; Dakar</div>'
   +     '<div class="fg"><label class="fl">Nom du destinataire</label><input class="fi" id="ft-dest-nom" autocomplete="off" placeholder="Awa Ndiaye"></div>'
   +     '<div class="fg"><label class="fl">Num&eacute;ro du destinataire</label><input class="fi" id="ft-dest-tel" type="tel" autocomplete="off" placeholder="77 000 00 00"></div>'
   +     '<div class="fg"><label class="fl">Deuxi&egrave;me num&eacute;ro du destinataire <span style="color:#aaa;font-weight:500;">&middot; facultatif</span></label><input class="fi" id="ft-dest-tel2" type="tel" autocomplete="off" placeholder="77 000 00 00"></div>'
@@ -13349,6 +13355,8 @@ function depRenderFicheLecture(colId, clientId, depot, france){
     +   depBarreFicheHtml({ colId: colId, clientId: clientId, depot: !!depot, france: !!france }, !_depEstFutFiche(c))
     + '</div>'
     + '<div class="dep-fiche-card">'
+    +   ((_depEstFutFiche(c) && !depot && !france && !c.ramadan) ? (function(){ var P = DEP_PAYS_DEST[depPaysFiche(c)] || DEP_PAYS_DEST.SN;
+          return kv('Envoie au', P.drapeau + ' ' + P.nom + ' &middot; <a href="#" onclick="event.preventDefault();depChangerPaysFut()" style="font-weight:800;">changer</a>'); })() : '')
     +   (c.livraisonDakar
           ? (kv('Destinataire', esc(c.destinataireNom||'—')
                 + (c.destinataireTel ? ('<br>'+_depLienTel(c.destinataireTel, c.destinataireTel)) : '')
@@ -27356,6 +27364,48 @@ window.depFutLot = function(id, delta){
   _depFutRenderLots();
   depFutVenteCalc();
 };
+/* Fiche d'un client fût déjà créé : changer le pays (Sénégal / Mali). Les départs proposés ensuite suivent ce pays.
+   Si la fiche était déjà rattachée à un container de l'autre pays, elle s'en détache (le container sera choisi à nouveau). */
+window.depChangerPaysFut = function(){
+  var ctx = _depFicheLectureCtx || {}, colId = ctx.colId, cid = ctx.clientId;
+  var c = ((window.clientsLiv || {})[colId] || (window.clientsParCollecte || {})[colId] || {})[cid];
+  if(!c || ctx.depot || ctx.france){ toast('⚠️ Fiche introuvable.'); return; }
+  if(c.ramadan){ toast('ℹ️ L’Offre Ramadan est seulement pour le Sénégal.'); return; }
+  var m = $('modal-fut-pays'); if(m) m.remove();
+  m = document.createElement('div'); m.id = 'modal-fut-pays'; m.className = 'modal-overlay';
+  m.innerHTML = '<div class="modal-sheet"><div style="font-size:17px;font-weight:800;margin-bottom:4px;">&#127760; ' + esc(c.name || 'Ce client') + ' envoie au&hellip;</div>'
+    + '<div style="font-size:13px;color:#666;margin-bottom:14px;">Les d&eacute;parts propos&eacute;s suivront ce pays.</div>'
+    + '<div style="display:flex;flex-direction:column;gap:10px;">'
+    + ['SN', 'ML'].map(function(k){ return '<button type="button" class="dep-st' + (depPaysFiche(c) === k ? ' on' : '') + '" style="padding:16px;font-size:15px;" onclick="depConfirmerPaysFut(\'' + k + '\')">' + DEP_PAYS_DEST[k].drapeau + ' ' + DEP_PAYS_DEST[k].nom + '</button>'; }).join('')
+    + '</div><button style="width:100%;margin-top:12px;padding:12px;background:#f0f0f0;color:#333;border:none;border-radius:10px;font-size:13px;font-weight:700;" onclick="closeModal(\'modal-fut-pays\')">Annuler</button></div>';
+  document.body.appendChild(m); openModal('modal-fut-pays');
+};
+window.depConfirmerPaysFut = function(p){
+  closeModal('modal-fut-pays');
+  var ctx = _depFicheLectureCtx || {}, colId = ctx.colId, cid = ctx.clientId;
+  var c = ((window.clientsLiv || {})[colId] || (window.clientsParCollecte || {})[colId] || {})[cid];
+  if(!c){ toast('⚠️ Fiche introuvable.'); return; }
+  if(!window.db || !window.firebaseReady){ toast('⚠️ Connexion indisponible, réessayez.'); return; }
+  if(depPaysFiche(c) === p && c.paysDestination === p) return;
+  var champs = { paysDestination: p }, u = window.currentUser || {};
+  var d = c.departId ? (window.departsData || {})[c.departId] : null, detache = false;
+  if(d && depPaysDepart(d) !== p){ champs.departId = ''; detache = true; }
+  var hist = Array.isArray(c.hist) ? c.hist.slice() : [];
+  hist.push({ q: u.name || u.id || '', a: 'a chang&eacute; le pays : ' + DEP_PAYS_DEST[p].nom, ts: Date.now(), type: 'modif' });
+  champs.hist = hist;
+  Object.keys(champs).forEach(function(k){ c[k] = champs[k]; });
+  window._lastWriteTime = Date.now();
+  _depEcrireClient({ collecteId: colId, clientId: cid }, champs);
+  try{ sauvegarder(); }catch(e){}
+  toast('✅ ' + (c.name || 'Client') + ' : envoie au ' + DEP_PAYS_NOM_PLAIN[p] + (detache ? ' (container à choisir à nouveau)' : ''));
+  try{ depRenderFicheLecture(colId, cid, false, false); }catch(e){}
+};
+window.depSetPaysFut = function(p){
+  p = (p === 'ML') ? 'ML' : 'SN';
+  ['SN', 'ML'].forEach(function(k){ var b = $('ft-pays-' + k); if(b) b.className = 'dep-st' + (k === p ? ' on' : ''); });
+  var t = $('ft-sec-dest'); if(t) t.innerHTML = p === 'ML' ? 'Destinataire au Mali' : 'Destinataire &agrave; Dakar';
+  window._depFutPays = p;
+};
 window.depSetLivraisonFut = function(oui){
   var bOui = $('ft-liv-oui'), bNon = $('ft-liv-non'), bloc = $('ft-liv-bloc');
   if(bOui) bOui.className = 'dep-st' + (oui ? ' on' : '');
@@ -27439,6 +27489,8 @@ window._depStockRamadan = function(){ return _depStockMode(true); };
    (« Donner le fût vide ») = fût offert, lots Ramadan seulement. */
 window.depSetRamadanFut = function(oui){
   window._depRamadanFut = !!oui;
+  // L'Offre Ramadan est seulement pour le Sénégal (Cobey, 17/12/2026) : pas de choix du pays.
+  try{ var bp = $('ft-pays-SN'), bpf = bp && bp.closest('.fg'); if(bpf) bpf.style.display = oui ? 'none' : ''; if(oui) depSetPaysFut('SN'); }catch(e){}
   var bO = $('ft-ram-oui'), bN = $('ft-ram-non'), lab = $('ft-lab-futs');
   if(bO) bO.className = 'dep-st' + (oui ? ' on' : '');
   if(bN) bN.className = 'dep-st' + (oui ? '' : ' on');
@@ -27481,6 +27533,7 @@ window.depOuvrirVenteFut = function(colId, opt){
   var sn = $('ft-stock-note'); if(sn) sn.textContent = stock + ' f\u00fbt' + (stock > 1 ? 's' : '') + ' en stock \u00e0 \u00c9merainville';
   ['ft-prenom', 'ft-nom', 'ft-tel', 'ft-tel2', 'ft-adresse', 'ft-infos', 'ft-cp', 'ft-ville', 'ft-verse', 'ft-note', 'ft-dest-nom', 'ft-dest-tel', 'ft-dest-tel2', 'ft-liv-adresse', 'ft-liv-prix', 'ft-liv-ville', 'ft-liv-ville-autre'].forEach(function(i){ var e = $(i); if(e) e.value = ''; });
   _civDct.ft = ''; try{ _renderCivDct('ft'); }catch(e){}
+  depSetPaysFut('SN');
   // Mêmes aides qu'à l'inscription d'un client de collecte : un contact déjà connu se retrouve en tapant le nom ou le numéro,
   // l'adresse se complète, le code postal retrouve la ville (Cobey, 13/11/2026).
   try{
@@ -27550,7 +27603,7 @@ function _depEnregistrerVenteFutExecuter(){
     futDepose: dateDepot, futLots: futLots,
     colis: _depColisTransportes(null, lignesF).colis, nbColis: _depColisTransportes(null, lignesF).nb,
     prix: depArrondi2(lignesF.reduce(function(sm, l){ return sm + (l.total || 0); }, 0)), prixADefinir: false,
-    departId: '', futLiv: colLiv, paysDestination: 'SN',   // les fûts ne concernent que les containers du Sénégal (pas le Mali)
+    departId: '', futLiv: colLiv, paysDestination: (window._depFutPays === 'ML' && !window._depRamadanFut ? 'ML' : 'SN'),   // Sénégal par défaut ; Mali possible (17/12/2026)
     destinataireNom: dnom, destinataireTel: dtel, destinataireTel2: dtel2,
     livraisonDakar: livF, livraisonAdresse: ladr, prixLivraison: lprix, livraisonVille: lville.livraisonVille, livraisonVilleAutre: lville.livraisonVilleAutre,
     note: (($('ft-note') || {}).value || '').trim(),

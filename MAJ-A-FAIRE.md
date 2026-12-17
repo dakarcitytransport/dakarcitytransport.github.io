@@ -8297,3 +8297,13 @@ Mme Tine : sa fiche de collecte garde `ramadan:true` / `futLots`, mais sans lign
 - ramadan.js : `_ramadanALivrer` donne aussi l'id ; l'écran Fûts ouvert se met à jour quand la liste Ramadan change.
 - Testé (faux Firebase) : 2 inscrits + 1 fiche → Clients 3, 4 réservés ; placer cochés (Salimata + fiche) puis bouton seul (Khady, 2 fûts) → 3 fiches dans la journée,
   Clients 0, inscrits plus proposés ; carte Ramadan / tournée inchangées ; balayage sans erreur.
+
+## 17/12/2026 — v3.99.526 (DEP v2.22.199) : un client fût peut envoyer au Mali
+> « Il y a un client, exceptionnellement, on lui a vendu un baril, mais lui, il va l'envoyer au Mali […] j'avais pas le choix […] j'ai ouvert un départ
+> pour le Mali […] il me l'a pas proposé. » — « Pour l'offre Ramadan, c'est que pour le Sénégal. Mais pour les fûts en général […] » — « Ok vas-y fais-le »
+- Avant : toute fiche fût était enregistrée en Sénégal (`paysDestination:'SN'` en dur) → seuls les départs Sénégal étaient proposés.
+- « Inscrire un client fût » : choix « Le client envoie au… 🇸🇳 Sénégal / 🇲🇱 Mali » (Sénégal par défaut ; titre « Destinataire au Mali »). Caché en Offre Ramadan (Sénégal seulement).
+- Fiche d'un client fût (hors Ramadan) : ligne « Envoie au 🇸🇳 Sénégal · changer » → choix du pays (`depChangerPaysFut`). Si la fiche était rattachée à un
+  container de l'autre pays, elle s'en détache (container à rechoisir). Ligne dans l'historique.
+- Les départs proposés (validation, etc.) suivent ce pays : un départ Mali doit être « ouvert aux inscriptions ».
+- Testé (faux Firebase) : vente Mali → fiche ML ; Ramadan → choix caché, SN ; fiche existante SN → Mali (container SN détaché), départs proposés = Bamako ; balayage sans erreur.
