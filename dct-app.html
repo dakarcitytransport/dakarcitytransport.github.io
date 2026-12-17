@@ -72,7 +72,7 @@ if(/[?&]facture=/.test(location.search)){
 (function(){ try{ var t=localStorage.getItem('dct_look_test'), c=localStorage.getItem('dct_look_cache'), v=(t==='v1'||t==='v2')?t:c;
   var h=document.documentElement; if(v==='v2') h.classList.add('look-v2'); h.setAttribute('data-mode', localStorage.getItem('dct_look_mode')||'auto'); }catch(e){} })();
 </script>
-<link rel="stylesheet" href="look-v2.css?v=3.99.523">
+<link rel="stylesheet" href="look-v2.css?v=3.99.524">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -2337,7 +2337,8 @@ var _collectesSupprimees = {};   // identifiants supprimés volontairement depui
 var _baseSync = { clients:{}, dispatch:{}, contacts:{} };
 function _noterBaseSync(data, avecContacts){
   try{
-    Object.keys((data && data.clients) || {}).forEach(function(id){ _baseSync.clients[id] = JSON.stringify(clientsParCollecte[id]); });
+    // 17/12/2026 : une livraison de fûts est rangée à part (window.clientsLiv, departs.js) : on note aussi ce que la base en a donné.
+    Object.keys((data && data.clients) || {}).forEach(function(id){ var v = clientsParCollecte[id]; if(v === undefined && window.clientsLiv) v = window.clientsLiv[id]; _baseSync.clients[id] = JSON.stringify(v); });
     Object.keys((data && data.dispatch) || {}).forEach(function(id){ _baseSync.dispatch[id] = JSON.stringify(dispatchParCollecte[id]); });
     if(avecContacts){
       var ct = window.dctContacts || {};
@@ -2373,7 +2374,7 @@ function _fusionnerListeCollectes(distant, local, supprimees){
 
 // ===== FIN FIREBASE =====
 
-var APP_VERSION = 'v3.99.523';
+var APP_VERSION = 'v3.99.524';
 var APP_UPDATE = '19/08/2026 à 13:40';
 var COLLABS = [
   {id:'IS',name:'Issyaka',   bg:'#FFE8CC',color:'#A04800'},

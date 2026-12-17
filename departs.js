@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.196';
+var DEP_VERSION = 'v2.22.197';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25753,7 +25753,15 @@ function _depListeComplete(){ return (window.collectes || []).concat(window.livs
 function _depEcrireLivraison(id){
   if(!window.db || !window.firebaseReady || !id) return;
   var u = {};
-  u['dct/clients/' + id] = window.clientsLiv[id] || null;
+  // 17/12/2026 — Cobey : « Protège écriture fût ». Avant, toute la livraison était réécrite avec la copie de ce téléphone (un paiement saisi
+  // ailleurs entre-temps pouvait disparaître). Maintenant : client par client, en gardant les paiements et l'historique ajoutés ailleurs
+  // (voir _ecrireClientsParFiche, dct-app.html).
+  var bsL = window._baseSync, locL = window.clientsLiv[id];
+  if(!locL) u['dct/clients/' + id] = null;
+  else if(typeof window._ecrireClientsParFiche === 'function' && bsL && bsL.clients){
+    var jsL = JSON.stringify(locL);
+    if(jsL !== bsL.clients[id]){ window._ecrireClientsParFiche(id, locL, bsL.clients[id], u, 'dct/clients/'); bsL.clients[id] = jsL; }
+  } else u['dct/clients/' + id] = locL;
   u['dct/dispatch/' + id] = window.dispatchLiv[id] || null;
   // 11/12/2026 — Cobey : « dans le camion d'Issyaka on voit que les clients fûts et le camion
   // d'Abdoulaye on voit rien du tout ». Les colis affectés juste avant (carte du dispatch) partent

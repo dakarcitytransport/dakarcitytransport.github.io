@@ -8274,3 +8274,13 @@ Cobey (capture de l'onglet Dispatch) : « Ici sur 5 clients il affiche uniquemen
 **3. Stock Ramadan** — Mme Fall : 2 fûts « Offre Ramadan » sur la facture, 1 seul noté dans `futLots` → le 2e était compté sur le stock des
 fûts normaux. `_depLotsFuts` : un fût sans lot d'une ligne « Offre Ramadan » se prend maintenant sur les lots Ramadan (testé : Ramadan 3, normal 1).
 Mme Tine : sa fiche de collecte garde `ramadan:true` / `futLots`, mais sans ligne d'achat de fût elle n'est comptée nulle part (pas de double compte).
+
+## 17/12/2026 — v3.99.524 (DEP v2.22.197) : écriture des livraisons de fûts protégée aussi
+
+> « Protège écriture fut »
+
+- `_depEcrireLivraison` (à la sortie d'une livraison) réécrivait toute la livraison (`dct/clients/<liv_…>`) avec la copie du téléphone.
+  Maintenant : client par client, avec la même fusion que les collectes (paiements `versements` / `versementsLivraison` et `hist` ajoutés
+  ailleurs gardés ; supprimés ici → restent supprimés ; client retiré ici → retiré).
+- `_noterBaseSync` (dct-app.html) note aussi ce que la base a donné pour les livraisons (rangées à part dans `clientsLiv`).
+- Testé : même scénario que Seynabou sur une livraison → 400 € gardé, historique complet, paiement supprimé reste supprimé.
