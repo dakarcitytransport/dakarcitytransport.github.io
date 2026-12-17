@@ -8357,3 +8357,10 @@ Mme Tine : sa fiche de collecte garde `ramadan:true` / `futLots`, mais sans lign
 - Correctif : description / nombre de colis / prix calculés directement à partir des nouvelles lignes. Nouveau drapeau `envoiRamadan`
   (l'ancien `transportRamadan`, posé sur des fiches restées sans ligne, est ignoré) → les fiches concernées sont reprises.
 - Testé ; balayage sans erreur.
+
+## 17/12/2026 — v3.99.532 (DEP v2.22.204) : les cartes « 🌙 Inscrit Ramadan » ont le même affichage que les fiches
+> « Pourquoi il y a une différence d'affichage ? C'est des clients Ramadan les deux. » — « Ok vas-y fais-le »
+- Fûts › Clients › À placer : la carte d'un inscrit sans fiche montre les mêmes lignes que sa future fiche (« Fût offert · Ramadan OFFERT »,
+  « Fut 270 L » à 130 € par fût), le bloc Total / Payé / Reste et le même cadre (orange : reste à payer). Pastille 🌙 gardée.
+- Code : les lignes d'une carte (`_ftLignesHtml`) servent aux fiches et aux inscrits.
+- Testé (capture) ; balayage sans erreur.

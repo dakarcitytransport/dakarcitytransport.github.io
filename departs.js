@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.203';
+var DEP_VERSION = 'v2.22.204';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -27254,6 +27254,18 @@ function depRenderFuts(){
       + '<div style="font-size:11.5px;color:var(--text3);font-weight:600;line-height:1.45;margin-top:6px;">Argent re&ccedil;u des clients f&ucirc;ts pas encore ramass&eacute;s. Cet argent n\'est pas encore dans le container : il y entre &agrave; la ramasse de chaque client.</div></div>';
   })();
   if(estDirection()) h += '<div style="font-size:12px;color:var(--text3);font-weight:600;line-height:1.45;margin:-8px 2px 16px;">Pour ajouter un achat de f&ucirc;ts : Rapport financier &rsaquo; Bilan &rsaquo; D&eacute;penses de la caisse principale.</div>';
+  function _ftLignesHtml(c){
+            var rows = '';
+            try{ _depLignesColis(c).forEach(function(l){
+              var fut = DEP_RE_FUT.test(l.nom || '');
+              var off = window._depLigneOfferte(l);
+              rows += '<div class="route-detail-row ' + (fut ? 'rd-fut' : 'rd-col') + '"><span class="rd-ic">' + (fut ? (off ? '&#127769;' : '&#128738;&#65039;') : '&#128230;') + '</span> <span class="rd-t"><small class="rd-l">' + (fut ? (off ? 'F&ucirc;t offert &middot; Ramadan' : 'Achat du f&ucirc;t') : 'Colis') + '</small>'
+                + ((l.qte || 1) > 1 ? (l.qte + ' &times; ') : '') + (fut ? 'F&ucirc;t 270 L' : esc(String(l.nom || 'Colis').replace(/^\d+\s*/, '')))
+                + ((l.qte || 1) > 1 && !off ? ' <span style="color:var(--text3);font-weight:600;">(' + _depEuros(l.pu || 0) + ' &euro; pi&egrave;ce)</span>' : '') + '</span><span class="rd-px">' + (off ? 'OFFERT' : _depEuros(l.total || 0) + ' &euro;') + '</span></div>';
+            }); }catch(e){}
+            if(c.livraisonDakar) rows += '<div class="route-detail-row rd-liv"><span class="rd-ic">&#128666;</span> <span class="rd-t"><small class="rd-l">Livraison &agrave; Dakar</small>' + esc((c.livraisonVille === 'Autre' ? c.livraisonVilleAutre : c.livraisonVille) || c.livraisonVilleAutre || 'Oui') + '</span><span class="rd-px">' + _depEuros(parseFloat(c.prixLivraison) || 0) + ' &euro;</span></div>';
+            return rows;
+  }
   function carteFut(o){
     var c = o.c, pay = depCalculerPaiement(c), x = o.x, etat = _depEtatFut(o);
     var colF = x.src === 'col' ? (_depColFuts(x.collecteId) || (window.collectes || []).filter(function(k){ return k && k.id === x.collecteId; })[0]) : null;
@@ -27277,18 +27289,7 @@ function depRenderFuts(){
       + (c.by || c.ville || c.cp ? '<div style="font-size:11.5px;color:var(--text3);font-weight:600;margin-top:2px;">' + (c.by ? 'Enregistr&eacute; par ' + esc(c.by) : '') + (c.ville || c.cp ? (c.by ? ' &middot; ' : '') + esc((c.cp || '') + ' ' + (c.ville || '')) : '') + '</div>' : '')
       // Nouveau look : le détail des prix par objet, comme dans le dispatch (ft-v2, masqué en V1) ; l'ancien total / reste reste pour la V1 (ft-v1, masqué en V2).
       + '<div class="ft-v2"><div class="route-details" style="padding:4px 0 0;">'
-      +   (function(){
-            var rows = '';
-            try{ _depLignesColis(c).forEach(function(l){
-              var fut = DEP_RE_FUT.test(l.nom || '');
-              var off = window._depLigneOfferte(l);
-              rows += '<div class="route-detail-row ' + (fut ? 'rd-fut' : 'rd-col') + '"><span class="rd-ic">' + (fut ? (off ? '&#127769;' : '&#128738;&#65039;') : '&#128230;') + '</span> <span class="rd-t"><small class="rd-l">' + (fut ? (off ? 'F&ucirc;t offert &middot; Ramadan' : 'Achat du f&ucirc;t') : 'Colis') + '</small>'
-                + ((l.qte || 1) > 1 ? (l.qte + ' &times; ') : '') + (fut ? 'F&ucirc;t 270 L' : esc(String(l.nom || 'Colis').replace(/^\d+\s*/, '')))
-                + ((l.qte || 1) > 1 && !off ? ' <span style="color:var(--text3);font-weight:600;">(' + _depEuros(l.pu || 0) + ' &euro; pi&egrave;ce)</span>' : '') + '</span><span class="rd-px">' + (off ? 'OFFERT' : _depEuros(l.total || 0) + ' &euro;') + '</span></div>';
-            }); }catch(e){}
-            if(c.livraisonDakar) rows += '<div class="route-detail-row rd-liv"><span class="rd-ic">&#128666;</span> <span class="rd-t"><small class="rd-l">Livraison &agrave; Dakar</small>' + esc((c.livraisonVille === 'Autre' ? c.livraisonVilleAutre : c.livraisonVille) || c.livraisonVilleAutre || 'Oui') + '</span><span class="rd-px">' + _depEuros(parseFloat(c.prixLivraison) || 0) + ' &euro;</span></div>';
-            return rows;
-          })()
+      +   _ftLignesHtml(c)
       + '</div><div class="rd-tot">' + (typeof _htmlBlocPrix === 'function' ? _htmlBlocPrix(c, false, true) : '') + '</div></div>'
       + '<div class="ft-v1" style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-top:4px;"><span>Total ' + _depEuros(pay.total) + ' &euro;</span>'
       + '<span style="color:' + (pay.reste > 0 ? '#B3261E' : '#006b2d') + ';">' + (pay.reste > 0 ? 'Reste ' + _depEuros(pay.reste) + ' &euro;' : 'Pay&eacute;') + '</span></div>'
@@ -27322,11 +27323,18 @@ function depRenderFuts(){
   // Carte d'un inscrit Ramadan pas encore placé (pas de fiche) : on le coche / place comme les autres ; toucher la carte ouvre la liste Ramadan.
   function carteInscrit(x){
     var sel = 'R:' + x.id, nb = Math.max(1, parseInt(x.nb, 10) || 1), lieu = [x.adresse, ((x.cp || '') + ' ' + (x.ville || '')).trim()].filter(Boolean).join(', ');
-    return '<div class="dep-card ft-c" style="cursor:pointer;border-left-color:#4a2f8f;" onclick="window._ramadanOuvrir && window._ramadanOuvrir(\'' + esc(x.id) + '\')">'
+    return '<div class="dep-card ft-c ft-du" style="cursor:pointer;" onclick="window._ramadanOuvrir && window._ramadanOuvrir(\'' + esc(x.id) + '\')">'
       + '<div class="dep-card-top"><div class="dep-nom"><input type="checkbox" ' + (_depPlaceSel[sel] ? 'checked ' : '') + 'onclick="event.stopPropagation();depCocherPlacementFut(\'' + esc(sel) + '\', this.checked)" style="width:20px;height:20px;vertical-align:-4px;margin-right:8px;"> '
       + esc(x.nomAff || 'Client') + '</div><span style="font-size:11.5px;font-weight:800;color:#4a2f8f;background:#ede7f6;border-radius:999px;padding:3px 9px;white-space:nowrap;">&#127769; Inscrit Ramadan</span></div>'
       + '<div class="dep-meta"><span>' + nb + ' f&ucirc;t' + (nb > 1 ? 's' : '') + ' offert' + (nb > 1 ? 's' : '') + ' &middot; &Agrave; placer &middot; pas encore de journ&eacute;e de livraison</span></div>'
       + '<div style="font-size:11.5px;color:var(--text3);font-weight:600;margin-top:2px;">' + (x.par ? 'Inscrit par ' + esc(x.par) : '') + (x.tel ? (x.par ? ' &middot; ' : '') + esc(x.tel) : '') + (lieu ? '<br>' + esc(lieu) : '') + '</div>'
+      // 17/12/2026 — Cobey : « pourquoi il y a une différence d'affichage ? C'est des clients Ramadan les deux » : mêmes lignes et même total
+      // que sa future fiche (fût offert + envoi Fut 270 L à 130 €), avant même qu'elle soit créée.
+      + (function(){ var v = { colisDetail: _depAvecTransportRamadan([{ nom: DEP_NOM_FUT_RAMADAN, qte: nb, pu: 0, total: 0 }]), versements: [] };
+          v.prix = v.colisDetail.reduce(function(t, l){ return t + (l.total || 0); }, 0);
+          var pay = depCalculerPaiement(v);
+          return '<div class="ft-v2"><div class="route-details" style="padding:4px 0 0;">' + _ftLignesHtml(v) + '</div><div class="rd-tot">' + (typeof _htmlBlocPrix === 'function' ? _htmlBlocPrix(v, false, true) : '') + '</div></div>'
+            + '<div class="ft-v1" style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-top:4px;"><span>Total ' + _depEuros(pay.total) + ' &euro;</span><span style="color:#B3261E;">Reste ' + _depEuros(pay.reste) + ' &euro;</span></div>'; })()
       + '<button class="btn btn-green" style="margin-top:10px;" onclick="event.stopPropagation();depOuvrirPlacementFuts(\'' + esc(sel) + '\')">&#128666; Placer dans une journ&eacute;e</button></div>';
   }
   var nAPl = aPlL.length + insR.length;
