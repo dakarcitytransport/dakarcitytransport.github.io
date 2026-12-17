@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.197';
+var DEP_VERSION = 'v2.22.198';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25924,12 +25924,54 @@ function _depDeplacerFicheLiv(clientId, fromId, toId){
   try{ db.ref().update(maj).catch(function(e){ toast('❌ Échec : ' + ((e && e.message) || 'écriture refusée')); }); }catch(e){ console.error('fûts: placement', e); return false; }
   return true;
 }
+/* 17/12/2026 — Cobey : « une fois qu'on inscrit un client dans la liste de Ramadan, qu'on le voit dans l'onglet à placer […] si on l'inscrit, c'est qu'il a validé l'offre ».
+   Les inscrits de la liste Ramadan qui attendent leur fût et n'ont pas encore de fiche (ni « À placer », ni dans une journée) : affichés dans Fûts › Clients
+   et comptés en réservés. Leur fiche est créée au moment où on les place dans une journée. */
+function _depInscritsSansFiche(){
+  try{ return (typeof window._ramadanALivrer === 'function' ? window._ramadanALivrer() : []).filter(function(x){ return x && x.id && !x.fiche; }); }catch(e){ return []; }
+}
+window._depInscritsSansFiche = _depInscritsSansFiche;
 function _depPlacerListeFuts(ids, toId){
   if(!_depPeutCase('futs')){ toast('⛔ Réservé.'); return; }
   if(!window.db || !window.firebaseReady){ toast('⚠️ Connexion indisponible, réessayez.'); return; }
   var L = _depColFuts(toId);
   if(!L || toId === DEP_LIV_ATTENTE || L.statut === 'terminee' || L.archivee){ toast('⚠️ Choisissez une journée de livraison.'); return; }
   var n = 0, noms = [];
+  // Inscrits de la liste Ramadan sans fiche (« R:<id> ») : leur fiche « fût Ramadan offert » est créée directement dans la journée.
+  var insc = ids.filter(function(id){ return String(id).indexOf('R:') === 0; });
+  if(insc.length){
+    var parId = {}; _depInscritsSansFiche().forEach(function(x){ parId['R:' + x.id] = x; });
+    var liste = insc.map(function(id){ return parId[id]; }).filter(Boolean);
+    var lots = _depLotsFuts().filter(function(l){ return _depLotRamadan(l) && l.restants > 0; });
+    var besoin = liste.reduce(function(t, x){ return t + (Math.max(1, parseInt(x.nb, 10) || 1)); }, 0), dispo = lots.reduce(function(t, l){ return t + l.restants; }, 0);
+    if(besoin > dispo){ toast('⛔ Il reste ' + dispo + ' fût' + (dispo > 1 ? 's' : '') + ' Ramadan en stock pour ' + besoin + ' à donner.'); return; }
+    if(_livOuverte) window.depSortirLivraison();
+    var pris = {}, maj = {}, dIso = (function(){ var d = _depParseDateSure(L.date); return (d instanceof Date && !isNaN(d.getTime())) ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : new Date().toISOString().slice(0, 10); })();
+    Object.keys(window.clientsParCollecte || {}).forEach(function(k){ Object.keys(window.clientsParCollecte[k] || {}).forEach(function(i){ pris[i] = 1; }); });
+    Object.keys(window.clientsLiv || {}).forEach(function(k){ Object.keys(window.clientsLiv[k] || {}).forEach(function(i){ pris[i] = 1; }); });
+    if(!window.clientsLiv[toId]) window.clientsLiv[toId] = {};
+    if(!window.dispatchLiv[toId]) window.dispatchLiv[toId] = { trucks: {}, assigned: {} };
+    if(!window.dispatchLiv[toId].assigned) window.dispatchLiv[toId].assigned = {};
+    var u = window.currentUser || {};
+    liste.forEach(function(x){
+      var c = { prenom: x.prenom, nom: x.nom, tel: x.tel, adresse: x.adresse, cp: x.cp, ville: x.ville, nb: Math.max(1, parseInt(x.nb, 10) || 1), par: x.par };
+      var futLots = {}, reste = c.nb;
+      lots.forEach(function(l){ if(reste <= 0 || l.restants <= 0) return; var k = Math.min(l.restants, reste); futLots[l.id] = k; l.restants -= k; reste -= k; });
+      var cid = (typeof window._idUnique === 'function') ? window._idUnique('C', pris) : ('C' + Date.now().toString(36).toUpperCase() + n);
+      pris[cid] = 1;
+      var fiche = _depFicheRamadanNeuve(c, futLots, toId, dIso);
+      fiche.hist = [{ q: u.name || u.id || '', a: 'a plac&eacute; dans la livraison du ' + esc(L.date || '') + ' (inscrit Offre Ramadan)', ts: Date.now(), type: 'placement' }];
+      window.clientsLiv[toId][cid] = fiche;
+      window.dispatchLiv[toId].assigned[cid] = null;
+      maj['dct/clients/' + toId + '/' + cid] = fiche; maj['dct/dispatch/' + toId + '/assigned/' + cid] = null;
+      n++; noms.push(fiche.name || 'Client');
+    });
+    if(Object.keys(maj).length){
+      window._lastWriteTime = Date.now();
+      try{ db.ref().update(maj).catch(function(e){ toast('❌ Échec : ' + ((e && e.message) || 'écriture refusée')); }); }catch(e){ console.error('fûts: placement inscrits', e); }
+    }
+    ids = ids.filter(function(id){ return String(id).indexOf('R:') !== 0; });
+  }
   ids.forEach(function(id){
     var o = _depFichesFuts().filter(function(z){ return z.x.clientId === id && z.x.collecteId === DEP_LIV_ATTENTE; })[0];
     if(o && _depDeplacerFicheLiv(id, DEP_LIV_ATTENTE, toId)){ n++; noms.push(o.c.name || 'Client'); }
@@ -26060,6 +26102,24 @@ function _depLabelJour(dt){ return _depJoursLib[dt.getDay()] + ' ' + dt.getDate(
 function _depLivraisonDuJour(label){
   return _depLivraisonsReelles().filter(function(k){ return !k.archivee && k.statut !== 'terminee' && String(k.date).toLowerCase() === String(label).toLowerCase(); })[0] || null;
 }
+/* Fiche « fût Ramadan offert » neuve pour un inscrit de la liste Ramadan (c : { prenom, nom, tel, adresse, cp, ville, nb, par }),
+   rangée dans la livraison livId (une journée, ou « À placer »). Utilisée par la carte Ramadan, la tournée et l'onglet Clients des Fûts. */
+function _depFicheRamadanNeuve(c, futLots, id, dateIso){
+  var u = window.currentUser || {};
+  var lignes = [{ nom: DEP_NOM_FUT_RAMADAN, qte: c.nb, pu: 0, total: 0 }], tr = _depColisTransportes(null, lignes);
+  var prenom = String(c.prenom || '').trim(), nom = String(c.nom || '').trim(), cp = String(c.cp || '').trim();
+  var fiche = {
+    civilite: '', prenom: prenom, nom: nom, name: _composeNom('', prenom, nom) || String(c.tel || 'Client'),
+    tel: String(c.tel || ''), tel2: '', adresse: String(c.adresse || ''), infos: '', ville: String(c.ville || ''), cp: cp, dept: cp.substring(0, 2),
+    futDepose: dateIso, futLots: futLots, colis: tr.colis, nbColis: tr.nb, prix: 0, prixADefinir: false,
+    departId: '', futLiv: id, paysDestination: 'SN', destinataireNom: '', destinataireTel: '', destinataireTel2: '',
+    livraisonDakar: false, livraisonAdresse: '', prixLivraison: 0, livraisonVille: '', livraisonVilleAutre: '',
+    note: '', colisDetail: lignes, ramadan: true, aPhotoColis: false,
+    bg: u.bg || '#eee', color: u.color || '#333', by: c.par || u.name || '', placePar: u.name || '', creeLe: Date.now()
+  };
+  try{ _depMajDepuisLignes(fiche); }catch(e){}
+  return fiche;
+}
 /* Place des clients fûts dans la livraison du jour `label` (créée si besoin) et dans un camion de cette livraison.
    clients : [{ prenom, nom, tel, adresse, cp, ville, nb, lat, lng, fiche, dansLiv }]
      fiche + dansLiv : fiche déjà dans cette livraison (on l'affecte seulement) ; fiche seule : fiche « À placer » (déplacée) ;
@@ -26103,18 +26163,7 @@ function _depPlacerFutsJour(label, clients, opts){
     lots.forEach(function(l){ if(reste <= 0 || l.restants <= 0) return; var n = Math.min(l.restants, reste); futLots[l.id] = n; l.restants -= n; reste -= n; });
     var cid = (typeof window._idUnique === 'function') ? window._idUnique('C', pris) : ('C' + Date.now().toString(36).toUpperCase() + places.length);
     pris[cid] = 1;
-    var lignes = [{ nom: DEP_NOM_FUT_RAMADAN, qte: c.nb, pu: 0, total: 0 }], tr = _depColisTransportes(null, lignes);
-    var prenom = String(c.prenom || '').trim(), nom = String(c.nom || '').trim(), cp = String(c.cp || '').trim();
-    var fiche = {
-      civilite: '', prenom: prenom, nom: nom, name: _composeNom('', prenom, nom) || String(c.tel || 'Client'),
-      tel: String(c.tel || ''), tel2: '', adresse: String(c.adresse || ''), infos: '', ville: String(c.ville || ''), cp: cp, dept: cp.substring(0, 2),
-      futDepose: dateIso, futLots: futLots, colis: tr.colis, nbColis: tr.nb, prix: 0, prixADefinir: false,
-      departId: '', futLiv: id, paysDestination: 'SN', destinataireNom: '', destinataireTel: '', destinataireTel2: '',
-      livraisonDakar: false, livraisonAdresse: '', prixLivraison: 0, livraisonVille: '', livraisonVilleAutre: '',
-      note: '', colisDetail: lignes, ramadan: true, aPhotoColis: false,
-      bg: u.bg || '#eee', color: u.color || '#333', by: c.par || u.name || '', placePar: u.name || '', creeLe: Date.now()
-    };
-    try{ _depMajDepuisLignes(fiche); }catch(e){}
+    var fiche = _depFicheRamadanNeuve(c, futLots, id, dateIso);
     window.clientsLiv[id][cid] = fiche;
     places.push({ id: cid, lat: c.lat, lng: c.lng }); nbFuts += c.nb;
   });
@@ -27026,30 +27075,35 @@ window.depOuvrirEspaceFuts = function(){
   depRenderFuts();
 };
 var _depFutsOnglet = 'clients';
+window._depRafraichirFuts = function(){ try{ depRenderFuts(); }catch(e){ console.error('fûts: rendu', e); } };
 window.depFutsOnglet = function(o){ _depFutsOnglet = o; depRenderFuts(); };
 function depRenderFuts(){
   var box = $('dep-futs-content');
   if(!box) return;
   _depArchivageAuto();
   var st = _depStockFuts(), fiches = _depFichesFuts().sort(function(a, b){ return (b.c.creeLe || 0) - (a.c.creeLe || 0); });
+  // Inscrits Ramadan sans fiche (17/12/2026) : comptés « à placer » / réservés sur les lots Ramadan (affichage seulement).
+  var insR = _depInscritsSansFiche(), insNb = insR.reduce(function(t, x){ return t + Math.max(1, parseInt(x.nb, 10) || 1); }, 0), insAdd = {}, insPris = 0;
+  (function(){ var r = insNb; st.lots.forEach(function(l){ if(r <= 0 || !_depLotRamadan(l) || l.restants <= 0) return; var a = Math.min(l.restants, r); insAdd[l.id] = a; insPris += a; r -= a; }); })();
+  var depotAff = st.restants - insPris;
   var h = '<div class="dep-card ft-c ft-stock" style="border-left-color:#1565A8;">'
     + '<div class="dep-card-top"><div class="dep-nom">&#128738;&#65039; F&ucirc;ts</div></div>'
     + '<div style="display:flex;gap:10px;margin-top:6px;">'
     +   '<div style="flex:1;min-width:0;background:rgba(255,255,255,.6);border-radius:16px;padding:10px 12px;">'
     +     '<div style="font-size:11px;font-weight:800;color:var(--text3);letter-spacing:.05em;">&#127970; AU D&Eacute;P&Ocirc;T</div>'
-    +     '<b style="font-size:32px;color:' + (st.restants < 0 ? '#B3261E' : '#1565A8') + ';">' + st.restants + '</b>'
-    +     '<div style="font-size:11.5px;font-weight:700;color:var(--text3);">f&ucirc;t' + (st.restants>1?'s':'') + ' &Eacute;merainville</div></div>'
+    +     '<b style="font-size:32px;color:' + (depotAff < 0 ? '#B3261E' : '#1565A8') + ';">' + depotAff + '</b>'
+    +     '<div style="font-size:11.5px;font-weight:700;color:var(--text3);">f&ucirc;t' + (depotAff>1?'s':'') + ' libre' + (depotAff>1?'s':'') + ' &Eacute;merainville</div></div>'
     +   '<div style="flex:1;min-width:0;background:rgba(255,255,255,.6);border-radius:16px;padding:10px 12px;">'
     +     '<div style="font-size:11px;font-weight:800;color:var(--text3);letter-spacing:.05em;">&#127968; CHEZ LES CLIENTS</div>'
     +     '<b style="font-size:32px;color:#B8720C;">' + st.chezNb + '</b>'
     +     '<div style="font-size:11.5px;font-weight:700;color:var(--text3);">' + st.chezClients + ' client' + (st.chezClients>1?'s':'') + '</div></div>'
     + '</div>'
-    + (function(){ var r = st.aPlacerNb + st.aLivrerNb, v = st.vendus - r;
-        return '<div class="dep-meta"><span>' + st.achetes + ' achet&eacute;' + (st.achetes>1?'s':'') + ' &middot; ' + r + ' r&eacute;serv&eacute;' + (r>1?'s':'') + ' (' + st.aPlacerNb + ' &agrave; placer, ' + st.aLivrerNb + ' en transit) &middot; ' + v + ' vendu' + (v>1?'s':'') + '</span></div>'; })()
+    + (function(){ var r = st.aPlacerNb + st.aLivrerNb, v = st.vendus - r, aP = st.aPlacerNb + insNb; r += insNb;
+        return '<div class="dep-meta"><span>' + st.achetes + ' achet&eacute;' + (st.achetes>1?'s':'') + ' &middot; ' + r + ' r&eacute;serv&eacute;' + (r>1?'s':'') + ' (' + aP + ' &agrave; placer, ' + st.aLivrerNb + ' en transit) &middot; ' + v + ' vendu' + (v>1?'s':'') + '</span></div>'; })()
     + (st.restants < 0 ? '<div style="font-size:11.5px;color:#B3261E;font-weight:700;margin-top:6px;">Plus de f&ucirc;ts vendus que d\'achats saisis : ajoutez l\'achat manquant.</div>' : '')
     + (st.lots.length ? '<div style="margin-top:10px;">' + st.lots.map(function(l){
         // Une petite carte par lot (Cobey, 11/12/2026) : titre + « X achetés », barre de couleur, puis Libres / Réservés / Vendus.
-        var _res = l.res || 0, _vdu = l.vendus - _res, _lib = l.restants, _pl = function(n){ return (n>1||n<-1)?'s':''; };
+        var _res = l.res || 0, _vdu = l.vendus - _res, _lib = l.restants; _res += (insAdd[l.id] || 0); _lib -= (insAdd[l.id] || 0); var _pl = function(n){ return (n>1||n<-1)?'s':''; };
         var _tot = Math.max(l.achetes, l.vendus, 1), _pc = function(n){ return Math.max(0, n) * 100 / _tot; };
         var _pt = function(n, lib, coul){ return '<span style="white-space:nowrap;"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:' + coul + ';margin-right:4px;vertical-align:1px;"></i><span style="font-size:12.5px;font-weight:800;color:' + coul + ';">' + n + '</span> ' + lib + '</span>'; };
         return '<div style="padding:7px 0 6px;border-top:1px solid rgba(0,0,0,.08);">'
@@ -27144,16 +27198,27 @@ function depRenderFuts(){
   var aPlL = fiches.filter(function(o){ return _depEtatFut(o) === 'a_placer'; });
   var chezL = fiches.filter(function(o){ return _depEtatFut(o) === 'chez'; });
   // Clients inscrits sans journée : on les coche, on choisit la journée, on les place (Cobey, 17/11/2026).
-  Object.keys(_depPlaceSel).forEach(function(i){ if(!aPlL.some(function(o){ return o.x.clientId === i; })) delete _depPlaceSel[i]; });
+  Object.keys(_depPlaceSel).forEach(function(i){ if(!aPlL.some(function(o){ return o.x.clientId === i; }) && !insR.some(function(x){ return 'R:' + x.id === i; })) delete _depPlaceSel[i]; });
+  // Carte d'un inscrit Ramadan pas encore placé (pas de fiche) : on le coche / place comme les autres ; toucher la carte ouvre la liste Ramadan.
+  function carteInscrit(x){
+    var sel = 'R:' + x.id, nb = Math.max(1, parseInt(x.nb, 10) || 1), lieu = [x.adresse, ((x.cp || '') + ' ' + (x.ville || '')).trim()].filter(Boolean).join(', ');
+    return '<div class="dep-card ft-c" style="cursor:pointer;border-left-color:#4a2f8f;" onclick="window._ramadanOuvrir && window._ramadanOuvrir(\'' + esc(x.id) + '\')">'
+      + '<div class="dep-card-top"><div class="dep-nom"><input type="checkbox" ' + (_depPlaceSel[sel] ? 'checked ' : '') + 'onclick="event.stopPropagation();depCocherPlacementFut(\'' + esc(sel) + '\', this.checked)" style="width:20px;height:20px;vertical-align:-4px;margin-right:8px;"> '
+      + esc(x.nomAff || 'Client') + '</div><span style="font-size:11.5px;font-weight:800;color:#4a2f8f;background:#ede7f6;border-radius:999px;padding:3px 9px;white-space:nowrap;">&#127769; Inscrit Ramadan</span></div>'
+      + '<div class="dep-meta"><span>' + nb + ' f&ucirc;t' + (nb > 1 ? 's' : '') + ' offert' + (nb > 1 ? 's' : '') + ' &middot; &Agrave; placer &middot; pas encore de journ&eacute;e de livraison</span></div>'
+      + '<div style="font-size:11.5px;color:var(--text3);font-weight:600;margin-top:2px;">' + (x.par ? 'Inscrit par ' + esc(x.par) : '') + (x.tel ? (x.par ? ' &middot; ' : '') + esc(x.tel) : '') + (lieu ? '<br>' + esc(lieu) : '') + '</div>'
+      + '<button class="btn btn-green" style="margin-top:10px;" onclick="event.stopPropagation();depOuvrirPlacementFuts(\'' + esc(sel) + '\')">&#128666; Placer dans une journ&eacute;e</button></div>';
+  }
+  var nAPl = aPlL.length + insR.length;
   var nSel = Object.keys(_depPlaceSel).length, joursOuv = _depLivraisonsActives().filter(function(k){ return k.statut !== 'terminee'; })
     .sort(function(a, b){ return _depParseDateSure(a.date) - _depParseDateSure(b.date); });
-  hCl += '<div class="dep-sec" style="border-top:none;padding-top:0;">&#128203; &Agrave; placer (' + aPlL.length + ')</div>'
-    + (aPlL.length ? '<div style="font-size:12px;color:var(--text3);font-weight:600;line-height:1.45;margin-bottom:8px;">Clients enregistr&eacute;s, pas encore dans une journ&eacute;e de livraison. Cochez ceux d\'une m&ecirc;me journ&eacute;e, choisissez-la, puis placez-les.</div>'
+  hCl += '<div class="dep-sec" style="border-top:none;padding-top:0;">&#128203; &Agrave; placer (' + nAPl + ')</div>'
+    + (nAPl ? '<div style="font-size:12px;color:var(--text3);font-weight:600;line-height:1.45;margin-bottom:8px;">Clients enregistr&eacute;s, pas encore dans une journ&eacute;e de livraison. Cochez ceux d\'une m&ecirc;me journ&eacute;e, choisissez-la, puis placez-les.</div>'
         + (joursOuv.length
           ? '<div style="display:flex;gap:8px;margin-bottom:10px;"><select class="fi" id="ft-place-jour" style="flex:1;min-width:0;">' + joursOuv.map(function(k){ return '<option value="' + esc(k.id) + '">&#128666; ' + esc(k.date) + '</option>'; }).join('') + '</select>'
             + '<button class="btn btn-green" style="width:auto;margin:0;padding:0 14px;' + (nSel ? '' : 'opacity:.55;') + '" onclick="depPlacerFutsCoches()">Placer ' + (nSel ? nSel + ' ' : '') + 'coch&eacute;' + (nSel > 1 ? 's' : '') + '</button></div>'
           : '<div style="font-size:12px;color:#8A5200;background:#FFF3E0;border-radius:8px;padding:8px 10px;font-weight:700;margin-bottom:10px;">Cr&eacute;ez d\'abord une journ&eacute;e de livraison (plus haut) pour y placer ces clients.</div>')
-        + aPlL.map(carteFut).join('')
+        + aPlL.map(carteFut).join('') + insR.map(carteInscrit).join('')
       : '<div class="dep-vide" style="padding:14px;">Aucun client &agrave; placer.</div>');
   hLiv += '<div class="dep-sec">&#128666; En transit (' + aL.length + ')</div>'
     + (aL.length ? aL.map(carteFut).join('') : '<div class="dep-vide" style="padding:14px;">Aucun fût en transit (placé dans une journée, pas encore déposé).</div>');
@@ -27165,7 +27230,7 @@ function depRenderFuts(){
   // Trois onglets, dans l'ordre du travail : Clients (à placer) → Livraisons (journées + en transit) → Chez les clients (Cobey, 18/11/2026).
   var ong = _depFutsOnglet;
   var tabHtml = '<div style="display:flex;gap:4px;background:var(--white,#fff);border:1px solid var(--border,#ddd);border-radius:14px;padding:4px;margin:0 0 14px;">'
-    + [['clients', '&#128101; Clients', aPlL.length], ['liv', '&#128666; Livraisons', livs.length], ['chez', '&#127968; Chez eux', chezL.length]].map(function(t){
+    + [['clients', '&#128101; Clients', nAPl], ['liv', '&#128666; Livraisons', livs.length], ['chez', '&#127968; Chez eux', chezL.length]].map(function(t){
         var on = (ong === t[0]);
         return '<button type="button" onclick="depFutsOnglet(\'' + t[0] + '\')" style="flex:1;min-width:0;border:0;border-radius:10px;padding:9px 2px;font:800 12.5px var(--font,inherit);cursor:pointer;'
           + (on ? 'background:#006b2d;color:#fff;' : 'background:transparent;color:var(--text3,#667);') + '">' + t[1] + ' <span style="opacity:.8;font-weight:700;">' + t[2] + '</span></button>';

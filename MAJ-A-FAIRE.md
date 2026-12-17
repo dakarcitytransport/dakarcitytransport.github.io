@@ -8284,3 +8284,16 @@ Mme Tine : sa fiche de collecte garde `ramadan:true` / `futLots`, mais sans lign
   ailleurs gardés ; supprimés ici → restent supprimés ; client retiré ici → retiré).
 - `_noterBaseSync` (dct-app.html) note aussi ce que la base a donné pour les livraisons (rangées à part dans `clientsLiv`).
 - Testé : même scénario que Seynabou sur une livraison → 400 € gardé, historique complet, paiement supprimé reste supprimé.
+
+## 17/12/2026 — v3.99.525 (DEP v2.22.198) : les inscrits Ramadan apparaissent dans Fûts › Clients
+> « Mais normalement dans client on est censée avoir les clients inscrits pour les fûts Ramadan » ; « le plus logique, c'est une fois qu'on inscrit
+> un client dans la liste de Ramadan, qu'on le voit dans l'onglet à placer […] Si on l'inscrit, c'est qu'il a validé l'offre. »
+- Cas Salimata DANFAKHA (fût 37/50, inscrite le 16/12) : pas de fiche, donc absente de « À placer » ; on ne pouvait la placer que par la carte Ramadan ou la tournée.
+- departs.js : `_depInscritsSansFiche()` (inscrits qui attendent leur fût, hors liste d'attente, sans fiche « À placer » ni fiche dans une journée).
+  Ils sont listés dans Fûts › Clients › À placer avec la pastille « 🌙 Inscrit Ramadan », la case à cocher et « Placer dans une journée ».
+  Toucher la carte ouvre l'inscrit dans la liste Ramadan. Leur fiche « fût Ramadan offert » est créée au moment du placement (lots Ramadan, refus si stock insuffisant).
+- Les compteurs les prennent en compte (affichage) : onglet Clients, « N réservés (x à placer…) », lot Ramadan réservés / libres, « Au dépôt » = fûts libres.
+- Fiche neuve d'un inscrit : `_depFicheRamadanNeuve` (même fiche que la carte Ramadan et la tournée).
+- ramadan.js : `_ramadanALivrer` donne aussi l'id ; l'écran Fûts ouvert se met à jour quand la liste Ramadan change.
+- Testé (faux Firebase) : 2 inscrits + 1 fiche → Clients 3, 4 réservés ; placer cochés (Salimata + fiche) puis bouton seul (Khady, 2 fûts) → 3 fiches dans la journée,
+  Clients 0, inscrits plus proposés ; carte Ramadan / tournée inchangées ; balayage sans erreur.

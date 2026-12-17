@@ -115,7 +115,9 @@
   /* ---------- écoute Firebase ---------- */
   function demarrer(){
     if(ecoute || !pret()) return; ecoute = true;
-    try{ ref().on('value', function(s){ data = s.val() || {}; majSous(); try{ rendre(); }catch(e){} }, function(e){ console.error('ramadan : lecture', e); ecoute = false; }); }catch(e){ console.error('ramadan', e); ecoute = false; }
+    try{ ref().on('value', function(s){ data = s.val() || {}; majSous(); try{ rendre(); }catch(e){}
+      // 17/12/2026 : les inscrits apparaissent dans Fûts › Clients ; l'écran Fûts ouvert se met à jour.
+      try{ var sc = document.querySelector('.screen.active'); if(sc && sc.id === 's-dep-futs' && typeof window._depRafraichirFuts === 'function') window._depRafraichirFuts(); }catch(e){} }, function(e){ console.error('ramadan : lecture', e); ecoute = false; }); }catch(e){ console.error('ramadan', e); ecoute = false; }
   }
   if(typeof window._demarrerEcoutesApresPin === 'function'){
     var orig = window._demarrerEcoutesApresPin;
@@ -454,7 +456,7 @@
   }
   // Pour la tournée combinée (departs.js) : les inscrits qui attendent leur fût.
   window._ramadanALivrer = function(){
-    return aLivrer().map(function(x){ var r = x.r; return { prenom: r.prenom || '', nom: r.nom || '', nomAff: nomAff(r), tel: r.tel || '', adresse: r.adresse || '', cp: r.cp || '',
+    return aLivrer().map(function(x){ var r = x.r; return { id: r.id || '', creeLe: r.creeLe || 0, prenom: r.prenom || '', nom: r.nom || '', nomAff: nomAff(r), tel: r.tel || '', adresse: r.adresse || '', cp: r.cp || '',
       ville: r.villeFr || r.ville || '', nb: x.nb, fiche: x.fiche || '', note: r.note || '', par: r.par || '' }; });
   };
   // 13/12/2026 — Cobey : « Ajouté par » d'un client Ramadan = la personne qui l'a INSCRIT sur la liste (pas celle qui l'a mis dans une tournée).
