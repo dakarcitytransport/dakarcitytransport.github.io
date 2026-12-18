@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.204';
+var DEP_VERSION = 'v2.22.205';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -13291,6 +13291,7 @@ function depRenderFicheLecture(colId, clientId, depot, france){
     +   (c.infos ? kv('Infos compl&eacute;mentaires', esc(c.infos)) : '')
     +   kv('Colis', esc(c.colis || '—'))
     +   kv('Nombre de colis', String(c.nbColis === 0 ? 0 : (c.nbColis || c.nb || 1)))
+    +   (window._depFutLivreTxt(c) ? kv('F&ucirc;t', '&#128738;&#65039; ' + esc(window._depFutLivreTxt(c))) : '')
     // 13/12/2026 : le fût acheté / offert (Ramadan) se voit à côté des colis, sans compter comme un colis.
     +   (function(){
           var fl = []; try{ fl = _depLignesColis(c).filter(function(l){ return DEP_RE_LIGNE_ACHAT_FUT.test(l.nom || ''); }); }catch(e){}
@@ -19927,6 +19928,7 @@ function greffer(){
       _depColListe = window.currentCollecteId || '';
       origRenderClientsTab.apply(this, arguments);
       try{ _depAjouterDrapeauxCollecte(); }catch(e){ console.error('departs: drapeaux clients collecte', e); }
+      try{ _depAjouterBasculesLivraison(); }catch(e){ console.error('departs: basculés de la livraison', e); }
     };
     window.renderClientsTab._depPatch = true;
   }
@@ -27366,6 +27368,51 @@ function depRenderFuts(){
   h += tabHtml + (ong === 'liv' ? hLiv : (ong === 'chez' ? hChez : hCl));
   box.innerHTML = h;
 }
+
+// 18/12/2026 — Cobey : « J'arrive pas à voir quand est-ce qu'on a livré le fût chez elle » (Ndeye THIANE, basculée de la livraison
+// du 15/12 vers la collecte du 20/12). Texte « Fût livré le … » d'une fiche basculée ('' sinon).
+window._depFutLivreTxt = function(c){
+  if(!c || !c.futBascule) return '';
+  var d = '';
+  if(c.futDepose){ var dt = new Date(String(c.futDepose) + 'T12:00:00'); if(!isNaN(dt.getTime())) d = String(dt.getDate()).padStart(2, '0') + '/' + String(dt.getMonth() + 1).padStart(2, '0'); }
+  if(!d && c.futBascule.livraison){ var L = _depColFuts(c.futBascule.livraison); if(L && L.date) d = String(L.date).replace(/^\S+\s+/, ''); }
+  return d ? 'F\u00fbt livr\u00e9 le ' + d : 'F\u00fbt d\u00e9j\u00e0 livr\u00e9';
+};
+// Livraison de fûts ouverte : les clients livrés puis basculés dans une collecte n'y sont plus (le fût ne compte qu'une fois).
+// On en garde une trace grise, en lecture seule, sous la liste « Clients ». Toucher = ouvrir la fiche dans la collecte.
+function _depBasculesDeLivraison(livId){
+  var out = [];
+  Object.keys(window.clientsParCollecte || {}).forEach(function(colId){
+    if(String(colId).indexOf('liv_') === 0) return;
+    var cl = window.clientsParCollecte[colId] || {};
+    Object.keys(cl).forEach(function(cid){ var c = cl[cid]; if(c && c.futBascule && c.futBascule.livraison === livId) out.push({ colId: colId, cid: cid, c: c }); });
+  });
+  return out;
+}
+function _depAjouterBasculesLivraison(){
+  var livId = window.currentCollecteId;
+  if(!livId || !_depColFuts(livId)) return;
+  var box = $('collecte-content'); if(!box) return;
+  var old = $('dep-liv-bascules'); if(old) old.remove();
+  var L = _depBasculesDeLivraison(livId); if(!L.length) return;
+  var nomCol = function(id){ var k = (window.collectes || []).filter(function(x){ return x && x.id === id; })[0]; return k && k.date ? String(k.date).replace(/^\S+\s+/, '').replace(/\s+\d{4}$/, '') : ''; };
+  var h = '<div style="font-size:11px;font-weight:800;color:var(--text3);letter-spacing:.05em;margin:18px 2px 6px;">D&Eacute;J&Agrave; BASCUL&Eacute;S DANS UNE COLLECTE (' + L.length + ')</div>';
+  L.forEach(function(o){
+    var t = window._depFutLivreTxt(o.c).replace(/^F\u00fbt livr\u00e9/, 'livr\u00e9' + (/^\s*(mme|mlle|madame|mademoiselle)/i.test(o.c.civilite || '') ? 'e' : ''));
+    h += '<div onclick="depOuvrirBasculeDeLiv(\'' + o.colId + '\', \'' + o.cid + '\')" style="display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:6px;border-radius:10px;background:rgba(0,0,0,.04);color:var(--text3);cursor:pointer;">'
+      + '<span style="font-size:16px;">&#9989;</span><div style="flex:1;min-width:0;font-size:13px;font-weight:700;">' + esc(o.c.name || 'Client')
+      + '<div style="font-size:11.5px;font-weight:600;">' + esc(t) + ' &middot; bascul&eacute;' + (/^\s*(mme|mlle|madame|mademoiselle)/i.test(o.c.civilite || '') ? 'e' : '') + ' dans la collecte du ' + esc(nomCol(o.colId)) + '</div></div>'
+      + '<span style="font-size:18px;">&rsaquo;</span></div>';
+  });
+  var d = document.createElement('div'); d.id = 'dep-liv-bascules'; d.innerHTML = h; box.appendChild(d);
+}
+window.depOuvrirBasculeDeLiv = function(colId, cid){
+  try{ if(_livOuverte) window.depSortirLivraison(); }catch(e){}
+  try{ ouvrirCollecte(colId); }catch(e){}
+  window.currentCollecteId = colId;
+  if(!((window.clientsParCollecte || {})[colId] || {})[cid]){ toast('⚠️ Client introuvable.'); return; }
+  openClientFiche(cid, 's-collecte');
+};
 
 /* BASCULE d'un client fût dans une collecte : sa fiche quitte le Dépôt d'attente et devient un client de la collecte choisie
    (même fiche : prix, ligne « Achat d'un fût 270 L », versements déjà reçus), prêt à être affecté à un camion pour la ramasse.

@@ -8364,3 +8364,13 @@ Mme Tine : sa fiche de collecte garde `ramadan:true` / `futLots`, mais sans lign
   « Fut 270 L » à 130 € par fût), le bloc Total / Payé / Reste et le même cadre (orange : reste à payer). Pastille 🌙 gardée.
 - Code : les lignes d'une carte (`_ftLignesHtml`) servent aux fiches et aux inscrits.
 - Testé (capture) ; balayage sans erreur.
+
+## 18/12/2026 — v3.99.533 (DEP v2.22.205) : trace des fûts livrés puis basculés en collecte
+Cobey : « J'arrive pas à voir quand est-ce qu'on a livré le fût chez elle » (Ndeye THIANE), puis « C'est normal qu'il se déplace de la livraison
+archivée à la collecte ? On garde la trace dans la livraison ? » — « Ok vas-y fais les deux ».
+- Fiche basculée (`futBascule`) : ligne « 🛢️ Fût livré le 15/12 » dans la feuille de route du camion et dans la fiche (lecture) — `window._depFutLivreTxt(c)`
+  (date = `futDepose`, sinon date de la livraison d'origine).
+- Livraison de fûts, onglet Clients : bloc gris « DÉJÀ BASCULÉS DANS UNE COLLECTE » (lecture seule, ne compte ni dans l'argent ni dans les fûts),
+  « Ndeye THIANE · livrée le 15/12 · basculée dans la collecte du 20 décembre » ; toucher ouvre sa fiche dans la collecte (`depOuvrirBasculeDeLiv`).
+- Diagnostic dispatch d'Ablaï (20/12) : tournée mêlée effacée par lui ; non reproduit en v3.99.532 (ordre de la carte gardé). Conseil : se mettre à jour,
+  refaire sur la carte, ne pas réaffecter un par un (« Affecter à… » met le client en fin de liste), capture avant d'effacer.
