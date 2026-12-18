@@ -8386,9 +8386,16 @@ Cobey : « normalement [Amara Diallo] a été livré le 15/12, j'ai désarchivé
 
 ## 18/12/2026 — v3.99.535 (DEP v2.22.207) : « Modifier la fiche » perdait nom / téléphone / adresse
 Cobey : « Abdoulaye a remis son vrai nom etc. mais c'est resté sur À définir » puis « je viens de modifier mais il a laissé À définir »
-(Mme Mawoude Fadiga, livraison du 17/12).
+(une cliente de la livraison du 17/12).
 - Cause : à la confirmation, seule une écriture ciblée (détail, prix, nbColis) partait tout de suite. Elle changeait la base (nbColis 0 → 1) :
   la synchro temps réel revenait avant la sauvegarde différée (800 ms), remplaçait la fiche locale par celle de la base, et la sauvegarde
   ne voyait plus rien à écrire. Nom, téléphone, adresse et historique perdus (même chose le 17/12 pour Abdoulaye).
 - Correction (`_depSauvegarderFicheReel`) : tous les champs modifiés + l'historique partent dans UNE écriture immédiate.
-- À refaire à la main : Mme Mawoude Fadiga · 0751592584 · 11 rue Fulton, 75013 Paris.
+- À refaire à la main : nom, téléphone et adresse de la cliente (voir l'Activité du 18/12).
+
+## 18/12/2026 — v3.99.536 (DEP v2.22.208) : « Déplacer » dans la tournée mêlée ne gardait pas l'ordre des colis
+Cobey : « Aminata vient tout juste de rajouter un nouveau client, mais ça a changé les horaires. Les horaires ne sont plus dans l'ordre chronologique. »
+- Dans la base (20/12) : le client ajouté, « placé avant » un fût, est resté en fin de tournée (après 18h30), et les deux fûts placés après lui l'ont suivi.
+- Cause : même course que la fiche (v3.99.535) : l'ordre des fûts partait tout de suite, celui des colis 800 ms plus tard ; la synchro revenait entre
+  les deux et remettait l'ancien ordre des colis.
+- Correction : `_depCarteInsererMele` et `depCarteInsererA` écrivent tout de suite l'ordre et les heures du camion de collecte (une seule écriture).

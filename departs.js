@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.207';
+var DEP_VERSION = 'v2.22.208';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -23066,6 +23066,9 @@ window.depCarteInsererA = function(pos){
   liste.splice(ancre, 0, id);
   tk.clients = liste;
 
+  // 18/12/2026 : l'ordre et l'heure partent tout de suite (sinon une synchro entre-temps remettait l'ancien ordre).
+  try{ window._lastWriteTime = Date.now(); var uC = {}; uC['dct/dispatch/' + window.currentCollecteId + '/trucks/' + _depCarteCamionK + '/clients'] = tk.clients;
+    uC['dct/dispatch/' + window.currentCollecteId + '/trucks/' + _depCarteCamionK + '/hours'] = tk.hours; db.ref().update(uC); }catch(e){ console.error('carte : ordre', e); }
   try{ sauvegarder(); }catch(e){}
   var nomC = (cls[id]||{}).name || '';
   var ou = apres ? ('avant ' + ((cls[apres]||{}).name || ''))
@@ -23150,9 +23153,19 @@ function _depCarteInsererMele(pos, F){
   F.T.clients = futs.concat(Tcl.filter(function(id){ return futs.indexOf(id) === -1; }));
   F.T.apres = Object.assign({}, F.T.apres || {}, ap);
   window._lastWriteTime = Date.now();
+  // 18/12/2026 — Cobey : « Aminata vient de rajouter un client, les horaires ne sont plus dans l'ordre » (Moussa TRAORÉ placé avant
+  // Kati Mendy, resté en fin de tournée). Avant, l'ordre des colis partait 800 ms plus tard (sauvegarder) alors que celui des fûts
+  // partait tout de suite : la synchro revenait entre les deux et remettait l'ancien ordre des colis. Les deux partent ensemble.
+  try{
+    var uO = {};
+    uO['dct/dispatch/' + F.liv + '/trucks/' + F.livK + '/clients'] = F.T.clients;
+    uO['dct/dispatch/' + F.liv + '/trucks/' + F.livK + '/apres'] = F.T.apres;
+    uO['dct/dispatch/' + F.liv + '/trucks/' + F.livK + '/hours'] = F.T.hours;
+    uO['dct/dispatch/' + window.currentCollecteId + '/trucks/' + k + '/clients'] = tk.clients;
+    uO['dct/dispatch/' + window.currentCollecteId + '/trucks/' + k + '/hours'] = tk.hours;
+    db.ref().update(uO);
+  }catch(e){ console.error('carte : ordre de la tournée', e); }
   try{ sauvegarder(); }catch(e){}
-  try{ db.ref('dct/dispatch/' + F.liv + '/trucks/' + F.livK).update({ clients: F.T.clients, apres: F.T.apres, hours: F.T.hours }); }
-  catch(e){ console.error('carte : ordre des fûts', e); }
   var nomB = _depCarteNomArret(bouge, F, cls);
   var ou = apres ? ('avant ' + _depCarteNomArret(apres, F, cls)) : (avant ? ('après ' + _depCarteNomArret(avant, F, cls)) : 'en premier');
   try{ depActivite('&#128506;&#65039;', 'a plac&eacute; <strong>' + esc(nomB) + '</strong> ' + esc(ou) + ' dans la tourn&eacute;e de <strong>' + esc(tk.name || '') + '</strong>'); }catch(e){}
