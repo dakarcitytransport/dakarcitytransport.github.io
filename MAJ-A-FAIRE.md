@@ -8383,3 +8383,12 @@ Cobey : « normalement [Amara Diallo] a été livré le 15/12, j'ai désarchivé
 - Les journées terminées non archivées sont proposées (en dernier, « (terminée) »). Confirmation, puis le client est placé ET noté livré
   ce jour-là (`_depNoterLivresJour` : camion de la journée, clients + validated, `futDepose` = date de la journée, historique).
 - Désarchiver pose `desarchiveeLe` : l'archivage automatique la laisse tranquille 24 h.
+
+## 18/12/2026 — v3.99.535 (DEP v2.22.207) : « Modifier la fiche » perdait nom / téléphone / adresse
+Cobey : « Abdoulaye a remis son vrai nom etc. mais c'est resté sur À définir » puis « je viens de modifier mais il a laissé À définir »
+(Mme Mawoude Fadiga, livraison du 17/12).
+- Cause : à la confirmation, seule une écriture ciblée (détail, prix, nbColis) partait tout de suite. Elle changeait la base (nbColis 0 → 1) :
+  la synchro temps réel revenait avant la sauvegarde différée (800 ms), remplaçait la fiche locale par celle de la base, et la sauvegarde
+  ne voyait plus rien à écrire. Nom, téléphone, adresse et historique perdus (même chose le 17/12 pour Abdoulaye).
+- Correction (`_depSauvegarderFicheReel`) : tous les champs modifiés + l'historique partent dans UNE écriture immédiate.
+- À refaire à la main : Mme Mawoude Fadiga · 0751592584 · 11 rue Fulton, 75013 Paris.

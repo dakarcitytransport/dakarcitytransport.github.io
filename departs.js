@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.206';
+var DEP_VERSION = 'v2.22.207';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -19043,16 +19043,25 @@ function greffer(){
           // temps reel peut le devancer, rendant la fiche telle qu'elle
           // est encore sur le serveur — sans le colis qu'on vient
           // d'ajouter.
+          // 18/12/2026 — Cobey : « je viens de modifier mais il a laissé À définir » (Mme Mawoude Fadiga, livraison du 17/12).
+          // L'écriture ciblée ne portait que sur le détail et le prix : elle changeait la base (nbColis 0 → 1), la synchro temps réel
+          // revenait AVANT la sauvegarde différée et remplaçait la fiche locale par celle de la base — nom, téléphone et adresse perdus.
+          // Maintenant TOUS les champs modifiés (et l'historique) partent dans une seule écriture immédiate.
           if(extras.colisDetail && extras.colisDetail.length){
-            _depEcrireClient({ collecteId: colId, clientId: id }, {
-              colisDetail: extras.colisDetail,
-              colis: fiche.colis || '',
-              nbColis: fiche.nbColis || 1,
-              prix: fiche.prix,
-              prixADefinir: !!fiche.prixADefinir
-            });
+            fiche.colis = fiche.colis || ''; fiche.nbColis = fiche.nbColis || 1; fiche.prixADefinir = !!fiche.prixADefinir;
           }
           _depTracerModifsFacture(fiche, avant, colId);
+          try{
+            var champsModifies = {};
+            Object.keys(fiche).concat(Object.keys(avant)).forEach(function(k){
+              if(champsModifies.hasOwnProperty(k)) return;
+              if(JSON.stringify(fiche[k]) !== JSON.stringify(avant[k])) champsModifies[k] = (fiche[k] === undefined ? null : fiche[k]);
+            });
+            if(Object.keys(champsModifies).length){
+              window._lastWriteTime = Date.now();
+              _depEcrireClient({ collecteId: colId, clientId: id }, champsModifies);
+            }
+          }catch(eW){ console.error('departs: écriture fiche', eW); }
           sauvegarder();
         }
       }catch(e){ console.error('departs: recollage fiche', e); }
