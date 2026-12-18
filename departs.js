@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.205';
+var DEP_VERSION = 'v2.22.206';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25704,6 +25704,7 @@ window.depDesarchiverLivraisonFuts = function(id){
   if(!_depPeutCase('futs')){ toast('⛔ Réservé.'); return; }
   var L = _depColFuts(id); if(!L) return;
   delete L.archivee; delete L.archiveeLe; delete L.archiveePar; L.archivee = false;
+  L.desarchiveeLe = Date.now();   // 18/12/2026 : l'archivage automatique ne la reprend pas tout de suite (24 h)
   _depEcrireListeLivraisons();
   toast('↩️ Livraison désarchivée'); depRenderFuts();
 };
@@ -25717,6 +25718,7 @@ function _depArchivageAuto(force){
     var n = 0;
     _depLivraisonsReelles().forEach(function(L){
       if(L.archivee || L.id === _livOuverte) return;
+      if(L.desarchiveeLe && Date.now() - L.desarchiveeLe < 24 * 3600000) return;   // désarchivée à la main il y a moins de 24 h
       var d = _depParseDateSure(L.date);
       if(!(d instanceof Date) || isNaN(d.getTime()) || d >= auj) return;   // la date de la journée doit être passée (minuit passé)
       if(_depEnTransitDe(L.id) > 0) return;
@@ -26057,8 +26059,12 @@ function _depPlacerListeFuts(ids, toId){
   if(!_depPeutCase('futs')){ toast('⛔ Réservé.'); return; }
   if(!window.db || !window.firebaseReady){ toast('⚠️ Connexion indisponible, réessayez.'); return; }
   var L = _depColFuts(toId);
-  if(!L || toId === DEP_LIV_ATTENTE || L.statut === 'terminee' || L.archivee){ toast('⚠️ Choisissez une journée de livraison.'); return; }
-  var n = 0, noms = [];
+  if(!L || toId === DEP_LIV_ATTENTE || L.archivee){ toast('⚠️ Choisissez une journée de livraison.'); return; }
+  // 18/12/2026 — Cobey : Amara Diallo « a été livré le 15/12 […] j'arrive pas à le placer dedans ». Une journée terminée (non archivée)
+  // est maintenant proposée : le client y est placé ET noté livré ce jour-là (dans un camion, coché « livré »).
+  var fini = L.statut === 'terminee';
+  if(fini && !confirm('La livraison du ' + L.date + ' est terminée.\nLe(s) client(s) seront notés comme déjà livrés ce jour-là. Continuer ?')) return;
+  var n = 0, noms = [], placesIds = [];
   // Inscrits de la liste Ramadan sans fiche (« R:<id> ») : leur fiche « fût Ramadan offert » est créée directement dans la journée.
   var insc = ids.filter(function(id){ return String(id).indexOf('R:') === 0; });
   if(insc.length){
@@ -26086,7 +26092,7 @@ function _depPlacerListeFuts(ids, toId){
       window.clientsLiv[toId][cid] = fiche;
       window.dispatchLiv[toId].assigned[cid] = null;
       maj['dct/clients/' + toId + '/' + cid] = fiche; maj['dct/dispatch/' + toId + '/assigned/' + cid] = null;
-      n++; noms.push(fiche.name || 'Client');
+      n++; noms.push(fiche.name || 'Client'); placesIds.push(cid);
     });
     if(Object.keys(maj).length){
       window._lastWriteTime = Date.now();
@@ -26096,8 +26102,9 @@ function _depPlacerListeFuts(ids, toId){
   }
   ids.forEach(function(id){
     var o = _depFichesFuts().filter(function(z){ return z.x.clientId === id && z.x.collecteId === DEP_LIV_ATTENTE; })[0];
-    if(o && _depDeplacerFicheLiv(id, DEP_LIV_ATTENTE, toId)){ n++; noms.push(o.c.name || 'Client'); }
+    if(o && _depDeplacerFicheLiv(id, DEP_LIV_ATTENTE, toId)){ n++; noms.push(o.c.name || 'Client'); placesIds.push(id); }
   });
+  if(fini && placesIds.length) _depNoterLivresJour(toId, L, placesIds);
   _depPlaceSel = {};
   if(n){
     try{ depActivite('&#128666;', 'a plac&eacute; <strong>' + esc(noms.join(', ')) + '</strong> dans la livraison du <strong>' + esc(L.date) + '</strong>'); }catch(e){}
@@ -26105,20 +26112,45 @@ function _depPlacerListeFuts(ids, toId){
   } else toast('⚠️ Rien à placer.');
   depRenderFuts();
 }
+// Clients placés dans une journée déjà terminée : notés livrés ce jour-là (camion de la journée, liste « livrés »).
+function _depNoterLivresJour(toId, L, ids){
+  var D = window.dispatchLiv[toId] = window.dispatchLiv[toId] || { trucks: {}, assigned: {} };
+  if(!D.trucks) D.trucks = {}; if(!D.assigned) D.assigned = {};
+  var k = Object.keys(D.trucks).filter(function(x){ return D.trucks[x]; })[0];
+  if(!k){ k = 'T01'; D.trucks[k] = { name: 'Livraison', clients: [], validated: [], refused: [], hours: {}, cancelled: [], color: '#0d47a1' }; }
+  var T = D.trucks[k], arr = function(v){ return Array.isArray(v) ? v : Object.values(v || {}).filter(Boolean); };
+  T.clients = arr(T.clients); T.validated = arr(T.validated);
+  var d = _depParseDateSure(L.date), dIso = (d instanceof Date && !isNaN(d.getTime())) ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : '';
+  var u = window.currentUser || {}, maj = {};
+  ids.forEach(function(cid){
+    if(T.clients.indexOf(cid) < 0) T.clients.push(cid);
+    if(T.validated.indexOf(cid) < 0) T.validated.push(cid);
+    D.assigned[cid] = k; maj['dct/dispatch/' + toId + '/assigned/' + cid] = k;
+    var c = (window.clientsLiv[toId] || {})[cid]; if(!c) return;
+    if(dIso){ c.futDepose = dIso; maj['dct/clients/' + toId + '/' + cid + '/futDepose'] = dIso; }
+    if(!Array.isArray(c.hist)) c.hist = [];
+    c.hist.push({ q: u.name || u.id || '', a: 'a not&eacute; le f&ucirc;t livr&eacute; le ' + esc(L.date || ''), ts: Date.now(), type: 'livraison' });
+    maj['dct/clients/' + toId + '/' + cid + '/hist'] = c.hist;
+  });
+  if(!T.name) T.name = 'Livraison';
+  maj['dct/dispatch/' + toId + '/trucks/' + k] = T;
+  window._lastWriteTime = Date.now();
+  try{ db.ref().update(maj).catch(function(e){ toast('❌ Échec : ' + ((e && e.message) || 'écriture refusée')); }); }catch(e){ console.error('fûts: livrés jour terminé', e); }
+}
 window.depPlacerFutsCoches = function(){
   var ids = Object.keys(_depPlaceSel);
   if(!ids.length){ toast('⚠️ Cochez d\'abord les clients à placer.'); return; }
   _depPlacerListeFuts(ids, (($('ft-place-jour') || {}).value || ''));
 };
 window.depOuvrirPlacementFuts = function(clientId){
-  var jours = _depLivraisonsActives().filter(function(k){ return k.statut !== 'terminee'; })
-    .sort(function(a, b){ return _depParseDateSure(a.date) - _depParseDateSure(b.date); });
+  var jours = _depLivraisonsActives().filter(function(k){ return k && k.id !== DEP_LIV_ATTENTE && !k.archivee; })
+    .sort(function(a, b){ return ((a.statut === 'terminee') - (b.statut === 'terminee')) || (_depParseDateSure(a.date) - _depParseDateSure(b.date)); });
   if(!jours.length){ toast('⚠️ Créez d\'abord une journée de livraison (écran Fûts).'); return; }
   var m = $('modal-fut-placer'); if(m) m.remove();
   m = document.createElement('div'); m.id = 'modal-fut-placer'; m.className = 'modal-overlay';
   m.innerHTML = '<div class="modal-sheet"><div style="font-size:17px;font-weight:800;color:#1a1a2e;margin-bottom:10px;">&#128666; Placer dans une journ&eacute;e</div>'
     + '<select id="fut-placer-jour" style="width:100%;padding:11px;border:1.5px solid #ddd;border-radius:10px;font-size:15px;font-weight:700;margin:4px 0 12px;">'
-    + jours.map(function(k){ return '<option value="' + esc(k.id) + '">' + esc(k.date) + '</option>'; }).join('') + '</select>'
+    + jours.map(function(k){ return '<option value="' + esc(k.id) + '">' + esc(k.date) + (k.statut === 'terminee' ? ' (termin&eacute;e, d&eacute;j&agrave; livr&eacute;)' : '') + '</option>'; }).join('') + '</select>'
     + '<button style="width:100%;padding:13px;background:#006b2d;color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:800;margin-bottom:8px;" onclick="depConfirmerPlacementFut(\'' + clientId + '\')">Placer</button>'
     + '<button style="width:100%;padding:12px;background:#f0f0f0;color:#333;border:none;border-radius:10px;font-size:13px;font-weight:700;" onclick="closeModal(\'modal-fut-placer\')">Annuler</button></div>';
   document.body.appendChild(m); openModal('modal-fut-placer');
@@ -27340,12 +27372,12 @@ function depRenderFuts(){
       + '<button class="btn btn-green" style="margin-top:10px;" onclick="event.stopPropagation();depOuvrirPlacementFuts(\'' + esc(sel) + '\')">&#128666; Placer dans une journ&eacute;e</button></div>';
   }
   var nAPl = aPlL.length + insR.length;
-  var nSel = Object.keys(_depPlaceSel).length, joursOuv = _depLivraisonsActives().filter(function(k){ return k.statut !== 'terminee'; })
-    .sort(function(a, b){ return _depParseDateSure(a.date) - _depParseDateSure(b.date); });
+  var nSel = Object.keys(_depPlaceSel).length, joursOuv = _depLivraisonsActives().filter(function(k){ return k && k.id !== DEP_LIV_ATTENTE && !k.archivee; })
+    .sort(function(a, b){ return ((a.statut === 'terminee') - (b.statut === 'terminee')) || (_depParseDateSure(a.date) - _depParseDateSure(b.date)); });
   hCl += '<div class="dep-sec" style="border-top:none;padding-top:0;">&#128203; &Agrave; placer (' + nAPl + ')</div>'
     + (nAPl ? '<div style="font-size:12px;color:var(--text3);font-weight:600;line-height:1.45;margin-bottom:8px;">Clients enregistr&eacute;s, pas encore dans une journ&eacute;e de livraison. Cochez ceux d\'une m&ecirc;me journ&eacute;e, choisissez-la, puis placez-les.</div>'
         + (joursOuv.length
-          ? '<div style="display:flex;gap:8px;margin-bottom:10px;"><select class="fi" id="ft-place-jour" style="flex:1;min-width:0;">' + joursOuv.map(function(k){ return '<option value="' + esc(k.id) + '">&#128666; ' + esc(k.date) + '</option>'; }).join('') + '</select>'
+          ? '<div style="display:flex;gap:8px;margin-bottom:10px;"><select class="fi" id="ft-place-jour" style="flex:1;min-width:0;">' + joursOuv.map(function(k){ return '<option value="' + esc(k.id) + '">&#128666; ' + esc(k.date) + (k.statut === 'terminee' ? ' (termin&eacute;e)' : '') + '</option>'; }).join('') + '</select>'
             + '<button class="btn btn-green" style="width:auto;margin:0;padding:0 14px;' + (nSel ? '' : 'opacity:.55;') + '" onclick="depPlacerFutsCoches()">Placer ' + (nSel ? nSel + ' ' : '') + 'coch&eacute;' + (nSel > 1 ? 's' : '') + '</button></div>'
           : '<div style="font-size:12px;color:#8A5200;background:#FFF3E0;border-radius:8px;padding:8px 10px;font-weight:700;margin-bottom:10px;">Cr&eacute;ez d\'abord une journ&eacute;e de livraison (plus haut) pour y placer ces clients.</div>')
         + aPlL.map(carteFut).join('') + insR.map(carteInscrit).join('')

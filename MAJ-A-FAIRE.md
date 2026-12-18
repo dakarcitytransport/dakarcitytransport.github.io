@@ -8374,3 +8374,12 @@ archivée à la collecte ? On garde la trace dans la livraison ? » — « Ok va
   « Ndeye THIANE · livrée le 15/12 · basculée dans la collecte du 20 décembre » ; toucher ouvre sa fiche dans la collecte (`depOuvrirBasculeDeLiv`).
 - Diagnostic dispatch d'Ablaï (20/12) : tournée mêlée effacée par lui ; non reproduit en v3.99.532 (ordre de la carte gardé). Conseil : se mettre à jour,
   refaire sur la carte, ne pas réaffecter un par un (« Affecter à… » met le client en fin de liste), capture avant d'effacer.
+
+## 18/12/2026 — v3.99.534 (DEP v2.22.206) : placer un client dans une livraison déjà terminée
+Cobey : « normalement [Amara Diallo] a été livré le 15/12, j'ai désarchivé la livraison mais j'arrive pas à le placer dedans
+(Abdoulaye m'a dit qu'il avait désarchivé la livraison du 17/12 et que sur celle-ci il avait réussi), pourquoi ? »
+- Cause : « Placer » ne proposait que les journées NON terminées (le 17/12 n'était pas terminée, le 15/12 si). Et l'archivage automatique
+  (toutes les 10 min) ré-archivait une journée désarchivée.
+- Les journées terminées non archivées sont proposées (en dernier, « (terminée) »). Confirmation, puis le client est placé ET noté livré
+  ce jour-là (`_depNoterLivresJour` : camion de la journée, clients + validated, `futDepose` = date de la journée, historique).
+- Désarchiver pose `desarchiveeLe` : l'archivage automatique la laisse tranquille 24 h.
