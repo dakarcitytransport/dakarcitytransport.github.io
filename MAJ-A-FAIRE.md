@@ -8399,3 +8399,10 @@ Cobey : « Aminata vient tout juste de rajouter un nouveau client, mais ça a ch
 - Cause : même course que la fiche (v3.99.535) : l'ordre des fûts partait tout de suite, celui des colis 800 ms plus tard ; la synchro revenait entre
   les deux et remettait l'ancien ordre des colis.
 - Correction : `_depCarteInsererMele` et `depCarteInsererA` écrivent tout de suite l'ordre et les heures du camion de collecte (une seule écriture).
+
+## 21/12/2026 — v3.99.537 : un fût Ramadan ajouté après coup part « À placer »
+Cobey : « à la base, on lui a livré un barigot Ramadan […] il voulait un autre barigot. Donc Aminata lui a rajouté un barigot […] Mais où est le deuxième fut qu'on lui a rajouté ? » — puis « Ok vas-y fais-le ».
+- Cause : passer le nombre de fûts de 1 à 2 sur la liste Ramadan ne créait rien côté Fûts ; le client ayant déjà une fiche livrée, l'appli le croyait servi → le 2e fût n'était à livrer nulle part.
+- ramadan.js : `futsCouverts(r)` compte les fûts des fiches de ce numéro (À placer, journées, livrés, basculés en collecte, dépôt). Si l'inscription en promet plus, le reste apparaît dans Fûts › Clients « À placer » (et sur la carte / dans la tournée) ; sa fiche est créée au placement, comme pour un nouvel inscrit.
+- Ensuite : chaque fût se bascule dans la collecte ; même collecte → le 🔗 propose de regrouper en une seule facture.
+- Vérifié sur la base (lecture seule) : un seul client concerné aujourd'hui. Testé : 2e fût « À placer » (1 fût), placé dans une journée → fiche créée, disparaît des « À placer » ; un client à 1 fût livré n'apparaît pas. Balayage : PAGEERRORS [].

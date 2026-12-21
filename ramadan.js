@@ -451,10 +451,25 @@
           return c && (memeTel(c.tel, r.tel) || memeTel(c.tel2, r.tel)) && aFutVendu(c) && (c.ramadan || (+c.creeLe || 0) >= depuis); }); });
     }catch(e){ return false; }
   }
+  // 21/12/2026 — Cobey (Jean Pierre Joseph) : « on lui a livré un barigot Ramadan […] il voulait un autre barigot, Aminata lui a rajouté un barigot […]
+  // où est le deuxième fût ? ». Fûts déjà couverts par des fiches (à placer, dans une journée, livrés, ou basculés en collecte / dépôt) pour ce numéro ;
+  // si l'inscription en promet plus, le reste apparaît « À placer » (sa fiche est créée au placement, comme pour un nouvel inscrit).
+  function futsCouverts(r){
+    var n = 0, depuis = (r.creeLe || 0) - 86400000, nbF = window._depNbFutsFiche;
+    if(typeof nbF !== 'function') return 0;
+    var voir = function(c){ if(c && typeof c === 'object' && (memeTel(c.tel, r.tel) || memeTel(c.tel2, r.tel)) && (c.ramadan || (+c.creeLe || 0) >= depuis)) n += nbF(c) || 0; };
+    try{ var cl = window.clientsLiv || {}; Object.keys(cl).forEach(function(lid){ var m = cl[lid] || {}; Object.keys(m).forEach(function(id){ voir(m[id]); }); }); }catch(e){}
+    try{ var cp = window.clientsParCollecte || {}; Object.keys(cp).forEach(function(col){ if(String(col).indexOf('liv_') === 0) return; var m = cp[col] || {}; Object.keys(m).forEach(function(id){ voir(m[id]); }); }); }catch(e){}
+    try{ var dd = window.depotClients || {}; Object.keys(dd).forEach(function(id){ voir(dd[id]); }); }catch(e){}
+    return n;
+  }
+  window._ramadanFutsCouverts = futsCouverts;
   function aLivrer(){
     return places().filter(function(x){ return !x.att; }).map(function(x){
       var r = x.r, fa = ficheAttente(r);
       if(fa) return { r: r, nb: (window._depNbFutsFiche ? window._depNbFutsFiche(fa.c) : 0) || x.nb, fiche: fa.id };
+      var deja = futsCouverts(r);
+      if(deja > 0 && x.nb > deja) return { r: r, nb: x.nb - deja, fiche: '', enPlus: true };   // fût(s) ajouté(s) après coup
       if(ficheEnTournee(r)) return null;   // déjà prévu dans une livraison (pas encore déposé) : pas une 2e fois
       if(etapeDe(r) === 0) return { r: r, nb: x.nb, fiche: '' };
       return null;
