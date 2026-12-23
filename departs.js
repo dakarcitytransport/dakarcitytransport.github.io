@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.208';
+var DEP_VERSION = 'v2.22.209';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -27336,7 +27336,8 @@ function depRenderFuts(){
       : etat === 'a_livrer'
       ? '<div style="display:flex;gap:8px;margin-top:10px;"><button class="btn btn-gray" style="margin:0;flex:1;" onclick="event.stopPropagation();depOuvrirLivraisonFuts(\'' + x.collecteId + '\')">&#128666; Ouvrir la livraison</button>'
         + '<button class="btn btn-gray" style="margin:0;flex:1;" onclick="event.stopPropagation();depRemettreAPlacerFut(\'' + x.clientId + '\', \'' + x.collecteId + '\')">&#8617; Remettre &agrave; placer</button></div>'
-      : (etat === 'chez' ? '<button class="btn btn-green" style="margin-top:10px;" onclick="event.stopPropagation();depOuvrirBasculeFut(\'' + x.clientId + '\', \'' + (x.src === 'depot' ? 'depot' : 'col') + '\', \'' + (x.collecteId || '') + '\')">&#9989; Le client est pr&ecirc;t : basculer dans une collecte</button>' : '');
+      : (etat === 'chez' ? '<button class="btn btn-green" style="margin-top:10px;" onclick="event.stopPropagation();depOuvrirBasculeFut(\'' + x.clientId + '\', \'' + (x.src === 'depot' ? 'depot' : 'col') + '\', \'' + (x.collecteId || '') + '\')">&#9989; Le client est pr&ecirc;t : basculer dans une collecte</button>'
+          + _depBoutonMsgRamasse(c, x) : '');
     return '<div class="dep-card ft-c ' + (pay.reste > 0 ? 'ft-du' : 'ft-ok') + '" style="cursor:pointer;" onclick="' + ouvre + '">'
       + '<div class="dep-card-top"><div class="dep-nom">' + (etat === 'a_placer'
           ? '<input type="checkbox" ' + (_depPlaceSel[x.clientId] ? 'checked ' : '') + 'onclick="event.stopPropagation();depCocherPlacementFut(\'' + x.clientId + '\', this.checked)" style="width:20px;height:20px;vertical-align:-4px;margin-right:8px;"> ' : '')
@@ -27434,6 +27435,52 @@ window._depFutLivreTxt = function(c){
 };
 // Livraison de fûts ouverte : les clients livrés puis basculés dans une collecte n'y sont plus (le fût ne compte qu'une fois).
 // On en garde une trace grise, en lecture seule, sous la liste « Clients ». Toucher = ouvrir la fiche dans la collecte.
+/* 23/12/2026 — Cobey (retours d'Issac) : message WhatsApp aux clients qui ont un fût chez eux, pour fixer la ramasse.
+   « il faut leur imposer » les dates : dimanche 27/12 ou dimanche 3/01 ; le 3/01 est la dernière date ; « le fût leur sera facturé 35 € et leur acompte sera perdu ».
+   « le message changera à compter du dimanche 27 passé » : à partir du 28/12, seule la date du 3/01 reste. Après le 3/01, le bouton disparaît. */
+var DEP_RAMASSE_DATES = ['2026-12-27', '2027-01-03'];
+function _depAujourdhuiIso(){
+  try{ return new Date().toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' }); }catch(e){ return new Date().toISOString().slice(0, 10); }
+}
+function _depDatesRamasse(){ var auj = _depAujourdhuiIso(); return DEP_RAMASSE_DATES.filter(function(d){ return d >= auj; }); }
+function _depFutOffertRamadan(c){
+  try{ return !!c && (!!c.ramadan || _depLignesColis(c).some(function(l){ return window._depLigneOfferte(l); })); }catch(e){ return !!(c && c.ramadan); }
+}
+function _depTexteMsgRamasse(c){
+  var d = _depDatesRamasse(); if(!d.length) return '';
+  var lib = function(iso){ var p = iso.split('-'); return 'dimanche ' + (+p[2]) + '/' + p[1]; };
+  var t = 'Bonjour, c\'est Dakar City Transport 🇸🇳.\n';
+  if(d.length > 1){
+    t += 'N\'oubliez pas : nous passerons récupérer votre fût le ' + lib(d[0]) + ' ou le ' + lib(d[1]) + '.\n'
+      + 'Merci de nous répondre en nous indiquant la date que vous choisissez.\n';
+  } else {
+    t += 'N\'oubliez pas : nous passerons récupérer votre fût le ' + lib(d[0]) + '.\n'
+      + 'Merci de nous répondre pour nous confirmer votre disponibilité.\n';
+  }
+  var der = lib(DEP_RAMASSE_DATES[DEP_RAMASSE_DATES.length - 1]);
+  if(_depFutOffertRamadan(c)) t += '⚠️ Le ' + der.replace('dimanche ', '') + ' est la dernière date de ramassage. Si votre fût n\'est pas récupéré à cette date, le fût vous sera facturé 35 € et votre acompte sera perdu.\n';
+  else t += '⚠️ Le ' + der.replace('dimanche ', '') + ' est la dernière date de ramassage.\n';
+  return t + '\nMerci et à bientôt !';
+}
+function _depBoutonMsgRamasse(c, x){
+  if(!_depDatesRamasse().length || !c || !c.tel) return '';
+  var dejaTxt = c.msgRamasseLe ? '<div style="font-size:11.5px;font-weight:700;color:#1a7f37;margin-top:6px;text-align:center;">&#128233; Message envoy&eacute; le ' + esc(new Date(c.msgRamasseLe).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Paris' })) + (c.msgRamassePar ? ' par ' + esc(c.msgRamassePar) : '') + '</div>' : '';
+  return '<button class="btn btn-gray" style="margin-top:8px;" onclick="event.stopPropagation();depMsgRamasse(\'' + x.clientId + '\', \'' + (x.src === 'depot' ? 'depot' : 'col') + '\', \'' + (x.collecteId || '') + '\')">&#128172; Message ramassage (WhatsApp)</button>' + dejaTxt;
+}
+window.depMsgRamasse = function(clientId, src, colId){
+  var depot = src === 'depot';
+  var c = depot ? (window.depotClients || {})[clientId] : ((((window.clientsLiv || {})[colId]) || ((window.clientsParCollecte || {})[colId]) || {})[clientId]);
+  if(!c){ toast('⚠️ Client introuvable.'); return; }
+  var tel = _depTelIntlRelance(c.tel); if(!tel){ toast('⚠️ Numéro de téléphone manquant.'); return; }
+  var txt = _depTexteMsgRamasse(c); if(!txt){ toast('⚠️ Les dates de ramassage sont passées.'); return; }
+  _depOuvrirWhatsapp('https://wa.me/' + tel + '?text=' + encodeURIComponent(txt));
+  var u = window.currentUser || {}, now = Date.now(), qui = u.name || u.id || '';
+  c.msgRamasseLe = now; c.msgRamassePar = qui;
+  var base = depot ? 'dct_depot/' + clientId : 'dct/clients/' + colId + '/' + clientId, maj = {};
+  maj[base + '/msgRamasseLe'] = now; maj[base + '/msgRamassePar'] = qui;
+  try{ if(window.db && window.firebaseReady){ window._lastWriteTime = Date.now(); db.ref().update(maj).catch(function(e){ console.error('fûts: message ramassage', e); }); } }catch(e){ console.error('fûts: message ramassage', e); }
+  setTimeout(function(){ try{ depRenderFuts(); }catch(e){} }, 300);
+};
 function _depBasculesDeLivraison(livId){
   var out = [];
   Object.keys(window.clientsParCollecte || {}).forEach(function(colId){

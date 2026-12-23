@@ -8406,3 +8406,11 @@ Cobey : « à la base, on lui a livré un barigot Ramadan […] il voulait un au
 - ramadan.js : `futsCouverts(r)` compte les fûts des fiches de ce numéro (À placer, journées, livrés, basculés en collecte, dépôt). Si l'inscription en promet plus, le reste apparaît dans Fûts › Clients « À placer » (et sur la carte / dans la tournée) ; sa fiche est créée au placement, comme pour un nouvel inscrit.
 - Ensuite : chaque fût se bascule dans la collecte ; même collecte → le 🔗 propose de regrouper en une seule facture.
 - Vérifié sur la base (lecture seule) : un seul client concerné aujourd'hui. Testé : 2e fût « À placer » (1 fût), placé dans une journée → fiche créée, disparaît des « À placer » ; un client à 1 fût livré n'apparaît pas. Balayage : PAGEERRORS [].
+
+## 23/12/2026 — v3.99.538 (DEP v2.22.209) : message WhatsApp « ramassage » aux clients qui ont un fût chez eux
+Cobey (après les retours d'Issac : « il faut leur imposer », « le fût leur sera facturé 35 € et leur acompte sera perdu ») : « Vas-y met ça, donc pour les clients qu'on a leurs fût chez eux, le message changera à compter du dimanche 27 passé ».
+- Fûts › Chez eux : sous « Le client est prêt », bouton « 💬 Message ramassage (WhatsApp) » → WhatsApp s'ouvre avec le message déjà écrit (Bonjour… dimanche 27/12 ou dimanche 3/01, merci de répondre avec la date ; le 3/01 est la dernière date ; fût offert Ramadan : facturé 35 € + acompte perdu).
+- À partir du 28/12 : seule la date du 3/01 reste dans le message. Après le 3/01 : le bouton disparaît. Dates dans `DEP_RAMASSE_DATES` (departs.js).
+- Client qui a ACHETÉ son fût (pas Ramadan) : même message sans la phrase 35 € / acompte.
+- Après l'envoi : « 📩 Message envoyé le JJ/MM par … » sur la carte (`msgRamasseLe` / `msgRamassePar`, écrit tout de suite).
+- Testé aux dates 23/12, 28/12 et 04/01 ; balayage : PAGEERRORS [].
