@@ -8414,3 +8414,8 @@ Cobey (après les retours d'Issac : « il faut leur imposer », « le fût leur 
 - Client qui a ACHETÉ son fût (pas Ramadan) : même message sans la phrase 35 € / acompte.
 - Après l'envoi : « 📩 Message envoyé le JJ/MM par … » sur la carte (`msgRamasseLe` / `msgRamassePar`, écrit tout de suite).
 - Testé aux dates 23/12, 28/12 et 04/01 ; balayage : PAGEERRORS [].
+
+## 23/12/2026 — v3.99.539 (DEP v2.22.210) : message ramassage réservé aux clients Ramadan
+Cobey : « En fait, ce message était destiné que aux clients Ramadan ».
+- Le bouton « 💬 Message ramassage (WhatsApp) » n'apparaît plus que sur les fûts offerts Ramadan (fiche `ramadan` ou ligne « Offre Ramadan » offerte). Les clients qui ont acheté leur fût ne l'ont plus.
+- Testé : 23/12 et 28/12 → 1 bouton (client Ramadan seulement) ; 04/01 → aucun. Balayage : PAGEERRORS [].

@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.209';
+var DEP_VERSION = 'v2.22.210';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -27458,12 +27458,12 @@ function _depTexteMsgRamasse(c){
       + 'Merci de nous répondre pour nous confirmer votre disponibilité.\n';
   }
   var der = lib(DEP_RAMASSE_DATES[DEP_RAMASSE_DATES.length - 1]);
-  if(_depFutOffertRamadan(c)) t += '⚠️ Le ' + der.replace('dimanche ', '') + ' est la dernière date de ramassage. Si votre fût n\'est pas récupéré à cette date, le fût vous sera facturé 35 € et votre acompte sera perdu.\n';
-  else t += '⚠️ Le ' + der.replace('dimanche ', '') + ' est la dernière date de ramassage.\n';
+  t += '⚠️ Le ' + der.replace('dimanche ', '') + ' est la dernière date de ramassage. Si votre fût n\'est pas récupéré à cette date, le fût vous sera facturé 35 € et votre acompte sera perdu.\n';
   return t + '\nMerci et à bientôt !';
 }
 function _depBoutonMsgRamasse(c, x){
-  if(!_depDatesRamasse().length || !c || !c.tel) return '';
+  // 23/12/2026 — Cobey : « ce message était destiné qu'aux clients Ramadan ».
+  if(!_depDatesRamasse().length || !c || !c.tel || !_depFutOffertRamadan(c)) return '';
   var dejaTxt = c.msgRamasseLe ? '<div style="font-size:11.5px;font-weight:700;color:#1a7f37;margin-top:6px;text-align:center;">&#128233; Message envoy&eacute; le ' + esc(new Date(c.msgRamasseLe).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Paris' })) + (c.msgRamassePar ? ' par ' + esc(c.msgRamassePar) : '') + '</div>' : '';
   return '<button class="btn btn-gray" style="margin-top:8px;" onclick="event.stopPropagation();depMsgRamasse(\'' + x.clientId + '\', \'' + (x.src === 'depot' ? 'depot' : 'col') + '\', \'' + (x.collecteId || '') + '\')">&#128172; Message ramassage (WhatsApp)</button>' + dejaTxt;
 }
@@ -27472,6 +27472,7 @@ window.depMsgRamasse = function(clientId, src, colId){
   var c = depot ? (window.depotClients || {})[clientId] : ((((window.clientsLiv || {})[colId]) || ((window.clientsParCollecte || {})[colId]) || {})[clientId]);
   if(!c){ toast('⚠️ Client introuvable.'); return; }
   var tel = _depTelIntlRelance(c.tel); if(!tel){ toast('⚠️ Numéro de téléphone manquant.'); return; }
+  if(!_depFutOffertRamadan(c)){ toast('⚠️ Ce message est réservé aux clients Ramadan.'); return; }
   var txt = _depTexteMsgRamasse(c); if(!txt){ toast('⚠️ Les dates de ramassage sont passées.'); return; }
   _depOuvrirWhatsapp('https://wa.me/' + tel + '?text=' + encodeURIComponent(txt));
   var u = window.currentUser || {}, now = Date.now(), qui = u.name || u.id || '';
