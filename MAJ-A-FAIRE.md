@@ -8419,3 +8419,11 @@ Cobey (après les retours d'Issac : « il faut leur imposer », « le fût leur 
 Cobey : « En fait, ce message était destiné que aux clients Ramadan ».
 - Le bouton « 💬 Message ramassage (WhatsApp) » n'apparaît plus que sur les fûts offerts Ramadan (fiche `ramadan` ou ligne « Offre Ramadan » offerte). Les clients qui ont acheté leur fût ne l'ont plus.
 - Testé : 23/12 et 28/12 → 1 bouton (client Ramadan seulement) ; 04/01 → aucun. Balayage : PAGEERRORS [].
+
+## 23/12/2026 — À FAIRE (en attente de la liste officielle) : charges du container payées au jour le jour
+Cobey : « à chaque fois qu'on rentre un montant, ça déduit de la somme totale. Et une fois que ça serait payé, on aurait une indication validée, payé, soldé » ; « ça va pas allonger la page ? » ; « une ligne dépenses fixes, une ligne dépenses variables […] et le dernier, la ligne des dépenses des camions » ; « on met ça de côté, je reviens vers toi dès que j'ai la liste ».
+Décidé (aperçu privé validé, pas encore codé) :
+- Rapport financier › container : 3 lignes courtes, chacune ouvre son propre écran : 🏠 Dépenses fixes (liste prévue : montant, payé, reste, À payer / En cours / ✅ Soldé), 🧾 Dépenses variables (imprévus, juste la liste et le total), 🚚 Dépenses des camions (tournées, comme aujourd'hui). Total des trois dans le bénéfice.
+- Liste modèle des postes fixes (montants en € ou FCFA, taux 655,957) modifiable par Eric dans Réglages ; chaque nouveau container la reprend ; montant modifiable par container. Paiements en plusieurs fois (montant, date, qui).
+- Dépenses fixes déjà saisies : celles qui correspondent à un poste de la liste → fixes, les autres → variables.
+- Liste provisoire reçue (container 40 pieds, total 11 580,66 €) : loyers Sénégal / France, salaires, vidéo, main-d'œuvre Sénégal / France, mairie, douanier, container 40 pieds, dédouanement. À vérifier : 3 500 000 FCFA = 5 335,71 € au taux fixe (le tableau dit 5 572,51 €).
