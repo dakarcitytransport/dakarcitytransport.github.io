@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.210';
+var DEP_VERSION = 'v2.22.211';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25503,12 +25503,24 @@ function _depFutsAchetes(){
   return _depCaisseLignes().reduce(function(s, o){ return s + (parseInt(o.futs, 10) || 0); }, 0);
 }
 // Les fiches qui portent au moins une ligne « fût 270 » : [{ f (la fiche d'origine), nb }]
+/* 24/12/2026 — Cobey (inventaire des fûts : « on en a 1 manquant physiquement ») : une fiche dont la ligne a été renommée (« Achat d'un fut »)
+   n'était plus reconnue → ses fûts, pourtant pris dans le stock (futLots), n'étaient plus comptés. Si la fiche a des fûts pris dans le stock,
+   une ligne « Achat d'un fut / Achat fût / Achat de 2 fûts » compte aussi. Les vieilles ventes sans futLots (avant le suivi du stock) ne changent pas. */
+var DEP_RE_FUT_LARGE = /^\s*achat\s+(d['’]\s*un\s+|de\s+\d+\s+|des\s+)?f[uû]ts?\b/i;
+function _depLignesFutStock(c){
+  var out = [], ls = [];
+  try{ ls = _depLignesColis(c); }catch(e){ return out; }
+  ls.forEach(function(l){ if(DEP_RE_FUT.test(l.nom || '')) out.push(l); });
+  if(!out.length && c && c.futLots && Object.keys(c.futLots).some(function(k){ return (parseInt(c.futLots[k], 10) || 0) > 0; }))
+    ls.forEach(function(l){ if(DEP_RE_FUT_LARGE.test(l.nom || '')) out.push(l); });
+  return out;
+}
 function _depFichesFuts(){
   var out = [];
   _depToutesLesFiches().forEach(function(x){
     var c = x.c; if(!c || _depEstFusionnee(c)) return;
     var nb = 0, pu = 0;
-    try{ _depLignesColis(c).forEach(function(l){ if(DEP_RE_FUT.test(l.nom || '')){ nb += (l.qte || 0); pu = l.pu || pu; } }); }catch(e){}
+    _depLignesFutStock(c).forEach(function(l){ nb += (l.qte || 0); pu = l.pu || pu; });
     if(nb > 0) out.push({ x: x, c: c, nb: nb, pu: pu });
   });
   // les clients des livraisons (rangés à part ; ceux de la livraison ouverte sont déjà dans la liste ci-dessus)
@@ -25518,7 +25530,7 @@ function _depFichesFuts(){
     Object.keys(cl).forEach(function(cid){
       var c = cl[cid]; if(!c || _depEstFusionnee(c)) return;
       var nb = 0, pu = 0;
-      try{ _depLignesColis(c).forEach(function(l){ if(DEP_RE_FUT.test(l.nom || '')){ nb += (l.qte || 0); pu = l.pu || pu; } }); }catch(e){}
+      _depLignesFutStock(c).forEach(function(l){ nb += (l.qte || 0); pu = l.pu || pu; });
       if(nb > 0) out.push({ x: { src: 'col', collecteId: lid, clientId: cid, c: c }, c: c, nb: nb, pu: pu });
     });
   });
@@ -25529,7 +25541,7 @@ function _depFichesFuts(){
 // Ces fiches ne comptent donc pas parmi les clients « en attente à Mitry » (leur argent reste dans le bilan).
 window._depColFuts = function(id){ return _depColFuts(id); };
 window._depNbFutsFiche = function(c){
-  var n = 0; try{ _depLignesColis(c).forEach(function(l){ if(DEP_RE_FUT.test(l.nom || '')) n += (l.qte || 0); }); }catch(e){} return n;
+  var n = 0; _depLignesFutStock(c).forEach(function(l){ n += (l.qte || 0); }); return n;
 };
 function _depEstFutFiche(c){
   if(!c) return false;

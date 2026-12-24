@@ -8427,3 +8427,10 @@ Décidé (aperçu privé validé, pas encore codé) :
 - Liste modèle des postes fixes (montants en € ou FCFA, taux 655,957) modifiable par Eric dans Réglages ; chaque nouveau container la reprend ; montant modifiable par container. Paiements en plusieurs fois (montant, date, qui).
 - Dépenses fixes déjà saisies : celles qui correspondent à un poste de la liste → fixes, les autres → variables.
 - Liste provisoire reçue (container 40 pieds, total 11 580,66 €) : loyers Sénégal / France, salaires, vidéo, main-d'œuvre Sénégal / France, mairie, douanier, container 40 pieds, dédouanement. À vérifier : 3 500 000 FCFA = 5 335,71 € au taux fixe (le tableau dit 5 572,51 €).
+
+## 24/12/2026 — v3.99.540 (DEP v2.22.211) : inventaire des fûts, ligne « Achat d'un fut » pas comptée dans le stock
+Cobey : « tu peux me faire un inventaire des fûts Ramadan ? car on en a 1 manquant physiquement, on veut savoir ça vient d'où » ; « Mme Fall a reçu 2 fûts et Mme Tine 1 » ; « ok corrige ».
+- Inventaire (lecture seule) : 50 fûts Ramadan, tous chez des inscrits (31 chez les clients, 12 basculés en collecte, 7 en livraison le 24/12). 46 inscrits = 50 fûts promis = 50 sur les fiches. Côté Ramadan, le compte de l'appli était déjà juste : la fiche de collecte de Mme Tine (fût offert retiré) n'était pas comptée, et le 2e fût de Mme Fall était pris sur le lot Ramadan.
+- L'écart était dans les fûts normaux : une fiche de collecte du 29/11 avait sa ligne renommée « Achat d'un fut » → ses 2 fûts pris dans le stock (futLots) n'étaient plus reconnus. L'appli affichait 4 fûts libres au dépôt, il en reste 2.
+- departs.js : `_depLignesFutStock(c)` — si la fiche a des fûts pris dans le stock (futLots) et aucune ligne « Achat d'un fût 270 », une ligne « Achat d'un fut / Achat fût / Achat de 2 fûts » compte (`DEP_RE_FUT_LARGE`). Utilisé par `_depFichesFuts` et `_depNbFutsFiche`. Les vieilles ventes sans futLots (avant le suivi du stock, 2 fiches d'octobre / novembre) ne changent pas.
+- Testé avec les données du jour (lecture seule) : Au dépôt 4 → 2 ; Ramadan inchangé (0 libre, 7 réservés). Test du 2e fût Ramadan et balayage : PAGEERRORS [].
