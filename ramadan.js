@@ -97,6 +97,7 @@
     // 3. / 4. fût rempli : fiche de collecte ou de dépôt créée après l'inscription, avec un fût ; rangée dans un container = étape 4
     var voir = function(c){
       if(!tel(c)) return;
+      if(c.futBascule && aLigneOfferte(c)) return;   // 24/12/2026 : fût livré puis basculé → lu par suivi() (ramasse prévue / récupéré)
       // 13/12/2026 — Cobey (Mme Tine) : la fiche où le fût Ramadan a été OFFERT pendant la collecte ne prouve pas son retour :
       // ses colis (ex. 2 Barigo) sont partis AVANT. Elle compte seulement comme « Fût vide remis ».
       if(futOffertIci(c)){ n = Math.max(n, 1); return; }
@@ -110,7 +111,55 @@
     try{ var dd = window.depotClients || {}; Object.keys(dd).forEach(function(id){ voir(dd[id]); }); }catch(e){}
     return n;
   }
-  function etapeDe(r){ return Math.max(etapeAuto(r), r.etape ? idxEtape(r.etape) : 0); }
+  /* 24/12/2026 — Cobey : « les fûts Ramadan récupérés sont-ils notés quelque part ? » ; « il faudrait avoir une liste des fûts livrés, pour savoir où on en est ».
+     Suivi lu dans les fiches (même numéro) : date de livraison du fût vide, ramasse prévue (fiche basculée dans une collecte pas encore validée),
+     récupéré (le chauffeur a validé la ramasse), dans le container (container parti). */
+  var MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+  function jjmm(t){
+    t = String(t || '');
+    var m = t.match(/(\d{4})-(\d{2})-(\d{2})/); if(m) return m[3] + '/' + m[2];
+    m = t.toLowerCase().match(/(\d{1,2})\s+([a-zéû]+)/);
+    if(m){ var i = MOIS.indexOf(m[2]); if(i >= 0) return String(m[1]).padStart(2, '0') + '/' + String(i + 1).padStart(2, '0'); }
+    return '';
+  }
+  function dateCol(id){
+    var l = [].concat(window.livsFuts || [], window.collectes || []);
+    for(var i = 0; i < l.length; i++){ if(l[i] && l[i].id === id) return jjmm(l[i].date); }
+    return '';
+  }
+  function valide(col, id){ try{ return typeof window._depLivreFut === 'function' && !!window._depLivreFut(col, id); }catch(e){ return false; } }
+  function containerParti(c){ try{ var d = (window.departsData || {})[c.departId]; return !!d && /^(parti|arrive|cloture)$/.test(String(d.statut || '')); }catch(e){ return false; } }
+  function suivi(r){
+    var s = { livre: '', prevu: '', recup: '', cont: false }, depuis = (r.creeLe || 0) - 86400000;
+    var tel = function(c){ return c && typeof c === 'object' && (memeTel(c.tel, r.tel) || memeTel(c.tel2, r.tel)); };
+    try{
+      var cl = window.clientsLiv || {};
+      Object.keys(cl).forEach(function(lid){ var m = cl[lid] || {};
+        Object.keys(m).forEach(function(id){ var c = m[id];
+          if(tel(c) && aFutVendu(c) && (c.ramadan || (+c.creeLe || 0) >= depuis) && futDepose(lid, id)){ var d = dateCol(lid) || jjmm(c.futDepose); if(d && (!s.livre || s.livre.split('/').reverse().join('') < d.split('/').reverse().join(''))) s.livre = d; }
+        }); });
+    }catch(e){}
+    try{
+      var cp = window.clientsParCollecte || {};
+      Object.keys(cp).forEach(function(col){ if(String(col).indexOf('liv_') === 0) return; var m = cp[col] || {};
+        Object.keys(m).forEach(function(id){ var c = m[id];
+          if(!tel(c) || !c.futBascule || !aLigneOfferte(c)) return;
+          if(!s.livre) s.livre = (c.futBascule.livraison && dateCol(c.futBascule.livraison)) || jjmm(c.futDepose);
+          if(valide(col, id)){ s.recup = dateCol(col) || s.recup; if(containerParti(c)) s.cont = true; }
+          else s.prevu = dateCol(col) || s.prevu || '?';
+        }); });
+    }catch(e){}
+    return s;
+  }
+  function etapeDe(r){
+    var s = suivi(r), a = s.cont ? 3 : s.recup ? 2 : (s.livre || s.prevu) ? 1 : 0;
+    return Math.max(a, etapeAuto(r), r.etape ? idxEtape(r.etape) : 0);
+  }
+  // Où en est le fût : 'inscrit' (à livrer) | 'chez' (fût vide chez le client) | 'prevu' (ramasse prévue) | 'recupere' | 'container'
+  function categorie(r){
+    var e = etapeDe(r); if(e >= 3) return 'container'; if(e === 2) return 'recupere'; if(e === 0) return 'inscrit';
+    return suivi(r).prevu ? 'prevu' : 'chez';
+  }
 
   /* ---------- écoute Firebase ---------- */
   function demarrer(){
@@ -161,6 +210,10 @@
       + '<div class="rm-tel">📞 ' + esc(r.tel || '—') + (adrAff(r) ? ' · 📍 ' + esc(adrAff(r)) : '') + '</div>'
       + '<div class="rm-etapes">' + ETAPES.map(function(x, i){ return '<span class="rm-st' + (i <= e ? ' on' : '') + '"><span class="rm-pt' + (i <= e ? ' on' : '') + '" title="' + esc(x.lib) + '">' + x.ico + '</span><small>' + MOTS[i] + '</small></span>'; }).join('<i></i>') + '</div>'
       + '<div class="rm-et e' + e + '">' + (attente ? '⏳ Liste d’attente : pas de fût pour l’instant' + (x.nb > 1 ? ' (' + x.nb + ' fûts demandés)' : '') : et.ico + ' ' + esc(et.lib)) + '</div>'
+      + (function(){ if(attente) return ''; var s = suivi(r), p = [];
+          if(s.livre) p.push('🛢️ Livré le ' + esc(s.livre));
+          if(s.recup) p.push('📦 Récupéré le ' + esc(s.recup)); else if(s.prevu) p.push('📅 Ramasse prévue le ' + esc(s.prevu));
+          return p.length ? '<div class="rm-suivi">' + p.join(' · ') + '</div>' : ''; })()
       // 10/12/2026 — Cobey / Issyaka : « il faut qu'on puisse voir les notes et les modifier » : toucher la note (ou « Ajouter une note ») l'ouvre.
       + (r.note ? '<button type="button" class="rm-note" data-rm-note="' + esc(r.id) + '"><span>📝 ' + esc(r.note) + '</span><i>✏️</i>'
           + (r.noteLe ? '<small>modifiée par ' + esc(r.notePar || '?') + ' le ' + esc(tsFr(r.noteLe)) + '</small>' : '') + '</button>'
@@ -178,8 +231,11 @@
   function pageHtml(){
     var l = places(), n = l.donnes, att = l.attente;
     // 17/12/2026 — Cobey : « le détail n'est pas très clair, je crois que c'est à cause des clients qui ont deux fûts » → clients ET fûts.
-    var parEt = [0, 0, 0, 0], futsEt = [0, 0, 0, 0], futsTous = 0, futsAtt = 0;
-    l.forEach(function(x){ futsTous += x.nb; if(x.att){ futsAtt += x.nb; return; } var e = etapeDe(x.r); parEt[e]++; futsEt[e] += x.nb; });
+    var parEt = [0, 0, 0, 0], futsEt = [0, 0, 0, 0], futsTous = 0, futsAtt = 0, cat = {}, nCat = {}, fCat = {};
+    l.forEach(function(x){ futsTous += x.nb; if(x.att){ futsAtt += x.nb; return; } var e = etapeDe(x.r); parEt[e]++; futsEt[e] += x.nb;
+      var k = categorie(x.r); cat[x.r.id] = k; nCat[k] = (nCat[k] || 0) + 1; fCat[k] = (fCat[k] || 0) + x.nb; });
+    // 24/12/2026 — Cobey : « une liste des fûts livrés, pour savoir où on en est » : où sont les fûts, en un coup d'œil (toucher = filtrer).
+    var SUIVI = [['inscrit', 'À livrer'], ['chez', 'Chez le client'], ['prevu', 'Ramasse prévue'], ['recupere', 'Récupérés'], ['container', 'Dans le container']];
     var cf = function(nc, nf){ return nc + ' client' + (nc > 1 ? 's' : '') + ' · ' + nf + ' fût' + (nf > 1 ? 's' : ''); };
     var h = '<div class="rm-tete"><div class="rm-lune">🌙</div><div><div class="rm-gros' + (n >= NB_FUTS ? ' plein' : '') + '">' + n + ' / ' + NB_FUTS + '</div><div class="rm-sous">fûts attribués · <b>' + (n >= NB_FUTS ? 'plus aucun fût libre' : 'il reste ' + (NB_FUTS - n) + ' fût' + (NB_FUTS - n > 1 ? 's' : '')) + '</b>' + (att ? ' · ' + att + ' en attente' : '') + '</div></div></div>'
       + '<div class="rm-barre"><span style="width:' + Math.round(n / NB_FUTS * 100) + '%"></span></div>'
@@ -187,15 +243,19 @@
           : att ? '<div class="rm-plein">Le 1er en attente veut plus de fûts qu’il n’en reste : réduis son nombre de fûts ou attends un désistement.</div>' : '')
       + '<div class="rm-2b"><button type="button" class="rm-nouveau" id="rm-nouveau">＋ Inscrire un client</button>'
       +   '<button type="button" class="rm-nouveau rm-carte-b" id="rm-carte">🗺️ Carte des livraisons</button></div>'
+      + '<div class="rm-ou"><div class="rm-ou-t">Où en sont les fûts</div><div class="rm-ou-g">'
+      +   SUIVI.map(function(z){ return '<button type="button" class="rm-ou-c' + (filtre === z[0] ? ' on' : '') + '" data-rm-f="' + (filtre === z[0] ? '' : z[0]) + '"><b>' + (fCat[z[0]] || 0) + '</b><span>' + z[1] + '</span></button>'; }).join('')
+      + '</div></div>'
       + '<select class="dep-select-filtre rm-select" id="rm-filtre" aria-label="Filtrer par étape">'
       +   '<option value=""' + (filtre === '' ? ' selected' : '') + '>Tous les clients (' + cf(l.length, futsTous) + ')</option>'
-      +   ETAPES.map(function(x, i){ return '<option value="' + x.k + '"' + (filtre === x.k ? ' selected' : '') + '>' + x.ico + ' ' + esc(FILTRE_LIB[i]) + ' (' + cf(parEt[i], futsEt[i]) + ')</option>'; }).join('')
+      +   SUIVI.map(function(z){ var ic = { inscrit: '📝', chez: '🛢️', prevu: '📅', recupere: '📦', container: '🚢' }[z[0]];
+            return '<option value="' + z[0] + '"' + (filtre === z[0] ? ' selected' : '') + '>' + ic + ' ' + z[1] + ' (' + cf(nCat[z[0]] || 0, fCat[z[0]] || 0) + ')</option>'; }).join('')
       +   (att ? '<option value="attente"' + (filtre === 'attente' ? ' selected' : '') + '>⏳ Liste d’attente (' + cf(att, futsAtt) + ')</option>' : '')
       + '</select>';
     var cartes = l.filter(function(x){
       if(!filtre) return true;
       if(filtre === 'attente') return !!x.att;
-      return !x.att && ETAPES[etapeDe(x.r)].k === filtre;
+      return !x.att && cat[x.r.id] === filtre;
     });
     h += cartes.length ? cartes.map(carteHtml).join('') : '<div class="rm-vide">' + (l.length ? 'Personne à cette étape.' : 'Aucun inscrit pour le moment. Touche « Inscrire un client » dès qu’un client confirme.') + '</div>';
     return h;
@@ -644,6 +704,10 @@
     + '.rm-l1{display:flex;gap:12px;align-items:center;font-size:16px}.rm-nom{min-width:0;flex:1;text-align:left;border:0;background:none;padding:4px 0;font:800 16px var(--font,inherit);color:inherit;cursor:pointer}.rm-nom i{font-style:normal;font-size:13px;opacity:.6}.rm-rang{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:54px;height:54px;background:#4a2f8f;color:#fff;font-weight:800;border-radius:14px;line-height:1;padding:0 4px}.rm-rang b{font-size:22px}.rm-rang small{font-size:9px;opacity:.85;letter-spacing:.04em}button.rm-rang{border:0;font-family:inherit;cursor:pointer}.rm-rang.multi{min-width:64px}.rm-rang.multi b{font-size:17px}.att .rm-rang{background:#e9e9e9;color:#555}'
     + '.rm-tel{font-size:13.5px;margin:4px 0 8px;color:var(--text2,#444)}'
     + '.rm-etapes{display:flex;align-items:flex-start;margin:6px 0 6px}.rm-st{display:flex;flex-direction:column;align-items:center;gap:3px;width:58px;flex:none}.rm-st small{font-size:10.5px;font-weight:700;color:var(--text3,#888);white-space:nowrap}.rm-st.on small{color:#4a2f8f}.rm-etapes i{flex:1;height:2px;background:var(--border,#ddd);margin:15px -10px 0}.rm-pt{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;background:#f1f1f1;filter:grayscale(1);opacity:.55}.rm-pt.on{background:#ede7fb;filter:none;opacity:1;box-shadow:0 0 0 2px #7a5cf0}'
+    + '.rm-suivi{font-size:13px;font-weight:700;color:#0a5c35;background:#e8f5ee;border-radius:8px;padding:5px 9px;margin-top:6px}'
+    + '.rm-ou{background:var(--white,#fff);border:1.5px solid var(--border,#ddd);border-radius:14px;padding:10px;margin:0 0 12px}.rm-ou-t{font-size:12px;font-weight:800;color:var(--text3,#667);margin:0 2px 8px}'
+    + '.rm-ou-g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.rm-ou-c{border:0;border-radius:10px;background:#f3f0fb;padding:8px 2px;cursor:pointer;font:inherit;color:inherit;min-height:56px}'
+    + '.rm-ou-c b{display:block;font-size:20px;font-weight:900;color:#4a2f8f}.rm-ou-c span{display:block;font-size:10.5px;font-weight:800;color:var(--text3,#667);line-height:1.2}.rm-ou-c.on{background:#4a2f8f}.rm-ou-c.on b,.rm-ou-c.on span{color:#fff}'
     + '.rm-et{font-weight:800;font-size:13.5px;color:#4a2f8f}.rm-et.e3{color:#0a7a45}.att .rm-et{color:#888}'
     + '.rm-note{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;width:100%;box-sizing:border-box;text-align:left;border:0;font:600 13px var(--font,inherit);color:inherit;background:var(--bg,#f6f6f6);border-radius:10px;padding:7px 10px;margin-top:6px;cursor:pointer}'
     + '.rm-note span{flex:1;min-width:0;white-space:pre-wrap;word-break:break-word}.rm-note i{font-style:normal;flex:none}.rm-note small{flex-basis:100%;font-size:11px;color:var(--text3,#888);font-weight:600}'
