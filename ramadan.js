@@ -164,7 +164,7 @@
   /* ---------- écoute Firebase ---------- */
   function demarrer(){
     if(ecoute || !pret()) return; ecoute = true;
-    try{ ref().on('value', function(s){ data = s.val() || {}; window._ramadanCharge = true; majSous(); try{ rendre(); }catch(e){}
+    try{ ref().on('value', function(s){ data = s.val() || {}; window._ramadanCharge = true; try{ window._depAuteursRamadan && window._depAuteursRamadan(); }catch(e){} majSous(); try{ rendre(); }catch(e){}
       // 17/12/2026 : les inscrits apparaissent dans Fûts › Clients ; l'écran Fûts ouvert se met à jour.
       try{ var sc = document.querySelector('.screen.active'); if(sc && sc.id === 's-dep-futs' && typeof window._depRafraichirFuts === 'function') window._depRafraichirFuts(); }catch(e){} }, function(e){ console.error('ramadan : lecture', e); ecoute = false; }); }catch(e){ console.error('ramadan', e); ecoute = false; }
   }

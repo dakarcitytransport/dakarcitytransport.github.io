@@ -8448,3 +8448,9 @@ Cobey (capture de la collecte du 3/01, message « ⚠️ Fiche introuvable, rée
 - Correction : la bascule met `fiche.id = newId` ; et `_depSeparerLivraisons` (appelé après chaque chargement) remet en mémoire `c.id` = sa place dans la base pour toutes les fiches (répare aussi les anciennes).
 - Carte de collecte et feuille de route du camion : pour un client de l'offre Ramadan, la pastille d'auteur montre celui qui l'a inscrit à l'offre (`_auteurAffiche`), sinon l'auteur de la fiche. Les statistiques par collaborateur ne changent pas.
 - Testé avec les données du jour (lecture seule) : la carte s'ouvre, pastille « Issyaka ». Balayage : PAGEERRORS [].
+
+## 25/12/2026 — v3.99.543 (DEP v2.22.213) : fiche Ramadan au nom de celui qui a inscrit le client (même pour les stats)
+Cobey : « Celui qui a inscrit la cliente, c'est pas celui qui a créé sa fiche en même temps ? » ; « Mets le nom, même pour les stats, de celui qui a inscrit à l'offre ».
+- Les fiches créées au placement prennent déjà `by` = l'inscripteur Ramadan (`_depFicheRamadanNeuve`). Les anciennes (créées avant) étaient au nom de celui qui avait placé le fût.
+- departs.js : `window._depAuteursRamadan()` — pour toute fiche `ramadan` (collectes, livraisons, dépôt), si l'inscripteur de la liste Ramadan (même numéro) est différent de `by`, met `by` à jour en mémoire et écrit le seul champ `by` dans la base (une fois par fiche). Appelé après chaque chargement (`_depSeparerLivraisons`) et à l'arrivée de la liste Ramadan.
+- Avec les données du jour : 15 fiches corrigées. Testé (lecture seule, écritures simulées) ; balayage : PAGEERRORS [].

@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.212';
+var DEP_VERSION = 'v2.22.213';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25773,6 +25773,28 @@ function _depAssurerAttente(){
 }
 function _depColFuts(colId){ return _depLivraisonsFuts().filter(function(k){ return k && k.id === colId; })[0] || null; }
 // À appeler après chaque chargement venu de la base : sort les livraisons de `collectes`, `clientsParCollecte` et `dispatchParCollecte`.
+/* 25/12/2026 — Cobey : « mets le nom, même pour les stats, de celui qui a inscrit à l'offre » : une fiche Ramadan appartient (by) à la
+   personne qui a inscrit le client sur la liste Ramadan. Les fiches créées avant (au nom de celui qui a placé le fût) sont corrigées
+   une fois, en mémoire et dans la base (champ by seul). */
+var _depAuteursFaits = {};
+window._depAuteursRamadan = function(){
+  if(typeof window._ramadanInscritPar !== 'function' || !window._ramadanCharge) return;
+  var maj = {};
+  var voir = function(c, chemin){
+    if(!c || typeof c !== 'object' || !c.ramadan) return;
+    var p = ''; try{ p = window._ramadanInscritPar(c.tel, c.tel2) || ''; }catch(e){}
+    if(!p || p === c.by) return;
+    c.by = p;
+    if(!_depAuteursFaits[chemin]){ _depAuteursFaits[chemin] = 1; maj[chemin + '/by'] = p; }
+  };
+  try{
+    [window.clientsParCollecte, window.clientsLiv].forEach(function(tout){
+      Object.keys(tout || {}).forEach(function(col){ var m = tout[col] || {}; Object.keys(m).forEach(function(k){ voir(m[k], 'dct/clients/' + col + '/' + k); }); });
+    });
+    var dp = window.depotClients || {}; Object.keys(dp).forEach(function(k){ voir(dp[k], 'dct_depot/' + k); });
+  }catch(e){}
+  if(Object.keys(maj).length && window.db && window.currentUser){ try{ window._lastWriteTime = Date.now(); db.ref().update(maj).catch(function(){}); }catch(e){} }
+};
 window._depSeparerLivraisons = function(){
   // 25/12/2026 — Cobey (Mme Fall, « Fiche introuvable, réessayez ») : une fiche passée d'une livraison à une collecte gardait son
   // ancien numéro interne (c.id ≠ sa place dans la base) → toucher la carte ouvrait une fiche qui n'existe pas. On remet le bon numéro.
@@ -25782,6 +25804,7 @@ window._depSeparerLivraisons = function(){
         Object.keys(m).forEach(function(k){ var c = m[k]; if(c && typeof c === 'object' && c.id && c.id !== k) c.id = k; }); });
     });
   }catch(e){}
+  try{ window._depAuteursRamadan(); }catch(e){}
   try{
     var cols = window.collectes || [];
     var futs = cols.filter(function(c){ return c && c.type === 'futs'; });
