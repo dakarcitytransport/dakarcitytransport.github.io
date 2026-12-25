@@ -8441,3 +8441,10 @@ Cobey : « Les fûts Ramadan récupérés sont-ils notés quelque part ? » ; «
 - ramadan.js : `suivi(r)` lit, pour chaque inscrit (même numéro), la date de livraison du fût vide, la ramasse prévue (fiche basculée dans une collecte pas encore validée), « récupéré » (ramasse validée par le chauffeur), « dans le container » (container parti / arrivé / clôturé). `etapeDe` s'en sert ; les fiches basculées ne passent plus par l'ancien calcul.
 - Écran Offre Ramadan : bloc « Où en sont les fûts » (À livrer / Chez le client / Ramasse prévue / Récupérés / Dans le container, en nombre de fûts ; toucher = filtrer, retoucher = tout). Le menu des étapes reprend les mêmes 5 lignes. Sur chaque client : « 🛢️ Livré le JJ/MM · 📅 Ramasse prévue le JJ/MM » ou « 📦 Récupéré le JJ/MM ».
 - Testé avec les données du jour (lecture seule) : 6 à livrer, 32 chez le client, 10 ramasse prévue, 2 récupérés (ramassés le 20/12), 0 dans le container = 50. Balayage : PAGEERRORS [].
+
+## 25/12/2026 — v3.99.542 (DEP v2.22.212) : « Fiche introuvable » sur une cliente Ramadan basculée + auteur Ramadan sur la carte
+Cobey (capture de la collecte du 3/01, message « ⚠️ Fiche introuvable, réessayez. ») : « À la base c'est Issyaka qui a ajouté la cliente ».
+- Cause : en passant une fiche de la livraison vers une collecte (`depConfirmerBasculeFut`), la copie gardait l'ancien numéro interne (`c.id`) alors qu'elle était rangée sous un nouveau → toucher la carte ouvrait une fiche qui n'existe pas. 4 fiches basculées concernées dans la base.
+- Correction : la bascule met `fiche.id = newId` ; et `_depSeparerLivraisons` (appelé après chaque chargement) remet en mémoire `c.id` = sa place dans la base pour toutes les fiches (répare aussi les anciennes).
+- Carte de collecte et feuille de route du camion : pour un client de l'offre Ramadan, la pastille d'auteur montre celui qui l'a inscrit à l'offre (`_auteurAffiche`), sinon l'auteur de la fiche. Les statistiques par collaborateur ne changent pas.
+- Testé avec les données du jour (lecture seule) : la carte s'ouvre, pastille « Issyaka ». Balayage : PAGEERRORS [].

@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.211';
+var DEP_VERSION = 'v2.22.212';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25774,6 +25774,14 @@ function _depAssurerAttente(){
 function _depColFuts(colId){ return _depLivraisonsFuts().filter(function(k){ return k && k.id === colId; })[0] || null; }
 // À appeler après chaque chargement venu de la base : sort les livraisons de `collectes`, `clientsParCollecte` et `dispatchParCollecte`.
 window._depSeparerLivraisons = function(){
+  // 25/12/2026 — Cobey (Mme Fall, « Fiche introuvable, réessayez ») : une fiche passée d'une livraison à une collecte gardait son
+  // ancien numéro interne (c.id ≠ sa place dans la base) → toucher la carte ouvrait une fiche qui n'existe pas. On remet le bon numéro.
+  try{
+    [window.clientsParCollecte, window.clientsLiv].forEach(function(tout){
+      Object.keys(tout || {}).forEach(function(col){ var m = tout[col] || {};
+        Object.keys(m).forEach(function(k){ var c = m[k]; if(c && typeof c === 'object' && c.id && c.id !== k) c.id = k; }); });
+    });
+  }catch(e){}
   try{
     var cols = window.collectes || [];
     var futs = cols.filter(function(c){ return c && c.type === 'futs'; });
@@ -27571,6 +27579,7 @@ window.depConfirmerBasculeFut = function(){
   // Une ancienne fiche du dépôt d'attente n'en a pas : elle rejoindra un container à la ramasse.
   if(depSrc || !fiche.departId || fiche.departId === DEP_ID_DEPOT) fiche.departId = '';
   fiche.futBascule = { de: id, le: Date.now(), par: u.name || u.id || '', livraison: depSrc ? '' : srcCol };
+  fiche.id = newId;   // 25/12/2026 — Mme Fall « Fiche introuvable » : la fiche gardait l'ancien numéro → on ne pouvait plus l'ouvrir
   if(!window.clientsParCollecte[colId]) window.clientsParCollecte[colId] = {};
   window.clientsParCollecte[colId][newId] = fiche;
   if(!window.dispatchParCollecte[colId]) window.dispatchParCollecte[colId] = { trucks: {}, assigned: {} };

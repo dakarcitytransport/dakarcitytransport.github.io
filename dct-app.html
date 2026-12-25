@@ -72,7 +72,7 @@ if(/[?&]facture=/.test(location.search)){
 (function(){ try{ var t=localStorage.getItem('dct_look_test'), c=localStorage.getItem('dct_look_cache'), v=(t==='v1'||t==='v2')?t:c;
   var h=document.documentElement; if(v==='v2') h.classList.add('look-v2'); h.setAttribute('data-mode', localStorage.getItem('dct_look_mode')||'auto'); }catch(e){} })();
 </script>
-<link rel="stylesheet" href="look-v2.css?v=v3.99.541">
+<link rel="stylesheet" href="look-v2.css?v=v3.99.542">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -2385,7 +2385,7 @@ function _fusionnerListeCollectes(distant, local, supprimees){
 
 // ===== FIN FIREBASE =====
 
-var APP_VERSION = 'v3.99.541';
+var APP_VERSION = 'v3.99.542';
 var APP_UPDATE = '19/08/2026 à 13:40';
 var COLLABS = [
   {id:'IS',name:'Issyaka',   bg:'#FFE8CC',color:'#A04800'},
@@ -11344,7 +11344,7 @@ function renderClientsTab(){
         // l'auteur n'est pas enregistré. On retrouve la couleur par le
         // nom, comme le fait déjà la feuille de route du camion, et on ne
         // dessine rien quand l'auteur est inconnu.
-        +'<div class="cr-bas">'+_pastilleAuteurClient(c.by)
+        +'<div class="cr-bas">'+_pastilleAuteurClient(_auteurAffiche(c))
         +pillHtml+'</div></div></div>';
       (function(cid){row.onclick=function(){openClientFiche(cid,'s-collecte');};})(c.id);
       block.appendChild(row);
@@ -11390,6 +11390,11 @@ function _nouvelIdClient(){
   return _idUnique('C', pris);
 }
 
+// 25/12/2026 — Cobey : « à la base c'est Issyaka qui a ajouté la cliente » : un client de l'offre Ramadan affiche celui qui l'a inscrit.
+function _auteurAffiche(c){
+  var a=''; if(c&&c.ramadan){ try{ a=window._ramadanInscritPar?window._ramadanInscritPar(c.tel,c.tel2):''; }catch(e){} }
+  return a||(c&&c.by)||'';
+}
 function openClientFiche(id,retour){
   currentClientId=id;clientRetour=retour||'s-collecte';
   var bk=document.getElementById('client-back');if(bk)bk.onclick=function(){goTo(clientRetour);};
@@ -12902,7 +12907,7 @@ function renderCamion(k){
     // Bande « Ajouté par » bien visible (nouveau look seulement ; en V1 la mention reste sous le nom).
     var parBande=null;
     if(c.by){ parBande=document.createElement('div'); parBande.className='route-by';
-      parBande.innerHTML='<span class="rb-l">Ajout\u00e9 par</span>'+_pastilleAuteurClient(c.by); }
+      parBande.innerHTML='<span class="rb-l">Ajout\u00e9 par</span>'+_pastilleAuteurClient(_auteurAffiche(c)); }
     var det=document.createElement('div');det.className='route-details';
     var telClean=(c.tel||'').replace(/\s/g,'');
     var adresseFull=(c.adresse||'')+', '+(c.cp||'')+' '+(c.ville||'');
