@@ -186,7 +186,7 @@ input{width:100%;padding:14px;border:1.5px solid var(--border);border-radius:10p
 // Repère visible en bas de l'écran de tournée (#tr-version) pour vérifier
 // rapidement qu'une mise à jour est bien en ligne, sans deviner via le
 // comportement — même principe que "Module départs vX.X.X" dans departs.js.
-var CHAUFFEUR_VERSION = 'v1.10.2';
+var CHAUFFEUR_VERSION = 'v1.10.3';
 
 function $(id){ return document.getElementById(id); }
 function esc(s){
@@ -1083,11 +1083,14 @@ function _executerCloture(){
   if(chartresEnCours){ _executerClotureChartres(); return; }
   var id = clientCourantPhoto;
   var ts = Date.now();
+  // v1.10.3 — 26/12/2026 (Cobey : chauffeur externe à la prochaine collecte, « vérifie qu'il n'y aura pas de bug ») :
+  // on AJOUTE les photos au lieu de remplacer tout le dossier. Un client dont le fût a été livré puis basculé dans la collecte
+  // a déjà sa photo du fût déposé ici (dct_photos_colis/<id>) : l'ancien set() l'effaçait.
   var mapPhotos = {};
-  photosCourantes.forEach(function(p, i){ mapPhotos['p' + i] = p; });
+  photosCourantes.forEach(function(p, i){ mapPhotos['ch' + ts + '_' + i] = p; });
   var c = clientsTournee.find(function(x){ return x.id === id; });
   var cheminPhotos = ctx.france ? 'france_photos/' + id : 'dct_photos_colis/' + id;
-  db.ref(cheminPhotos).set(mapPhotos).then(function(){
+  db.ref(cheminPhotos).update(mapPhotos).then(function(){
     return db.ref(_cheminTruck('chauffeurStatuts/' + id)).set({
       etat: 'recupere', ts: ts, nbPhotos: photosCourantes.length
     });

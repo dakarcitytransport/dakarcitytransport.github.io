@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.213';
+var DEP_VERSION = 'v2.22.214';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -16612,7 +16612,7 @@ window.depOuvrirValidation = function(id, tk, name, prix, opts){
       var arr = Object.keys(v).map(function(kk){ return v[kk]; }).filter(function(p){ return p && p.d; });
       arr.sort(function(a,b){ return (a.ts||0) - (b.ts||0); });
       if(arr.length && _depValiderCtx && _depValiderCtx.clientId === id){
-        _depValiderCtx.photos = arr.slice(0, PHOTO_MAX);
+        _depValiderCtx.photos = arr.slice(0, Math.max(PHOTO_MAX, arr.length));   // 26/12/2026 : photo du fût déposé + 5 du chauffeur = 6, on n'en perd aucune
         _depRenderPhotosGrille('dv');
       }
     });
@@ -20701,6 +20701,9 @@ window.depConfirmerNouveauCamionExterne = function(){
   }catch(e){}
   closeModal('modal-add-truck-externe');
   try{ if(window.db && window.firebaseReady) db.ref('dct_codes_externe/' + code).set({ collecteId: window.currentCollecteId, camion: k, nom: nom, ts: Date.now() }); }catch(e){ console.error('departs: écriture code externe', e); }
+  // 26/12/2026 : le camion externe est écrit TOUT DE SUITE dans la base (pas seulement par sauvegarder(), différé) : sinon une
+  // resynchronisation pouvait l'effacer avant l'enregistrement, et le chauffeur voyait « Cette tournée n'existe plus ».
+  try{ if(window.db && window.firebaseReady && window.currentCollecteId){ window._lastWriteTime = Date.now(); db.ref('dct/dispatch/' + window.currentCollecteId + '/trucks/' + k).set(trks[k]); } }catch(e){ console.error('departs: écriture camion externe', e); }
   sauvegarder();
   renderDispatchTab();
   _depAfficherCodeExterne(nom, code);

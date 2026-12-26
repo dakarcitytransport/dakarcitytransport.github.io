@@ -8480,3 +8480,11 @@ Cobey (capture de l'accueil « Dakar City Transport · Équipe interne · 6 coll
 - Cause : dct-app.html affiche son accueil de secours (`retourEspaces`, liste `SOCIETES`) avant que departs.js soit téléchargé ; departs.js le remplace ensuite par les 4 espaces. Sur un réseau lent, l'ancien écran restait visible.
 - Correction : tant que departs.js n'a pas greffé `retourEspaces` (`_depPatch`), l'accueil de secours ne montre rien et réessaie toutes les 300 ms (jusqu'à 10 s, et seulement si l'écran de connexion est encore affiché) ; le secours ne s'affiche que si departs.js n'arrive jamais.
 - Testé en retardant departs.js de 5 s : avant, l'ancien accueil apparaissait ; maintenant rien, puis les 4 espaces. Balayage : PAGEERRORS [].
+
+## 26/12/2026 — v3.99.550 (DEP v2.22.214, CHAUFFEUR v1.10.3) : vérification avant la collecte avec un chauffeur externe
+Cobey : « Pour la prochaine collecte, on va faire appel à un chauffeur externe. Ça faisait longtemps… On a fait pas mal de modifications depuis. Tu peux checker s'il n'y aura pas de bug ce jour-là ? »
+- Testé de bout en bout en local (faux Firebase + vraies fiches de la collecte du 27/12, lecture seule) : création du camion externe et de son code, page chauffeur (code, liste, « Récupéré (photo) », « Non récupéré » + motif, compteur), écran Valider.
+- Corrigé 1 (chauffeur.html) : la page chauffeur REMPLAÇAIT tout le dossier photos du client (`set`) → pour un client dont le fût a été livré puis basculé dans la collecte (fûts Ramadan, 9 dans la collecte du 27/12), la photo du fût déposé était effacée. Maintenant elle AJOUTE ses photos (`update`, clés `ch<ts>_<i>`).
+- Corrigé 2 (departs.js) : le camion externe est écrit tout de suite dans la base (`dct/dispatch/<col>/trucks/<T..>`), plus seulement par la sauvegarde différée qu'une resynchronisation pouvait écraser (le chauffeur aurait vu « Cette tournée n'existe plus »).
+- Corrigé 3 (departs.js) : l'écran Valider garde toutes les photos chargées (photo du fût + 5 du chauffeur = 6) au lieu de couper à 5.
+- Rien d'autre à signaler : le Worker accepte toujours le mode « chauffeur » (code lu dans dct_codes_externe), les fiches gardent leur numéro (correction v3.99.542), le chauffeur ne touche pas aux prix. Balayage : PAGEERRORS [].
