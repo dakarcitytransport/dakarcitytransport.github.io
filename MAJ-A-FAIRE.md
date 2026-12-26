@@ -8471,3 +8471,6 @@ Cobey : « Il manque l'étoile sur le trait que t'as mis là, parce que là, ça
 
 ## 26/12/2026 — v3.99.547 : fourgon de l'écran de chargement plus petit
 Cobey : « Il a l'air un peu gros, le fourgon. » → largeur 230 → 170 px (`.dct-van-scene`). Testé (capture plein écran iPhone).
+
+## 26/12/2026 — v3.99.548 : fourgon encore plus petit
+Cobey : « Réduis-le encore un peu. » → largeur 170 → 130 px (`.dct-van-scene`).
