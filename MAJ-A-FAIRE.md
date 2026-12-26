@@ -8488,3 +8488,8 @@ Cobey : « Pour la prochaine collecte, on va faire appel à un chauffeur externe
 - Corrigé 2 (departs.js) : le camion externe est écrit tout de suite dans la base (`dct/dispatch/<col>/trucks/<T..>`), plus seulement par la sauvegarde différée qu'une resynchronisation pouvait écraser (le chauffeur aurait vu « Cette tournée n'existe plus »).
 - Corrigé 3 (departs.js) : l'écran Valider garde toutes les photos chargées (photo du fût + 5 du chauffeur = 6) au lieu de couper à 5.
 - Rien d'autre à signaler : le Worker accepte toujours le mode « chauffeur » (code lu dans dct_codes_externe), les fiches gardent leur numéro (correction v3.99.542), le chauffeur ne touche pas aux prix. Balayage : PAGEERRORS [].
+
+## 26/12/2026 — v3.99.551 (DEP v2.22.215) : signature DCT + 3 contacts à la fin de tous les messages WhatsApp
+Cobey : « pour chaque bouton qui envoie un message… rajouter à la fin une signature, Dakar City Transport, ainsi que les 3 noms et les 3 numéros des collaborateurs… pour pas que le client se demande quel est ce numéro-là » (numéros donnés par l'affiche publique DCT).
+- departs.js : `DEP_SIGNATURE` + `_depSignerMsg(t)` (ajoutée une seule fois). Appliquée dans `_depOuvrirWhatsapp` (tous les boutons WhatsApp : facture, avis d'arrivée, relances, relance de paiement, message de ramassage Ramadan…) et dans les boutons « Copier » (facture, relance). Pas sur les messages de Mamadou (destinataires au Sénégal) ni sur le message du code chauffeur.
+- Testé (message de ramassage Ramadan) ; balayage : PAGEERRORS [].

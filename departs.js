@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.214';
+var DEP_VERSION = 'v2.22.215';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -11329,7 +11329,20 @@ function _depTexteRelancePaiement(c, d, p, estLiv){
 
 // Ouvre WhatsApp. Un lien « cliqué » (plutôt que window.open) passe mieux dans le raccourci iPhone ; et si l'appli est
 // restée au premier plan 1,6 s après, on le dit (Cobey, 06/11/2026 : « ça a validé mais ça ne m'a pas amené sur WhatsApp »).
+/* 26/12/2026 — Cobey : « pour chaque bouton qui envoie un message, rajouter à la fin une signature : Dakar City Transport, les 3 noms
+   et les 3 numéros… quand l'un envoie un message au client de l'autre, pour pas que le client se demande quel est ce numéro ».
+   Numéros = ceux de l'affiche publique DCT. Ajoutée une seule fois (pas si le texte l'a déjà). Pas sur les messages de Mamadou. */
+var DEP_SIGNATURE = '——\nDakar City Transport 🇸🇳\nVos contacts :\n• Issyaka : 06 69 18 30 01\n• Aminata : 06 12 78 80 95\n• Abdoulaye : 06 03 67 04 98';
+function _depSignerMsg(t){
+  t = String(t || ''); if(!t.trim() || t.indexOf('Vos contacts :') >= 0) return t;
+  return t.replace(/\s+$/, '') + '\n\n' + DEP_SIGNATURE;
+}
+window._depSignerMsg = _depSignerMsg;
 function _depOuvrirWhatsapp(url){
+  try{
+    var m = String(url || '').match(/^(https:\/\/wa\.me\/[^?]*\?text=)(.*)$/);
+    if(m) url = m[1] + encodeURIComponent(_depSignerMsg(decodeURIComponent(m[2])));
+  }catch(e){}
   try{
     var a = document.createElement('a');
     a.href = url; a.target = '_blank'; a.rel = 'noopener';
@@ -11510,7 +11523,7 @@ window.depCopierMessageWhatsapp = function(){
   if(!ctx){ toast('⚠️ Facture introuvable.'); return; }
   var c = _depClientPourFacture(ctx);
   if(!c){ toast('⚠️ Client introuvable.'); return; }
-  var msg = _depTexteMessageFacture(c, ctx);
+  var msg = _depSignerMsg(_depTexteMessageFacture(c, ctx));
 
   var reussi = function(){ toast('📋 Message copié'); };
   var echoue = function(){ toast('⚠️ Copie impossible — sélectionnez le message manuellement.'); };
@@ -21086,6 +21099,7 @@ function _depTelIntlRelance(tel){
 }
 
 function _depCopierTexteRelance(msg){
+  msg = _depSignerMsg(msg);
   var reussi = function(){ toast('📋 Message copié'); };
   var echoue = function(){ toast('⚠️ Copie impossible — sélectionnez le message manuellement.'); };
   var repliManuel = function(){
