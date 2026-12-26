@@ -72,7 +72,7 @@ if(/[?&]facture=/.test(location.search)){
 (function(){ try{ var t=localStorage.getItem('dct_look_test'), c=localStorage.getItem('dct_look_cache'), v=(t==='v1'||t==='v2')?t:c;
   var h=document.documentElement; if(v==='v2') h.classList.add('look-v2'); h.setAttribute('data-mode', localStorage.getItem('dct_look_mode')||'auto'); }catch(e){} })();
 </script>
-<link rel="stylesheet" href="look-v2.css?v=v3.99.544">
+<link rel="stylesheet" href="look-v2.css?v=v3.99.545">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -2385,7 +2385,7 @@ function _fusionnerListeCollectes(distant, local, supprimees){
 
 // ===== FIN FIREBASE =====
 
-var APP_VERSION = 'v3.99.544';
+var APP_VERSION = 'v3.99.545';
 var APP_UPDATE = '19/08/2026 à 13:40';
 var COLLABS = [
   {id:'IS',name:'Issyaka',   bg:'#FFE8CC',color:'#A04800'},
@@ -16638,26 +16638,12 @@ setTimeout(function(){
 
 <div id="login-loading-screen" class="modal-overlay" style="z-index:99999;background:#fff;flex-direction:column;align-items:center;justify-content:center;">
   <div style="text-align:center;padding:40px 20px;">
-    <!-- 26/12/2026 — Issyaka / Cobey : « pour le fun, possible de mettre le camion DCT » : le fourgon DCT (blanc, toit haut) qui roule. -->
-    <div class="dct-van-scene" aria-hidden="true"><svg viewBox="0 0 240 120" width="200" height="100">
-      <g class="dct-van-corps">
-        <path d="M30 92 L30 70 Q31 60 40 57 L62 52 Q70 32 84 24 Q88 21 96 21 L210 21 Q218 21 219 30 L222 88 Q222 92 218 92 Z" fill="#fff" stroke="#c9ced6" stroke-width="2"/>
-        <path d="M68 50 Q74 34 84 28 Q87 26 91 26 L100 26 L100 50 Z" fill="#9fc3e0" stroke="#7d93a8" stroke-width="1.5"/>
-        <line x1="104" y1="24" x2="104" y2="90" stroke="#d5d9df" stroke-width="1.5"/>
-        <line x1="160" y1="22" x2="160" y2="90" stroke="#d5d9df" stroke-width="1.5"/>
-        <rect x="116" y="34" width="90" height="34" rx="6" fill="#fff" stroke="#e2e5ea"/>
-        <rect x="116" y="42" width="30" height="6" fill="#00853F"/><rect x="146" y="42" width="30" height="6" fill="#FDEF42"/><rect x="176" y="42" width="30" height="6" fill="#E31B23"/>
-        <text x="161" y="64" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="15" fill="#0a5c35">DCT</text>
-        <path d="M28 80 L222 80 L222 90 Q222 93 218 93 L30 93 Q27 93 27 89 Z" fill="#4a4f57"/>
-        <rect x="85" y="60" width="10" height="2.5" rx="1" fill="#555"/>
-        <rect x="214" y="44" width="7" height="18" rx="1.5" fill="#d1242f"/>
-        <rect x="30" y="66" width="7" height="6" rx="2" fill="#ffd24a"/>
-        <path d="M60 56 L64 49 L69 50 L67 58 Z" fill="#333"/>
-      </g>
-      <g class="dct-van-roue" style="transform-origin:62px 95px"><circle cx="62" cy="95" r="13" fill="#222"/><circle cx="62" cy="95" r="6.5" fill="#bfc4cb"/><rect x="61" y="88.5" width="2" height="13" fill="#888"/></g>
-      <g class="dct-van-roue" style="transform-origin:186px 95px"><circle cx="186" cy="95" r="13" fill="#222"/><circle cx="186" cy="95" r="6.5" fill="#bfc4cb"/><rect x="185" y="88.5" width="2" height="13" fill="#888"/></g>
-      <line class="dct-van-route" x1="0" y1="112" x2="240" y2="112" stroke="#c9ced6" stroke-width="3" stroke-dasharray="16 12" stroke-linecap="round"/>
-    </svg></div>
+    <!-- 26/12/2026 — Issyaka / Cobey : « pour le fun, possible de mettre le camion DCT » puis « il faudrait un réaliste » : la photo du vrai fourgon (détourée, lettrage DCT ajouté), les jantes tournent. -->
+    <div class="dct-van-scene" aria-hidden="true"><div class="dct-van">
+      <img src="img-fourgon-dct.webp?v=1" alt="" width="600" height="276">
+      <img class="dct-van-jante" src="img-fourgon-jante-av.png?v=1" alt="" style="left:12.09%;top:77.07%;width:6.32%">
+      <img class="dct-van-jante" src="img-fourgon-jante-ar.png?v=1" alt="" style="left:75.27%;top:78.96%;width:6.75%">
+    </div><div class="dct-van-route"></div></div>
     <div style="font-size:18px;font-weight:800;color:#1a1a2e;margin-bottom:8px;">Chargement...</div>
     <div id="login-loading-msg" style="font-size:13px;color:#888;margin-bottom:24px;">Récupération de vos données</div>
     <div style="width:40px;height:40px;border:4px solid #e0e0e0;border-top:4px solid #0d47a1;border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto;" id="login-loading-spinner"></div>
@@ -16665,14 +16651,15 @@ setTimeout(function(){
   </div>
 </div>
 <style>@keyframes spin { to { transform: rotate(360deg); } }
-.dct-van-scene{margin:0 auto 12px;width:200px;height:100px}
-.dct-van-corps{animation:dctVanSaut .5s ease-in-out infinite alternate}
-.dct-van-roue{animation:dctVanRoue .6s linear infinite}
-.dct-van-route{animation:dctVanRoute .6s linear infinite}
-@keyframes dctVanSaut{to{transform:translateY(-1.5px)}}
+.dct-van-scene{margin:0 auto 14px;width:230px}
+.dct-van{position:relative;width:100%;animation:dctVanSaut .45s ease-in-out infinite alternate}
+.dct-van img{display:block;width:100%;height:auto}
+.dct-van .dct-van-jante{position:absolute;height:auto;animation:dctVanRoue .5s linear infinite}
+.dct-van-route{height:4px;margin-top:2px;border-radius:2px;background:repeating-linear-gradient(90deg,#c9ced6 0 18px,transparent 18px 32px);background-size:32px 4px;animation:dctVanRoute .5s linear infinite}
+@keyframes dctVanSaut{to{transform:translateY(-1px)}}
 @keyframes dctVanRoue{to{transform:rotate(-360deg)}}
-@keyframes dctVanRoute{to{stroke-dashoffset:28}}
-@media (prefers-reduced-motion:reduce){.dct-van-corps,.dct-van-roue,.dct-van-route{animation:none}}</style>
+@keyframes dctVanRoute{to{background-position:32px 0}}
+@media (prefers-reduced-motion:reduce){.dct-van,.dct-van .dct-van-jante,.dct-van-route{animation:none}}</style>
 <!-- v3.88.3 — Cobey, le 26/09/2026 : « je suis sur 88.2 mais je vois pas
      les modifs ». Il avait bien la dernière page (APP_VERSION vient
      d'ici et s'affichait juste), mais pas le dernier departs.js : rien

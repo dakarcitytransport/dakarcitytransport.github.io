@@ -8459,3 +8459,8 @@ Cobey : « Celui qui a inscrit la cliente, c'est pas celui qui a créé sa fiche
 Issyaka : « Détails de merde mais pour le fun possible de mettre le camion DCT 🤣 » ; Cobey a envoyé une photo du fourgon (blanc, toit haut, bande grise).
 - dct-app.html, `#login-loading-screen` : l'emoji 🚛 est remplacé par un dessin SVG du fourgon DCT (blanc, toit haut, vitre, bande grise en bas, feu rouge arrière), avec sur le côté une bande vert / jaune / rouge et « DCT ». Les roues tournent, la route défile, le fourgon sautille un peu (animations coupées si le téléphone demande moins d'animations).
 - Testé (capture) ; balayage : PAGEERRORS [].
+
+## 26/12/2026 — v3.99.545 : écran de chargement, le VRAI fourgon DCT (photo)
+Cobey : « C'est pas trop réaliste, il faudrait un réaliste. »
+- La photo du fourgon envoyée par Cobey est détourée (fond retiré), un lettrage est ajouté sur le panneau (bande vert / jaune / rouge, « DCT », « DAKAR CITY TRANSPORT ») : `img-fourgon-dct.webp` (25 Ko). Les deux jantes sont découpées à part (`img-fourgon-jante-av.png`, `img-fourgon-jante-ar.png`) et tournent ; le fourgon sautille d'1 px, la route défile.
+- Remplace le dessin SVG de la v3.99.544 dans `#login-loading-screen`. Testé (capture) ; balayage : PAGEERRORS [].
