@@ -8474,3 +8474,9 @@ Cobey : « Il a l'air un peu gros, le fourgon. » → largeur 230 → 170 px (`.
 
 ## 26/12/2026 — v3.99.548 : fourgon encore plus petit
 Cobey : « Réduis-le encore un peu. » → largeur 170 → 130 px (`.dct-van-scene`).
+
+## 26/12/2026 — v3.99.549 : plus d'ancien accueil (2 cartes) pendant quelques secondes à la connexion
+Cobey (capture de l'accueil « Dakar City Transport · Équipe interne · 6 collaborateurs » + « Administration ») : « Par moments, quand je me connecte, avant d'arriver sur ma vraie page, je tombe sur cette page-là pendant quelques secondes. »
+- Cause : dct-app.html affiche son accueil de secours (`retourEspaces`, liste `SOCIETES`) avant que departs.js soit téléchargé ; departs.js le remplace ensuite par les 4 espaces. Sur un réseau lent, l'ancien écran restait visible.
+- Correction : tant que departs.js n'a pas greffé `retourEspaces` (`_depPatch`), l'accueil de secours ne montre rien et réessaie toutes les 300 ms (jusqu'à 10 s, et seulement si l'écran de connexion est encore affiché) ; le secours ne s'affiche que si departs.js n'arrive jamais.
+- Testé en retardant departs.js de 5 s : avant, l'ancien accueil apparaissait ; maintenant rien, puis les 4 espaces. Balayage : PAGEERRORS [].

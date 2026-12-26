@@ -72,7 +72,7 @@ if(/[?&]facture=/.test(location.search)){
 (function(){ try{ var t=localStorage.getItem('dct_look_test'), c=localStorage.getItem('dct_look_cache'), v=(t==='v1'||t==='v2')?t:c;
   var h=document.documentElement; if(v==='v2') h.classList.add('look-v2'); h.setAttribute('data-mode', localStorage.getItem('dct_look_mode')||'auto'); }catch(e){} })();
 </script>
-<link rel="stylesheet" href="look-v2.css?v=v3.99.548">
+<link rel="stylesheet" href="look-v2.css?v=v3.99.549">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -2385,7 +2385,7 @@ function _fusionnerListeCollectes(distant, local, supprimees){
 
 // ===== FIN FIREBASE =====
 
-var APP_VERSION = 'v3.99.548';
+var APP_VERSION = 'v3.99.549';
 var APP_UPDATE = '19/08/2026 à 13:40';
 var COLLABS = [
   {id:'IS',name:'Issyaka',   bg:'#FFE8CC',color:'#A04800'},
@@ -3445,7 +3445,17 @@ function _rafraichirLogin(){
 /* Écran d'accueil de secours : le module Départs le remplace par sa
    propre version (voir la greffe sur retourEspaces dans departs.js),
    qui est celle réellement affichée. */
+/* 26/12/2026 — Cobey : « par moments, quand je me connecte, je tombe sur cette page-là pendant quelques secondes » (l'ancien accueil
+   à 2 cartes « Dakar City Transport / Administration »). C'était cet accueil de secours, affiché tant que departs.js n'était pas
+   encore arrivé. On attend maintenant departs.js (jusqu'à 10 s) sans rien montrer ; le secours ne sert que s'il n'arrive jamais. */
+var _retourEspacesAttente=0;
 function retourEspaces(){
+  if(!(window.retourEspaces && window.retourEspaces._depPatch) && _retourEspacesAttente<33){
+    _retourEspacesAttente++;
+    var e0=document.getElementById('login-espaces'); if(e0) e0.style.display='none';
+    setTimeout(function(){ try{ var sl=document.getElementById('s-login'); if(sl && sl.classList.contains('active')) window.retourEspaces(); }catch(e){} },300);
+    return;
+  }
   _espaceOuvertUI='';
   var esp=document.getElementById('login-espaces');
   var cards=document.getElementById('login-cards');
