@@ -8468,3 +8468,6 @@ Cobey : « C'est pas trop réaliste, il faudrait un réaliste. »
 ## 26/12/2026 — v3.99.546 : l'étoile verte sur la bande du fourgon
 Cobey : « Il manque l'étoile sur le trait que t'as mis là, parce que là, ça fait penser au Mali. »
 - `img-fourgon-dct.webp` refait : bande vert / jaune / rouge plus épaisse, étoile verte à 5 branches au centre du jaune (drapeau du Sénégal). Lien monté à `?v=2`. Testé (capture) ; balayage : PAGEERRORS [].
+
+## 26/12/2026 — v3.99.547 : fourgon de l'écran de chargement plus petit
+Cobey : « Il a l'air un peu gros, le fourgon. » → largeur 230 → 170 px (`.dct-van-scene`). Testé (capture plein écran iPhone).
