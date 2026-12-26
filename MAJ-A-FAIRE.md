@@ -8454,3 +8454,8 @@ Cobey : « Celui qui a inscrit la cliente, c'est pas celui qui a créé sa fiche
 - Les fiches créées au placement prennent déjà `by` = l'inscripteur Ramadan (`_depFicheRamadanNeuve`). Les anciennes (créées avant) étaient au nom de celui qui avait placé le fût.
 - departs.js : `window._depAuteursRamadan()` — pour toute fiche `ramadan` (collectes, livraisons, dépôt), si l'inscripteur de la liste Ramadan (même numéro) est différent de `by`, met `by` à jour en mémoire et écrit le seul champ `by` dans la base (une fois par fiche). Appelé après chaque chargement (`_depSeparerLivraisons`) et à l'arrivée de la liste Ramadan.
 - Avec les données du jour : 15 fiches corrigées. Testé (lecture seule, écritures simulées) ; balayage : PAGEERRORS [].
+
+## 26/12/2026 — v3.99.544 : le fourgon DCT sur l'écran de chargement
+Issyaka : « Détails de merde mais pour le fun possible de mettre le camion DCT 🤣 » ; Cobey a envoyé une photo du fourgon (blanc, toit haut, bande grise).
+- dct-app.html, `#login-loading-screen` : l'emoji 🚛 est remplacé par un dessin SVG du fourgon DCT (blanc, toit haut, vitre, bande grise en bas, feu rouge arrière), avec sur le côté une bande vert / jaune / rouge et « DCT ». Les roues tournent, la route défile, le fourgon sautille un peu (animations coupées si le téléphone demande moins d'animations).
+- Testé (capture) ; balayage : PAGEERRORS [].
