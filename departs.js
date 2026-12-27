@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.215';
+var DEP_VERSION = 'v2.22.216';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -3638,7 +3638,12 @@ function injecterEcrans(){
   +     '<button class="btn-back" id="dep-d-btn-modifier" onclick="depModifier(_depDetailIdPublic())">Modifier</button>'
   +   '</div>'
   +   '<div class="content">'
-  +     '<input class="fi" id="dep-d-recherche" placeholder="&#128269; Rechercher un client (exp&eacute;diteur ou destinataire)" style="margin-bottom:14px;" oninput="depDetailFiltrerRecherche()">'
+  +     '<div style="display:flex;gap:8px;align-items:stretch;margin-bottom:14px;">'
+  +       '<input class="fi" id="dep-d-recherche" placeholder="&#128269; Rechercher un client (exp&eacute;diteur ou destinataire)" style="margin-bottom:0;flex:1;min-width:0;" oninput="depDetailFiltrerRecherche()">'
+  // 27/12/2026 — Cobey : retrouver à qui est un colis par photo (reconnaissance.js).
+  +       '<button type="button" id="dep-d-reco" title="&Agrave; qui est ce colis ?" onclick="if(window.recoOuvrir)recoOuvrir(window._depDetailAffichesId)" '
+  +         'style="flex:none;width:52px;border-radius:12px;border:2px solid #252599;background:#fff;color:#252599;font-size:22px;cursor:pointer;">&#128247;</button>'
+  +     '</div>'
   +     '<div id="dep-d-content"></div>'
   +   '</div>'
   + '</div>'
@@ -9093,6 +9098,8 @@ window.depDetail = function(id, gardeFiltres){
   // montant sont desormais portes par la facture principale.
   var tousAffiches = clients.concat(clientsDepot).concat(clientsFrance)
     .filter(function(x){ return !_depEstFusionnee(x.c); });
+  // 27/12/2026 — « À qui est ce colis ? » (reconnaissance.js) compare la photo aux fiches de CE container.
+  window._depDetailAffiches = tousAffiches; window._depDetailAffichesId = id;
 
   /* v1.33.0 — Signaler les clients qui ont plusieurs factures ici.
      Le bouton "Regrouper" ne sert à rien si on ne sait pas chez qui aller

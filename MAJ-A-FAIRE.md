@@ -8493,3 +8493,10 @@ Cobey : « Pour la prochaine collecte, on va faire appel à un chauffeur externe
 Cobey : « pour chaque bouton qui envoie un message… rajouter à la fin une signature, Dakar City Transport, ainsi que les 3 noms et les 3 numéros des collaborateurs… pour pas que le client se demande quel est ce numéro-là » (numéros donnés par l'affiche publique DCT).
 - departs.js : `DEP_SIGNATURE` + `_depSignerMsg(t)` (ajoutée une seule fois). Appliquée dans `_depOuvrirWhatsapp` (tous les boutons WhatsApp : facture, avis d'arrivée, relances, relance de paiement, message de ramassage Ramadan…) et dans les boutons « Copier » (facture, relance). Pas sur les messages de Mamadou (destinataires au Sénégal) ni sur le message du code chauffeur.
 - Testé (message de ramassage Ramadan) ; balayage : PAGEERRORS [].
+
+## 27/12/2026 — v3.99.552 (DEP v2.22.216) : « À qui est ce colis ? » — reconnaissance de colis par photo (gratuite)
+Cobey : « On peut mettre une fonction de reconnaissance de colis pour, au cas où si on a un colis, on ne sait plus à qui c'est, on retrouve le client » — puis « Ok vas-y fais la version gratuite ».
+- Nouveau `reconnaissance.js` (chargé par dct-app.html avec `?v=APP_VERSION`) + `libs/tf.min.js` (TensorFlow.js 4.22) + `libs/mobilenet/` (MobileNet v1 0.50, 5 Mo). Tout tourne sur le téléphone : aucun service extérieur, aucune clé.
+- Bouton 📷 à droite de la recherche, dans l'écran d'un container (Départs > container, et le Dépôt). On prend le colis en photo (ou on la choisit dans la galerie) ; l'appli compare aux photos de ramassage des fiches de CE container et montre les 10 clients qui ressemblent le plus, avec leur photo ; toucher un client ouvre sa fiche.
+- Empreintes gardées sur le téléphone (IndexedDB `dct_reco`) : la 2e fois, seules les nouvelles photos sont téléchargées (liste des clés en `?shallow=true` ; repli sur la base de l'appli sinon).
+- Testé sur les vraies photos du container en cours (52 photos) : le sac à carreaux recherché sort 1er. Limite connue : les fûts noirs se ressemblent tous (le modèle ne lit pas les écritures au feutre) — résultat seulement indicatif pour eux. Balayage : PAGEERRORS [].
