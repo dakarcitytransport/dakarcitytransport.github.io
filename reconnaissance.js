@@ -377,13 +377,33 @@
     var o = (_etat.resultats || [])[i];
     if(!o) return;
     var x = o.r.fiche.x, id = _etat.departId;
-    recoFermer();
+    // Cobey, 27/12 : « quand j'appuie sur retour, j'aimerais revenir sur les propositions au cas où si c'est pas
+    // le bon ». On cache l'écran des propositions au lieu de le fermer ; il revient dès qu'on retourne au container.
+    var ovl = ov(); if(ovl) ovl.style.display = 'none';
+    _etat.retour = Date.now();
+    greffeRetour();
     try{
       if(x.depot) depOuvrirFicheDepot(id, x.clientId);
       else if(x.france) depOuvrirFicheFranceDepuisDepart(x.clientId, id);
       else depOuvrirFicheClient(x.collecteId, x.clientId);
     }catch(err){ console.error('reco: fiche', err); }
   };
+
+  var _greffe = false;
+  function greffeRetour(){
+    if(_greffe || typeof window.goTo !== 'function') return;
+    _greffe = true;
+    var ancien = window.goTo;
+    window.goTo = function(ecran){
+      var r = ancien.apply(this, arguments);
+      if(_etat.retour){
+        var o = ov();
+        if(ecran === 's-depart-detail' && o && Date.now() - _etat.retour < 30 * 60000){ o.style.display = ''; _etat.retour = 0; }
+        else if(!o || /^s-(home|espaces|departs|login)/.test(String(ecran))){ _etat.retour = 0; if(o) o.remove(); }
+      }
+      return r;
+    };
+  }
 
   // Pour les tests : comparaison directe de deux images.
   window._recoTest = { chargerModele: chargerModele, analyserSrc: analyserSrc, ressemblance: ressemblance };

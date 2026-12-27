@@ -8500,3 +8500,8 @@ Cobey : « On peut mettre une fonction de reconnaissance de colis pour, au cas o
 - Bouton 📷 à droite de la recherche, dans l'écran d'un container (Départs > container, et le Dépôt). On prend le colis en photo (ou on la choisit dans la galerie) ; l'appli compare aux photos de ramassage des fiches de CE container et montre les 10 clients qui ressemblent le plus, avec leur photo ; toucher un client ouvre sa fiche.
 - Empreintes gardées sur le téléphone (IndexedDB `dct_reco`) : la 2e fois, seules les nouvelles photos sont téléchargées (liste des clés en `?shallow=true` ; repli sur la base de l'appli sinon).
 - Testé sur les vraies photos du container en cours (52 photos) : le sac à carreaux recherché sort 1er. Limite connue : les fûts noirs se ressemblent tous (le modèle ne lit pas les écritures au feutre) — résultat seulement indicatif pour eux. Balayage : PAGEERRORS [].
+
+## 27/12/2026 — v3.99.553 : « À qui est ce colis ? » — le retour depuis une fiche ramène aux propositions
+Cobey : « quand j'appuie sur retour, j'aimerais revenir sur les propositions au cas où si c'est pas le bon. Parce que tout à l'heure, j'ai appuyé sur retour, ça m'a remis sur la case sur le conteneur. »
+- reconnaissance.js : toucher un client CACHE l'écran des propositions au lieu de le fermer ; `goTo` est greffé (une fois) pour le réafficher dès qu'on revient sur l'écran du container (`s-depart-detail`), dans les 30 min. « Fermer » le supprime pour de bon ; aller à l'accueil / Départs l'oublie.
+- Testé : fiche n°1 → Retour → propositions ; fiche n°2 → Retour → propositions ; Fermer → container normal. Balayage : PAGEERRORS [].
