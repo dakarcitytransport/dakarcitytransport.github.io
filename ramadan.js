@@ -145,7 +145,7 @@
         Object.keys(m).forEach(function(id){ var c = m[id];
           if(!tel(c) || !((c.futBascule && aLigneOfferte(c)) || (!c.futBascule && c.ramadan && c.futLots && typeof c.futLots === 'object' && Object.keys(c.futLots).length))) return;
           if(!s.livre) s.livre = (c.futBascule && c.futBascule.livraison && dateCol(c.futBascule.livraison)) || jjmm(c.futDepose);
-          if(valide(col, id)){ s.recup = dateCol(col) || s.recup || 'oui'; if(containerParti(c)) s.cont = true; }   // 'oui' : collecte archivée, date inconnue
+          if(valide(col, id)){ s.recup = dateCol(col) || s.recup || 'oui'; if(c.departId) s.dep = c.departId; if(containerParti(c)) s.cont = true; }   // 'oui' : collecte archivée, date inconnue
           else s.prevu = dateCol(col) || s.prevu || '?';
         }); });
     }catch(e){}
@@ -534,7 +534,7 @@
       var s = {}; try{ s = suivi(r); }catch(e){}
       var cat = ''; try{ cat = categorie(r); }catch(e){}
       return { id: id, nom: nomAff(r), tel: r.tel || '', ville: r.villeFr || r.ville || '', nbFuts: r.nbFuts || 1, par: r.par || '', note: r.note || '',
-               inscritLe: r.creeLe || 0, etape: cat, livre: s.livre || '', prevu: s.prevu || '', recupere: s.recup || '' };
+               inscritLe: r.creeLe || 0, etape: cat, livre: s.livre || '', prevu: s.prevu || '', recupere: s.recup || '', departId: s.dep || '' };
     }).filter(Boolean);
   };
   function aLivrer(){

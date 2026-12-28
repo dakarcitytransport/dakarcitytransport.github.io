@@ -8541,3 +8541,9 @@ Cobey : « On peut lui donner un nom », « les couleurs du Dakar », puis « Au
 - assistant.js : nom **Teranga** (titre, accueil « Bonjour Eric, moi c'est Teranga — L'assistante de DCT. Je t'écoute ! », consignes de l'IA). Icône : étoile blanche sur un dégradé vert → jaune → rouge ; liseré vert / jaune / rouge sous le titre ; bouton d'envoi vert.
 - Essayés puis refusés : drapeau à bandes nettes avec étoile verte (« ça fait juste icône »), mélange drapeau + halo (« ça fait moche »).
 - Testé : Playwright (écran, envoi, photo, vocal, compteur). Balayage : PAGEERRORS [].
+
+## 29/12/2026 — v3.99.559 : Teranga connaît la liste Ramadan et les containers en cours
+Cobey (capture) : « combien de fûts Ramadan n'étaient pas ramassés dans le container en cours ? », « tu vois pas les fûts ramassés dans le départ du 3/01 ? » — Teranga n'avait que les totaux et renvoyait vers Eric.
+- assistant.js : si la question (ou les 2 précédentes) parle de Ramadan, la liste complète des inscriptions est jointe, par étape, avec les chiffres en FÛTS déjà calculés (pas encore ramassés / ramassés / rangés dans un container) ; si elle parle de container / départ / chargement, la liste des fiches de chaque container en préparation. Consignes : ne pas recalculer ni soustraire, ne pas dire à Eric de « demander à Eric » (le nom de celui qui parle est donné). Sur PC, la conversation est centrée (820 px).
+- ramadan.js : `_ramadanResume()` donne aussi le container (`departId`) d'un fût ramassé.
+- Testé avec la vraie IA (Worker) sur une copie des données : « 33 fûts pas encore ramassés (1 pas livré, 11 chez le client, 21 ramasse prévue) » et « 17 fûts ramassés, dans le Chargement DKR du 03/01 » — justes. Balayage : PAGEERRORS [].

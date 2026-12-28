@@ -55,6 +55,8 @@
     "- Si plusieurs fiches existent pour la même personne (même numéro), dis-le : ce peut être un doublon.",
     "- Tu ne peux rien modifier toi-même. Dis quoi faire dans l'appli, étape par étape, avec les noms des boutons cités dans ce guide.",
     "- Ne donne pas les numéros de téléphone complets sauf si on te les demande.",
+    "- Pour compter, appuie-toi sur les listes et totaux fournis ; ne fais jamais de soustraction ou de supposition pour deviner un nombre. Si la liste demandée n'est pas dans les données, dis-le et propose de reformuler (ex. citer « Ramadan » ou « container »).",
+    "- Si c'est Eric (le patron) qui te parle, ne lui conseille jamais de « demander à Eric ».",
     "",
     "GUIDE DE L'APPLICATION :",
     "- Collecte : une journée de ramassage (souvent le dimanche). Chaque client y a une fiche (colis, prix, paiements). Dans le dispatch, chaque client est mis dans un camion ; le chauffeur le marque « validé » (ramassé) ou « refusé » (pas ramassé).",
@@ -213,10 +215,51 @@
     }catch(err){}
     return L.join('\n');
   }
+  // 29/12/2026 — Cobey : « combien de fûts Ramadan n'étaient pas ramassés dans le container en cours ? » → Teranga n'avait que les
+  // totaux. Selon les mots de la question, on ajoute la liste complète des inscrits Ramadan et / ou des clients des containers en cours.
+  function nomDep(id){ var d = (window.departsData || {})[id]; return d ? '« ' + (d.nom || id) + ' » (départ ' + (d.dateDepart || '?') + ', ' + (d.statut || '') + ')' : ''; }
+  function listeRamadan(){
+    var ram = []; try{ ram = window._ramadanResume ? window._ramadanResume() : []; }catch(err){}
+    if(!ram.length) return '';
+    var LIB = { inscrit: 'INSCRITS, FÛT PAS ENCORE LIVRÉ', chez: 'FÛT VIDE CHEZ LE CLIENT (pas encore ramassé)', prevu: 'RAMASSE PRÉVUE (pas encore ramassé)', recupere: 'FÛT RAMASSÉ (récupéré)', container: 'DANS UN CONTAINER PARTI' };
+    var nb = function(g){ return g.reduce(function(a, r){ return a + (+r.nbFuts || 1); }, 0); };
+    var pas = ram.filter(function(r){ return /inscrit|chez|prevu/.test(r.etape); }), ram2 = ram.filter(function(r){ return /recupere|container/.test(r.etape); });
+    var dansCont = ram2.filter(function(r){ return r.departId; });
+    var L = ['OFFRE RAMADAN — CHIFFRES EXACTS, DÉJÀ CALCULÉS (les recopier, ne rien recalculer) :',
+      '* Total : ' + ram.length + ' inscriptions, ' + nb(ram) + ' fûts.',
+      '* Fûts Ramadan PAS ENCORE RAMASSÉS (donc PAS dans le container) : ' + nb(pas) + ' fûts (' + pas.length + ' inscriptions) — dont ' + nb(ram.filter(function(r){ return r.etape === 'prevu'; })) + ' avec une ramasse prévue, ' + nb(ram.filter(function(r){ return r.etape === 'chez'; })) + ' chez le client sans ramasse prévue, ' + nb(ram.filter(function(r){ return r.etape === 'inscrit'; })) + ' pas encore livrés.',
+      '* Fûts Ramadan DÉJÀ RAMASSÉS : ' + nb(ram2) + ' fûts (' + ram2.length + ' inscriptions), dont ' + nb(dansCont) + ' rangés dans un container.',
+      '(Ces groupes ne se chevauchent pas : ne jamais soustraire l\'un de l\'autre. Une inscription peut compter plusieurs fûts : répondre en FÛTS.)',
+      'OFFRE RAMADAN — LISTE COMPLÈTE DES ' + ram.length + ' INSCRIPTIONS, par étape :'];
+    ['inscrit', 'chez', 'prevu', 'recupere', 'container'].forEach(function(k){
+      var g = ram.filter(function(r){ return r.etape === k; }); if(!g.length) return;
+      L.push('- ' + LIB[k] + ' : ' + g.length + ' inscription(s), ' + nb(g) + ' fût(s)');
+      g.forEach(function(r){
+        L.push('   · ' + r.nom + (r.nbFuts > 1 ? ' (' + r.nbFuts + ' fûts)' : '') + (r.livre ? ', livré le ' + r.livre : '') + (r.prevu ? ', ramasse prévue le ' + r.prevu : '')
+          + (r.recupere ? ', ramassé' + (r.recupere !== 'oui' ? ' le ' + r.recupere : '') : '') + (r.departId ? ', dans le container ' + nomDep(r.departId) : (k === 'recupere' ? ', pas encore rangé dans un container' : '')));
+      });
+    });
+    return L.join('\n');
+  }
+  function listeContainers(){
+    var dd = window.departsData || {}, fiches = []; try{ fiches = _depToutesLesFiches(); }catch(err){}
+    var L = [];
+    Object.keys(dd).forEach(function(id){
+      var d = dd[id]; if(!d || /parti|arrive|cloture|livre/.test(String(d.statut || ''))) return;
+      var f = fiches.filter(function(x){ return x && x.c && x.c.departId === id; });
+      L.push('CONTAINER EN COURS ' + nomDep(id) + ' — ' + f.length + ' fiche(s) :');
+      f.forEach(function(x){ var c = x.c, lg = []; try{ lg = _depLignesColis(c); }catch(err){}
+        L.push('   · ' + (c.name || '?') + (c.rangDepart ? ' (n° ' + c.rangDepart + ')' : '') + ' : ' + (lg.length ? lg.map(function(l){ return (l.qte > 1 ? l.qte + '×' : '') + l.nom; }).join(', ') : (c.colis || '?')) + (c.ramadan ? ' — client Offre Ramadan' : '')); });
+    });
+    return L.join('\n');
+  }
   function contexte(q){
     _dates = null;
     var t = trouver(q + ' ' + _hist.filter(function(m){ return m.role === 'user'; }).slice(-2).map(function(m){ return m.content; }).join(' '));
     var parts = ['RÉSUMÉ GÉNÉRAL :', resumeGeneral(), ''];
+    var qs = sansAccents(q + ' ' + _hist.filter(function(m){ return m.role === 'user'; }).slice(-2).map(function(m){ return m.envoye || m.content; }).join(' '));
+    if(/ramadan|offert/.test(qs)){ var lr = listeRamadan(); if(lr) parts.push(lr, ''); }
+    if(/contai|conten|contene|depart|chargement|charg/.test(qs)){ var lc = listeContainers(); if(lc) parts.push(lc, ''); }
     if(t.fiches.length || t.ram.length){
       parts.push('PERSONNES TROUVÉES DANS LA QUESTION (' + t.fiches.length + ' fiche(s), ' + t.ram.length + ' inscription(s) Ramadan) :');
       t.fiches.forEach(function(x){ parts.push(decrire(x)); });
@@ -298,6 +341,7 @@
       + '#ia-ov .ia-rec{display:flex;align-items:center;gap:10px;padding:6px 2px;font-size:15px;}'
       + '#ia-ov .ia-rec i{width:10px;height:10px;border-radius:50%;background:#e53935;animation:iaPt 1s infinite;}'
       + '#ia-ov .ia-rec b{flex:1;font-weight:600;}'
+      + '@media (min-width:900px){#ia-ov .ia-fil>*,#ia-ov .ia-bas>*{max-width:820px;margin-left:auto;margin-right:auto;} #ia-ov .ia-moi{padding-left:15%;margin-left:auto;margin-right:auto;}}'
       + '#ia-ov .ia-pied{text-align:center;font-size:11px;color:#9a9aae;margin-top:6px;}'
       + '#ia-btn{width:42px;height:42px;border:none;border-radius:50%;background:' + DEGRADE + ';display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 3px 10px rgba(0,133,63,.3);flex:none;}';
     document.head.appendChild(st);
@@ -526,7 +570,8 @@
       var sm = dAtt && dAtt.querySelector('small'); if(sm) sm.textContent = 'Je regarde les fiches…';
       var q = (t || 'Que vois-tu sur cette image ? Explique-moi.') + (lu ? '\n\n[Image envoyée — ce qu’on y lit : ' + lu + ']' : '');
       var histo = _hist.slice(-6).map(function(m){ return { role: m.role, content: m.envoye || m.content }; }).filter(function(m){ return m.content; });
-      return appel({ question: q, consignes: CONSIGNES, contexte: contexte(q), historique: histo }).then(function(j){
+      var u = window.currentUser || {};
+      return appel({ question: q, consignes: CONSIGNES + '\n\nTu parles en ce moment à : ' + (u.name || u.id || 'un collaborateur') + (u.id === 'AD' ? ' (Eric, le patron).' : '.'), contexte: contexte(q), historique: histo }).then(function(j){
         moi.envoye = q;
         return j.reponse;
       });
