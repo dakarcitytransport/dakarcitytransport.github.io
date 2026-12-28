@@ -8521,3 +8521,8 @@ Cobey : « un endroit où les collaborateurs pourraient te poser des questions d
 - À faire par Cobey sur Cloudflare : CLOUDFLARE-A-FAIRE.md, « Mise à jour v1.14.0 ».
 - Testé : Worker (node : réponse, mauvais jeton 401, sans AI 503, quota, origine 403, rôle « system » injecté refusé) ; appli (Playwright, faux Worker) : bouton, envoi, contexte préparé. Balayage : PAGEERRORS [].
 - Trouvé en testant : une carte « À placer » de fût est une COPIE d'une fiche (même identifiant) restée dans `liv_attente` alors que la vraie est dans une journée de livraison (livrée, payée). Ne pas la supprimer à la main (risque d'effacer les photos de la vraie) — correction à proposer.
+
+## 28/12/2026 — v3.99.556 (DEP v2.22.218) : copie fantôme d'une fiche fût dans « À placer » retirée automatiquement
+Cobey : « Ok corrige la copie fantôme ».
+- `_depSeparerLivraisons` (departs.js) : une fiche présente dans `liv_attente` ET ailleurs (même identifiant) est une copie restée en arrière ; si la copie n'a pas plus d'argent versé que l'autre, elle est retirée de `liv_attente` (téléphone + base : seulement `dct/clients/liv_attente/<id>` et `dct/dispatch/liv_attente/assigned/<id>`, une fois par session). La vraie fiche et ses photos ne sont pas touchées.
+- Testé sur les vraies données (copie) : « À placer » passe de 2 fiches à 1, la vraie fiche reste dans sa journée avec son paiement ; une seule écriture, ciblée. Balayage : PAGEERRORS [].

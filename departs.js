@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.217';
+var DEP_VERSION = 'v2.22.218';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25829,6 +25829,30 @@ window._depSeparerLivraisons = function(){
     });
   }catch(e){}
   try{ window._depAuteursRamadan(); }catch(e){}
+  // 28/12/2026 — Cobey / Issyaka (copie fantôme dans « À placer ») : une fiche placée dans une journée de livraison était restée
+  // AUSSI dans « À placer » (même identifiant, copie sans le paiement ni l'historique). On retire la copie de « À placer »
+  // quand la même fiche existe ailleurs avec au moins autant d'argent versé. Rien d'autre n'est touché (ni la vraie fiche, ni ses photos).
+  try{
+    var att = (window.clientsLiv || {})[DEP_LIV_ATTENTE] || (window.clientsParCollecte || {})[DEP_LIV_ATTENTE] || {};
+    var verse = function(c){ try{ return +(depCalculerPaiement(c).paye) || 0; }catch(e){ return 0; } };
+    Object.keys(att).forEach(function(cid){
+      var copie = att[cid]; if(!copie) return;
+      var vraie = null;
+      [window.clientsLiv, window.clientsParCollecte].forEach(function(tout){
+        Object.keys(tout || {}).forEach(function(col){ if(!vraie && col !== DEP_LIV_ATTENTE && tout[col] && tout[col][cid]) vraie = tout[col][cid]; });
+      });
+      if(!vraie || verse(copie) > verse(vraie)) return;
+      [window.clientsLiv, window.clientsParCollecte].forEach(function(tout){ if(tout && tout[DEP_LIV_ATTENTE]) delete tout[DEP_LIV_ATTENTE][cid]; });
+      if(window.dispatchLiv && window.dispatchLiv[DEP_LIV_ATTENTE] && window.dispatchLiv[DEP_LIV_ATTENTE].assigned) delete window.dispatchLiv[DEP_LIV_ATTENTE].assigned[cid];
+      if(window._baseSync && window._baseSync.clients) window._baseSync.clients[DEP_LIV_ATTENTE] = JSON.stringify((window.clientsLiv || {})[DEP_LIV_ATTENTE] || {});
+      if(window.db && window.firebaseReady && !(window._depFantomesEcrits || (window._depFantomesEcrits = {}))[cid]){
+        window._depFantomesEcrits[cid] = 1;
+        var mj = {}; mj['dct/clients/' + DEP_LIV_ATTENTE + '/' + cid] = null; mj['dct/dispatch/' + DEP_LIV_ATTENTE + '/assigned/' + cid] = null;
+        try{ db.ref().update(mj).catch(function(e){ console.error('fûts: copie fantôme', e); }); }catch(e){}
+        console.warn('[FÛTS] copie fantôme retirée de « À placer » : ' + cid);
+      }
+    });
+  }catch(e){ console.error('fûts: copies fantômes', e); }
   try{
     var cols = window.collectes || [];
     var futs = cols.filter(function(c){ return c && c.type === 'futs'; });
