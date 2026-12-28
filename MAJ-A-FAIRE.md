@@ -8535,3 +8535,9 @@ Cobey : « envoyer des photos […] des messages vocaux et changer l'interface, 
 - Compteur : le Worker estime les neurones dépensés (jetons réels × tarifs Cloudflare) et les cumule dans `dct_ia/quota/<jour UTC>` ; en haut de l'écran : « Reste ≈ N neurones · ≈ X questions » (180 neurones ≈ 1 question). Remise à zéro à 1 h (France). Si Cloudflare dit « quota épuisé », le compteur passe à 0 pour tous.
 - Toujours visible par Eric seulement (`ASSISTANT_POUR`). À faire par Cobey : recoller cloudflare-worker.js (v1.15.0) sur Cloudflare depuis le PC.
 - Testé : Worker (node : état, question, image, image refusée si ce n'est pas une image, audio, jeton refusé, quota → 0) ; appli (Playwright, faux Worker, faux micro) : texte, photo, vocal, compteur, conversation retrouvée après fermeture. Balayage : PAGEERRORS [].
+
+## 28/12/2026 — v3.99.558 : l'assistante s'appelle Teranga, aux couleurs du Sénégal
+Cobey : « On peut lui donner un nom », « les couleurs du Dakar », puis « Au pire, on met l'étoile blanche. Comme tout à l'heure. »
+- assistant.js : nom **Teranga** (titre, accueil « Bonjour Eric, moi c'est Teranga — L'assistante de DCT. Je t'écoute ! », consignes de l'IA). Icône : étoile blanche sur un dégradé vert → jaune → rouge ; liseré vert / jaune / rouge sous le titre ; bouton d'envoi vert.
+- Essayés puis refusés : drapeau à bandes nettes avec étoile verte (« ça fait juste icône »), mélange drapeau + halo (« ça fait moche »).
+- Testé : Playwright (écran, envoi, photo, vocal, compteur). Balayage : PAGEERRORS [].

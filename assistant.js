@@ -45,7 +45,7 @@
 
   /* ---------- consignes données à l'IA ---------- */
   var CONSIGNES = [
-    "Tu es l'assistant de l'équipe de Dakar City Transport (DCT), une petite entreprise qui envoie des colis et des fûts (barils, « barigos ») de France vers le Sénégal (Dakar) et le Mali, par container.",
+    "Tu t'appelles Teranga (l'hospitalité sénégalaise). Tu es l'assistante de l'équipe de Dakar City Transport (DCT), une petite entreprise qui envoie des colis et des fûts (barils, « barigos ») de France vers le Sénégal (Dakar) et le Mali, par container.",
     "Tu réponds aux collaborateurs (Issyaka, Aminata, Abdoulaye, Eric/Cobey le patron) sur l'application DCT et sur leurs clients.",
     "",
     "RÈGLES DE RÉPONSE :",
@@ -249,14 +249,17 @@
       + '<path fill="' + (couleur || '#fff') + '" d="M10.2 2.6c.3-1 1.7-1 2 0l1.3 4.4a4.5 4.5 0 0 0 3 3l4.4 1.3c1 .3 1 1.7 0 2l-4.4 1.3a4.5 4.5 0 0 0-3 3l-1.3 4.4c-.3 1-1.7 1-2 0l-1.3-4.4a4.5 4.5 0 0 0-3-3L1.5 13.3c-1-.3-1-1.7 0-2l4.4-1.3a4.5 4.5 0 0 0 3-3z"/>'
       + '<path fill="' + (couleur || '#fff') + '" opacity=".75" d="M19.2 1.3c.1-.4.7-.4.8 0l.4 1.4c.1.4.4.7.8.8l1.4.4c.4.1.4.7 0 .8l-1.4.4c-.4.1-.7.4-.8.8L20 7.3c-.1.4-.7.4-.8 0l-.4-1.4a1.2 1.2 0 0 0-.8-.8l-1.4-.4c-.4-.1-.4-.7 0-.8l1.4-.4c.4-.1.7-.4.8-.8z"/></svg>';
   }
-  var DEGRADE = 'linear-gradient(135deg,#252599 0%,#5b4bff 60%,#8f6bff 100%)';
+  // 28/12/2026 — Cobey : les couleurs du Sénégal (vert, jaune, rouge), étoile blanche.
+  var DEGRADE = 'linear-gradient(135deg,#00853F 0%,#00853F 45%,#FDEF42 70%,#E31B23 100%)';
+  var VERT = '#00853F';
 
   function css(){
     if(document.getElementById('ia-css')) return;
     var st = document.createElement('style'); st.id = 'ia-css';
     st.textContent =
       '#ia-ov{position:fixed;inset:0;z-index:9000;background:#fff;display:flex;flex-direction:column;font-family:inherit;color:#1f1f2e;}'
-      + '#ia-ov .ia-hd{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 10px 8px;border-bottom:1px solid #eeeef3;background:#fff;}'
+      + '#ia-ov .ia-hd{position:relative;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 10px 8px;background:#fff;}'
+      + '#ia-ov .ia-hd:after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:3px;background:linear-gradient(90deg,#00853F 33.3%,#FDEF42 33.3% 66.6%,#E31B23 66.6%);}'
       + '#ia-ov .ia-hd .ia-t{flex:1;display:flex;flex-direction:column;align-items:center;line-height:1.2;}'
       + '#ia-ov .ia-hd .ia-t b{font-size:16px;display:flex;align-items:center;gap:6px;}'
       + '#ia-ov .ia-q{font-size:11.5px;color:#7a7a90;margin-top:2px;}'
@@ -265,7 +268,7 @@
       + '#ia-ov .ia-ic:active{background:#f0f0f5;}'
       + '#ia-ov .ia-fil{flex:1;overflow:auto;padding:16px 14px 8px;-webkit-overflow-scrolling:touch;}'
       + '#ia-ov .ia-vide{display:flex;flex-direction:column;align-items:center;text-align:center;padding:9vh 10px 0;}'
-      + '#ia-ov .ia-logo{width:56px;height:56px;border-radius:18px;background:' + DEGRADE + ';display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(60,50,200,.25);}'
+      + '#ia-ov .ia-logo{width:56px;height:56px;border-radius:18px;background:' + DEGRADE + ';display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,133,63,.28);}'
       + '#ia-ov .ia-vide h2{font-size:21px;font-weight:700;margin:16px 0 6px;}'
       + '#ia-ov .ia-vide p{font-size:13.5px;color:#777;margin:0 0 18px;line-height:1.45;max-width:320px;}'
       + '#ia-ov .ia-sug{display:block;width:100%;max-width:340px;text-align:left;border:1px solid #e4e4ee;background:#fafafd;border-radius:14px;padding:11px 14px;margin-bottom:8px;font-size:14px;color:#333;font-family:inherit;cursor:pointer;}'
@@ -277,7 +280,7 @@
       + '#ia-ov .ia-txt{flex:1;min-width:0;font-size:15px;line-height:1.55;word-wrap:break-word;padding-top:3px;}'
       + '#ia-ov .ia-txt p{margin:0 0 8px;} #ia-ov .ia-txt ul,#ia-ov .ia-txt ol{margin:0 0 8px;padding-left:20px;} #ia-ov .ia-txt li{margin-bottom:3px;}'
       + '#ia-ov .ia-err .ia-txt{color:#B3261E;}'
-      + '#ia-ov .ia-pts span{display:inline-block;width:7px;height:7px;border-radius:50%;background:#8f6bff;margin-right:4px;animation:iaPt 1s infinite ease-in-out;}'
+      + '#ia-ov .ia-pts span{display:inline-block;width:7px;height:7px;border-radius:50%;background:#00853F;margin-right:4px;animation:iaPt 1s infinite ease-in-out;}'
       + '#ia-ov .ia-pts span:nth-child(2){animation-delay:.15s} #ia-ov .ia-pts span:nth-child(3){animation-delay:.3s}'
       + '#ia-ov .ia-pts small{display:block;font-size:12px;color:#999;margin-top:4px;}'
       + '@keyframes iaPt{0%,80%,100%{opacity:.25;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}'
@@ -287,7 +290,7 @@
       + '#ia-ov .ia-rg{display:flex;align-items:center;gap:6px;}'
       + '#ia-ov .ia-rg .ia-esp{flex:1;}'
       + '#ia-ov .ia-rond{width:36px;height:36px;border-radius:50%;border:1px solid #dcdce6;background:#fff;color:#444;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0;}'
-      + '#ia-ov .ia-env{border:none;background:' + DEGRADE + ';color:#fff;}'
+      + '#ia-ov .ia-env{border:none;background:' + VERT + ';color:#fff;}'
       + '#ia-ov .ia-env:disabled{background:#d6d6e0;}'
       + '#ia-ov .ia-apercu{position:relative;display:inline-block;margin:2px 0 6px;}'
       + '#ia-ov .ia-apercu img{height:64px;border-radius:10px;border:1px solid #e4e4ee;display:block;}'
@@ -296,7 +299,7 @@
       + '#ia-ov .ia-rec i{width:10px;height:10px;border-radius:50%;background:#e53935;animation:iaPt 1s infinite;}'
       + '#ia-ov .ia-rec b{flex:1;font-weight:600;}'
       + '#ia-ov .ia-pied{text-align:center;font-size:11px;color:#9a9aae;margin-top:6px;}'
-      + '#ia-btn{width:42px;height:42px;border:none;border-radius:50%;background:' + DEGRADE + ';display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 3px 10px rgba(60,50,200,.3);flex:none;}';
+      + '#ia-btn{width:42px;height:42px;border:none;border-radius:50%;background:' + DEGRADE + ';display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 3px 10px rgba(0,133,63,.3);flex:none;}';
     document.head.appendChild(st);
   }
   var SVG_MICRO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
@@ -347,7 +350,8 @@
   function videHtml(){
     var u = window.currentUser || {}, prenom = String(u.name || '').split(' ')[0];
     var sug = ['Pourquoi ce client est encore dans « À placer » ?', 'Combien de fûts sont libres au dépôt ?', 'Comment remettre un client dans une journée de livraison ?'];
-    return '<div class="ia-vide"><div class="ia-logo">' + icone(30) + '</div><h2>Bonjour' + (prenom ? ' ' + e(prenom) : '') + ', je t’écoute</h2>'
+    return '<div class="ia-vide"><div class="ia-logo">' + icone(30) + '</div><h2>Bonjour' + (prenom ? ' ' + e(prenom) : '') + ', moi c’est Teranga</h2>'
+      + '<p style="margin:-2px 0 8px;font-size:14px;color:#555">L’assistante de DCT. Je t’écoute !</p>'
       + '<p>Pose ta question sur un client (cite son <b>nom</b> ou son <b>numéro</b>), envoie une capture d’écran ou un message vocal.</p>'
       + sug.map(function(t){ return '<button type="button" class="ia-sug" onclick="iaSuggestion(this)">' + e(t) + '</button>'; }).join('') + '</div>';
   }
@@ -384,7 +388,7 @@
     var o = document.getElementById('ia-ov'); if(o) o.remove();
     o = document.createElement('div'); o.id = 'ia-ov';
     o.innerHTML = '<div class="ia-hd"><button type="button" class="ia-ic" title="Fermer" onclick="iaFermer()">‹</button>'
-      + '<div class="ia-t"><b>' + icone(16, '#5b4bff') + 'Assistant DCT</b><span class="ia-q"></span></div>'
+      + '<div class="ia-t"><b>' + icone(16, VERT) + 'Teranga</b><span class="ia-q"></span></div>'
       + '<button type="button" class="ia-ic" title="Nouvelle conversation" onclick="iaNouvelle()">' + SVG_NOUV + '</button></div>'
       + '<div class="ia-fil"></div><div class="ia-bas"></div>';
     document.body.appendChild(o);
@@ -552,7 +556,7 @@
     if(!act || !act.parentNode || !act.parentNode.parentNode) return;
     css();
     b = document.createElement('button');
-    b.id = 'ia-btn'; b.type = 'button'; b.title = 'Assistant DCT'; b.innerHTML = icone(20);
+    b.id = 'ia-btn'; b.type = 'button'; b.title = 'Teranga, l’assistante DCT'; b.innerHTML = icone(20);
     b.onclick = function(){ window.iaOuvrir(); };
     act.parentNode.parentNode.insertBefore(b, act.parentNode);
   }
