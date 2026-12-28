@@ -143,9 +143,9 @@
       var cp = window.clientsParCollecte || {};
       Object.keys(cp).forEach(function(col){ if(String(col).indexOf('liv_') === 0) return; var m = cp[col] || {};
         Object.keys(m).forEach(function(id){ var c = m[id];
-          if(!tel(c) || !c.futBascule || !aLigneOfferte(c)) return;
-          if(!s.livre) s.livre = (c.futBascule.livraison && dateCol(c.futBascule.livraison)) || jjmm(c.futDepose);
-          if(valide(col, id)){ s.recup = dateCol(col) || s.recup; if(containerParti(c)) s.cont = true; }
+          if(!tel(c) || !((c.futBascule && aLigneOfferte(c)) || (!c.futBascule && c.ramadan && c.futLots && typeof c.futLots === 'object' && Object.keys(c.futLots).length))) return;
+          if(!s.livre) s.livre = (c.futBascule && c.futBascule.livraison && dateCol(c.futBascule.livraison)) || jjmm(c.futDepose);
+          if(valide(col, id)){ s.recup = dateCol(col) || s.recup || 'oui'; if(containerParti(c)) s.cont = true; }   // 'oui' : collecte archivée, date inconnue
           else s.prevu = dateCol(col) || s.prevu || '?';
         }); });
     }catch(e){}
@@ -212,7 +212,7 @@
       + '<div class="rm-et e' + e + '">' + (attente ? '⏳ Liste d’attente : pas de fût pour l’instant' + (x.nb > 1 ? ' (' + x.nb + ' fûts demandés)' : '') : et.ico + ' ' + esc(et.lib)) + '</div>'
       + (function(){ if(attente) return ''; var s = suivi(r), p = [];
           if(s.livre) p.push('🛢️ Livré le ' + esc(s.livre));
-          if(s.recup) p.push('📦 Récupéré le ' + esc(s.recup)); else if(s.prevu) p.push('📅 Ramasse prévue le ' + esc(s.prevu));
+          if(s.recup) p.push(s.recup === 'oui' ? '📦 Récupéré' : '📦 Récupéré le ' + esc(s.recup)); else if(s.prevu) p.push('📅 Ramasse prévue le ' + esc(s.prevu));
           return p.length ? '<div class="rm-suivi">' + p.join(' · ') + '</div>' : ''; })()
       // 10/12/2026 — Cobey / Issyaka : « il faut qu'on puisse voir les notes et les modifier » : toucher la note (ou « Ajouter une note ») l'ouvre.
       + (r.note ? '<button type="button" class="rm-note" data-rm-note="' + esc(r.id) + '"><span>📝 ' + esc(r.note) + '</span><i>✏️</i>'
@@ -514,10 +514,14 @@
   // 21/12/2026 — Cobey (Jean Pierre Joseph) : « on lui a livré un barigot Ramadan […] il voulait un autre barigot, Aminata lui a rajouté un barigot […]
   // où est le deuxième fût ? ». Fûts déjà couverts par des fiches (à placer, dans une journée, livrés, ou basculés en collecte / dépôt) pour ce numéro ;
   // si l'inscription en promet plus, le reste apparaît « À placer » (sa fiche est créée au placement, comme pour un nouvel inscrit).
+  // 28/12/2026 — Cobey / Issyaka : Tine restait « À placer » alors qu'elle avait eu son fût et avait été ramassée le 13/12 : sa fiche
+  // Ramadan dit « 2 Barigo » (pas « Achat d'un fût 270 L »), donc aucun fût n'était compté. Une fiche Ramadan qui a pris un fût dans
+  // le stock (futLots) compte ces fûts-là, quel que soit le nom de la ligne.
+  function futsLots(c){ var n = 0; if(c && c.ramadan && c.futLots && typeof c.futLots === 'object') Object.keys(c.futLots).forEach(function(k){ n += (parseInt(c.futLots[k], 10) || 0); }); return n; }
   function futsCouverts(r){
     var n = 0, depuis = (r.creeLe || 0) - 86400000, nbF = window._depNbFutsFiche;
     if(typeof nbF !== 'function') return 0;
-    var voir = function(c){ if(c && typeof c === 'object' && (memeTel(c.tel, r.tel) || memeTel(c.tel2, r.tel)) && (c.ramadan || (+c.creeLe || 0) >= depuis)) n += nbF(c) || 0; };
+    var voir = function(c){ if(c && typeof c === 'object' && (memeTel(c.tel, r.tel) || memeTel(c.tel2, r.tel)) && (c.ramadan || (+c.creeLe || 0) >= depuis)) n += nbF(c) || futsLots(c); };
     try{ var cl = window.clientsLiv || {}; Object.keys(cl).forEach(function(lid){ var m = cl[lid] || {}; Object.keys(m).forEach(function(id){ voir(m[id]); }); }); }catch(e){}
     try{ var cp = window.clientsParCollecte || {}; Object.keys(cp).forEach(function(col){ if(String(col).indexOf('liv_') === 0) return; var m = cp[col] || {}; Object.keys(m).forEach(function(id){ voir(m[id]); }); }); }catch(e){}
     try{ var dd = window.depotClients || {}; Object.keys(dd).forEach(function(id){ voir(dd[id]); }); }catch(e){}
@@ -530,6 +534,7 @@
       if(fa) return { r: r, nb: (window._depNbFutsFiche ? window._depNbFutsFiche(fa.c) : 0) || x.nb, fiche: fa.id };
       var deja = futsCouverts(r);
       if(deja > 0 && x.nb > deja) return { r: r, nb: x.nb - deja, fiche: '', enPlus: true };   // fût(s) ajouté(s) après coup
+      if(deja >= x.nb && etapeDe(r) === 0) return null;   // tous ses fûts sont déjà sur une fiche (ex. Tine, ligne « Barigo »)
       if(ficheEnTournee(r)) return null;   // déjà prévu dans une livraison (pas encore déposé) : pas une 2e fois
       if(etapeDe(r) === 0) return { r: r, nb: x.nb, fiche: '' };
       return null;

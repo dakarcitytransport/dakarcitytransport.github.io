@@ -8505,3 +8505,10 @@ Cobey : « On peut mettre une fonction de reconnaissance de colis pour, au cas o
 Cobey : « quand j'appuie sur retour, j'aimerais revenir sur les propositions au cas où si c'est pas le bon. Parce que tout à l'heure, j'ai appuyé sur retour, ça m'a remis sur la case sur le conteneur. »
 - reconnaissance.js : toucher un client CACHE l'écran des propositions au lieu de le fermer ; `goTo` est greffé (une fois) pour le réafficher dès qu'on revient sur l'écran du container (`s-depart-detail`), dans les 30 min. « Fermer » le supprime pour de bon ; aller à l'accueil / Départs l'oublie.
 - Testé : fiche n°1 → Retour → propositions ; fiche n°2 → Retour → propositions ; Fermer → container normal. Balayage : PAGEERRORS [].
+
+## 28/12/2026 — v3.99.554 : fût Ramadan noté « Barigo » — la cliente ne reste plus « À placer »
+Issyaka (vocal transmis par Cobey) : une cliente Ramadan restait dans Fûts > « À placer » alors qu'elle avait eu son fût et avait été ramassée le 13/12. Cobey : « Ok vas-y corrige le bug ».
+- Cause : sa fiche Ramadan (collecte du 13/12) dit « 2 Barigo », pas « Achat d'un fût 270 L » ; aucun fût n'était donc compté pour son inscription, qui repassait « à livrer ».
+- ramadan.js : une fiche Ramadan qui a pris un fût dans le stock (`futLots`) compte ces fûts (`futsLots`), quel que soit le nom de la ligne ; si tous les fûts de l'inscription sont couverts, plus de carte « À placer ». Le suivi la classe « Récupérée » si la fiche est validée (date inconnue si la collecte est archivée : « 📦 Récupéré »). Correction au passage : `c.futBascule.livraison` plantait sans `futBascule`.
+- Données réelles : « À placer » inscrits 1 → 0 ; Ramadan : À livrer 2 → 1, Récupérés 16 → 17, rien d'autre ne bouge. Balayage : PAGEERRORS [].
+- Les 2 autres cartes signalées (doublon « Achat d'un fût 35 € » ; fiche « remise à placer » le 20/12) sont des données : message envoyé à Issyaka pour les supprimer / changer l'identité.
