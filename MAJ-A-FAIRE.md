@@ -8526,3 +8526,12 @@ Cobey : « un endroit où les collaborateurs pourraient te poser des questions d
 Cobey : « Ok corrige la copie fantôme ».
 - `_depSeparerLivraisons` (departs.js) : une fiche présente dans `liv_attente` ET ailleurs (même identifiant) est une copie restée en arrière ; si la copie n'a pas plus d'argent versé que l'autre, elle est retirée de `liv_attente` (téléphone + base : seulement `dct/clients/liv_attente/<id>` et `dct/dispatch/liv_attente/assigned/<id>`, une fois par session). La vraie fiche et ses photos ne sont pas touchées.
 - Testé sur les vraies données (copie) : « À placer » passe de 2 fiches à 1, la vraie fiche reste dans sa journée avec son paiement ; une seule écriture, ciblée. Balayage : PAGEERRORS [].
+
+## 28/12/2026 — v3.99.557 (Worker v1.15.0) : Assistant DCT — photos, vocaux, nouvelle interface, compteur du quota, nouvelle icône
+Cobey : « envoyer des photos […] des messages vocaux et changer l'interface, plus comme les chatbox », « un décompte pour tout le monde, combien il reste de neurones », « une icône de type Claude » — puis « Vas-y, on le fait ».
+- assistant.js : écran façon messagerie (bulles, gras et listes dans les réponses, suggestions au départ, barre du bas avec + photo, micro, flèche) ; conversation gardée sur le téléphone (`dct_ia_conv`, 40 messages) ; bouton « crayon » = nouvelle conversation. Icône : une étincelle (dessin original), dégradé bleu-violet DCT.
+- Photo : réduite à 1280 px ; le Worker la fait lire par `@cf/meta/llama-4-scout-17b-16e-instruct` (texte, noms, numéros), puis la question + ce texte partent au modèle habituel avec les fiches trouvées.
+- Vocal : enregistré (1 min 30 max), converti en WAV 16 kHz sur le téléphone, transcrit par `@cf/openai/whisper-large-v3-turbo` (français), affiché « 🎤 … » puis traité comme une question écrite.
+- Compteur : le Worker estime les neurones dépensés (jetons réels × tarifs Cloudflare) et les cumule dans `dct_ia/quota/<jour UTC>` ; en haut de l'écran : « Reste ≈ N neurones · ≈ X questions » (180 neurones ≈ 1 question). Remise à zéro à 1 h (France). Si Cloudflare dit « quota épuisé », le compteur passe à 0 pour tous.
+- Toujours visible par Eric seulement (`ASSISTANT_POUR`). À faire par Cobey : recoller cloudflare-worker.js (v1.15.0) sur Cloudflare depuis le PC.
+- Testé : Worker (node : état, question, image, image refusée si ce n'est pas une image, audio, jeton refusé, quota → 0) ; appli (Playwright, faux Worker, faux micro) : texte, photo, vocal, compteur, conversation retrouvée après fermeture. Balayage : PAGEERRORS [].

@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════
    DCT — L'ENVOYEUR DE NOTIFICATIONS
-   v1.14.0 · 28/12/2026  (v1.14.0 : POST /ia, l'assistant « Poser une question », voir plus bas)
+   v1.15.0 · 28/12/2026  (v1.14.0 : POST /ia, l'assistant « Poser une question » ; v1.15.0 : photos, vocaux, compteur du quota — voir plus bas)
 
    Ce fichier ne fait PAS partie du site. Il se colle chez Cloudflare, et
    il y tourne tout seul, une fois par minute. C'est lui qui envoie
@@ -910,6 +910,49 @@ async function traiterAppel(request, env, chemin){
    vient d'un membre de l'équipe connecté (même contrôle que /pousser). */
 const IA_MODELE = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const IA_MAX_CONTEXTE = 60000;   // caractères
+/* v1.15.0 (28/12/2026) — Cobey : « envoyer des photos […] des messages vocaux », et « un décompte pour tout le monde, combien il
+   reste de neurones avant de faire sa demande ».
+   corps.mode :
+     'question' (par défaut) : la réponse, avec le modèle texte ;
+     'image'  : corps.image = « data:image/jpeg;base64,… » → le modèle qui voit les images transcrit ce qu'on y lit (noms, numéros,
+                montants, écran) ; l'appli ajoute ce texte à la question, puis repose la question en mode 'question' ;
+     'audio'  : corps.audio = WAV 16 kHz en base64 → Whisper le met en texte (français) ;
+     'etat'   : ne fait rien, rend seulement le compteur.
+   Le compteur (estimation des « neurones » dépensés aujourd'hui) est rangé dans dct_ia/quota/<jour UTC> : Cloudflare remet le
+   quota gratuit à zéro à minuit UTC (1 h du matin en France). Les tarifs ci-dessous sont ceux de Cloudflare en neurones. */
+const IA_MODELE_IMAGE = '@cf/meta/llama-4-scout-17b-16e-instruct';
+const IA_MODELE_AUDIO = '@cf/openai/whisper-large-v3-turbo';
+const IA_QUOTA = 10000;
+const IA_TARIFS = {   // neurones par million de jetons (entrée, sortie)
+  [IA_MODELE]:       [26668, 204805],
+  [IA_MODELE_IMAGE]: [24545, 77273]
+};
+const IA_AUDIO_PAR_MINUTE = 47;
+function iaJour(){ return new Date().toISOString().slice(0, 10); }
+function iaCout(modele, usage, texteEntree, texteSortie){
+  const t = IA_TARIFS[modele] || [30000, 200000];
+  const ein = (usage && +usage.prompt_tokens) || Math.ceil(String(texteEntree || '').length / 3.5);
+  const eout = (usage && +usage.completion_tokens) || Math.ceil(String(texteSortie || '').length / 3.5);
+  return Math.ceil((ein * t[0] + eout * t[1]) / 1e6);
+}
+async function iaCompteur(env, ajout){
+  const chemin = 'dct_ia/quota/' + iaJour();
+  let utilise = 0;
+  try{ utilise = +(await lireValeur(chemin, env)) || 0; }catch(e){}
+  if(ajout > 0){
+    utilise += ajout;
+    try{ await poserValeur(chemin, utilise, env); }catch(e){ console.error('DCT ia compteur :', e && e.message); }
+  }
+  return Math.max(0, IA_QUOTA - utilise);
+}
+function iaErreur(e, request, env){
+  const m = String(e && e.message || e);
+  console.error('DCT ia :', m);
+  const quota = /429|4006|neuron|daily free|allocation/i.test(m);
+  // Quota épuisé selon Cloudflare : on met le compteur à zéro pour que tout le monde le voie.
+  const fin = quota ? poserValeur('dct_ia/quota/' + iaJour(), IA_QUOTA, env).catch(() => {}) : Promise.resolve();
+  return fin.then(() => repJson({ erreur: quota ? 'quota' : 'ia', detail: m.slice(0, 200), reste: quota ? 0 : undefined }, 502, request));
+}
 async function traiterIa(request, env){
   if(request.method === 'OPTIONS') return new Response(null, { status:204, headers: enteteCors(request) });
   if(request.method !== 'POST') return repJson({ erreur:'méthode' }, 405, request);
@@ -919,8 +962,39 @@ async function traiterIa(request, env){
   try{ corps = await request.json(); }catch(e){ return repJson({ erreur:'invalide' }, 400, request); }
   if(!corps || typeof corps !== 'object') return repJson({ erreur:'invalide' }, 400, request);
   if(!(await jetonEquipeValide(corps.jeton))) return repJson({ erreur:'connexion' }, 401, request);
+  const mode = String(corps.mode || 'question');
+  if(mode === 'etat') return repJson({ reste: await iaCompteur(env, 0), quota: IA_QUOTA }, 200, request);
   if(!env.AI || typeof env.AI.run !== 'function') return repJson({ erreur:'ia_absente' }, 503, request);
-  const question = String(corps.question || '').slice(0, 2000).trim();
+
+  if(mode === 'audio'){
+    const audio = String(corps.audio || '');
+    if(!audio || audio.length > 4000000 || !/^[A-Za-z0-9+/=]+$/.test(audio)) return repJson({ erreur:'invalide' }, 400, request);
+    try{
+      const r = await env.AI.run(IA_MODELE_AUDIO, { audio, language: 'fr', task: 'transcribe' });
+      const duree = +(r && r.transcription_info && r.transcription_info.duration) || (audio.length * 0.75 / 32000);
+      const reste = await iaCompteur(env, Math.ceil(duree / 60 * IA_AUDIO_PAR_MINUTE));
+      return repJson({ texte: String((r && r.text) || '').trim(), reste }, 200, request);
+    }catch(e){ return iaErreur(e, request, env); }
+  }
+
+  if(mode === 'image'){
+    const image = String(corps.image || '');
+    if(!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 3000000) return repJson({ erreur:'invalide' }, 400, request);
+    const consigne = "Tu aides l'équipe d'une entreprise d'envoi de colis vers le Sénégal. Décris en français, brièvement, cette image envoyée par un collaborateur. "
+      + "Si c'est une capture d'écran : recopie fidèlement le texte utile (noms de clients, numéros de téléphone, montants, dates, titres d'écran, boutons, messages d'erreur). "
+      + "Si c'est une photo (colis, fût, étiquette) : décris ce qu'on voit et recopie tout ce qui est écrit. N'invente rien.";
+    const question = String(corps.question || '').slice(0, 2000);
+    try{
+      const r = await env.AI.run(IA_MODELE_IMAGE, { max_tokens: 700, temperature: 0.1, messages: [{ role:'user', content: [
+        { type:'text', text: consigne + (question ? '\nQuestion du collaborateur (pour savoir quoi regarder) : ' + question : '') },
+        { type:'image_url', image_url: { url: image } } ] }] });
+      const texte = String((r && (r.response || (r.result && r.result.response))) || '').trim();
+      const reste = await iaCompteur(env, iaCout(IA_MODELE_IMAGE, r && r.usage, consigne + question + 'x'.repeat(5000), texte));
+      return repJson({ texte, reste }, 200, request);
+    }catch(e){ return iaErreur(e, request, env); }
+  }
+
+  const question = String(corps.question || '').slice(0, 4000).trim();
   if(!question) return repJson({ erreur:'invalide' }, 400, request);
   const consignes = String(corps.consignes || '').slice(0, 20000);
   const contexte = String(corps.contexte || '').slice(0, IA_MAX_CONTEXTE);
@@ -931,14 +1005,10 @@ async function traiterIa(request, env){
     .concat(historique, [{ role:'user', content: question }]);
   try{
     const r = await env.AI.run(IA_MODELE, { messages, max_tokens: 900, temperature: 0.2 });
-    const texte = (r && (r.response || (r.result && r.result.response))) || '';
-    return repJson({ reponse: String(texte).trim() || '(pas de réponse)' }, 200, request);
-  }catch(e){
-    const m = String(e && e.message || e);
-    console.error('DCT ia :', m);
-    // Quota gratuit du jour épuisé : Cloudflare renvoie une erreur 429 / « neurons ».
-    return repJson({ erreur: /429|neuron|limit|quota/i.test(m) ? 'quota' : 'ia', detail: m.slice(0, 200) }, 502, request);
-  }
+    const texte = String((r && (r.response || (r.result && r.result.response))) || '').trim();
+    const reste = await iaCompteur(env, iaCout(IA_MODELE, r && r.usage, JSON.stringify(messages), texte));
+    return repJson({ reponse: texte || '(pas de réponse)', reste }, 200, request);
+  }catch(e){ return iaErreur(e, request, env); }
 }
 
 /* ─── LAISSEZ-PASSER FIREBASE (v1.8.0, 03/11/2026) ───
