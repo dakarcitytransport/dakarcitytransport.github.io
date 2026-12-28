@@ -514,7 +514,7 @@
   // 21/12/2026 — Cobey (Jean Pierre Joseph) : « on lui a livré un barigot Ramadan […] il voulait un autre barigot, Aminata lui a rajouté un barigot […]
   // où est le deuxième fût ? ». Fûts déjà couverts par des fiches (à placer, dans une journée, livrés, ou basculés en collecte / dépôt) pour ce numéro ;
   // si l'inscription en promet plus, le reste apparaît « À placer » (sa fiche est créée au placement, comme pour un nouvel inscrit).
-  // 28/12/2026 — Cobey / Issyaka : Tine restait « À placer » alors qu'elle avait eu son fût et avait été ramassée le 13/12 : sa fiche
+  // 28/12/2026 — Cobey / Issyaka : une cliente Ramadan restait « À placer » alors qu'elle avait eu son fût et avait été ramassée le 13/12 : sa fiche
   // Ramadan dit « 2 Barigo » (pas « Achat d'un fût 270 L »), donc aucun fût n'était compté. Une fiche Ramadan qui a pris un fût dans
   // le stock (futLots) compte ces fûts-là, quel que soit le nom de la ligne.
   function futsLots(c){ var n = 0; if(c && c.ramadan && c.futLots && typeof c.futLots === 'object') Object.keys(c.futLots).forEach(function(k){ n += (parseInt(c.futLots[k], 10) || 0); }); return n; }
@@ -528,13 +528,22 @@
     return n;
   }
   window._ramadanFutsCouverts = futsCouverts;
+  // 28/12/2026 — pour l'assistant « Poser une question » (assistant.js) : les inscriptions et où en est chacune (lecture seule).
+  window._ramadanResume = function(){
+    return Object.keys(data || {}).map(function(id){ var r = data[id]; if(!r) return null;
+      var s = {}; try{ s = suivi(r); }catch(e){}
+      var cat = ''; try{ cat = categorie(r); }catch(e){}
+      return { id: id, nom: nomAff(r), tel: r.tel || '', ville: r.villeFr || r.ville || '', nbFuts: r.nbFuts || 1, par: r.par || '', note: r.note || '',
+               inscritLe: r.creeLe || 0, etape: cat, livre: s.livre || '', prevu: s.prevu || '', recupere: s.recup || '' };
+    }).filter(Boolean);
+  };
   function aLivrer(){
     return places().filter(function(x){ return !x.att; }).map(function(x){
       var r = x.r, fa = ficheAttente(r);
       if(fa) return { r: r, nb: (window._depNbFutsFiche ? window._depNbFutsFiche(fa.c) : 0) || x.nb, fiche: fa.id };
       var deja = futsCouverts(r);
       if(deja > 0 && x.nb > deja) return { r: r, nb: x.nb - deja, fiche: '', enPlus: true };   // fût(s) ajouté(s) après coup
-      if(deja >= x.nb && etapeDe(r) === 0) return null;   // tous ses fûts sont déjà sur une fiche (ex. Tine, ligne « Barigo »)
+      if(deja >= x.nb && etapeDe(r) === 0) return null;   // tous ses fûts sont déjà sur une fiche (ex. ligne « Barigo »)
       if(ficheEnTournee(r)) return null;   // déjà prévu dans une livraison (pas encore déposé) : pas une 2e fois
       if(etapeDe(r) === 0) return { r: r, nb: x.nb, fiche: '' };
       return null;

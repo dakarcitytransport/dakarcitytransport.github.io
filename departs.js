@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.216';
+var DEP_VERSION = 'v2.22.217';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -27190,6 +27190,10 @@ function _depEncaissementEnCours(departId){
 }
 window._depEncaissementEnCours = _depEncaissementEnCours;
 window._depLotsFutsTest = function(){ return _depLotsFuts(); };
+// 28/12/2026 — lus aussi par l'assistant « Poser une question » (assistant.js), en lecture seule.
+window._depStockFuts = function(){ return _depStockFuts(); };
+window._depFichesFuts = function(){ return _depFichesFuts(); };
+window._depEtatFut = function(o){ return _depEtatFut(o); };
 function _depStockFuts(){
   var fs = _depFichesFuts(), a = _depFutsAchetes(), v = fs.reduce(function(s, o){ return s + o.nb; }, 0);
   // « chez les clients » : vendus, fiche pas encore basculée dans une collecte (le client remplit son fût)

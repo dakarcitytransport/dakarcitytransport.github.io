@@ -8512,3 +8512,12 @@ Issyaka (vocal transmis par Cobey) : une cliente Ramadan restait dans Fûts > «
 - ramadan.js : une fiche Ramadan qui a pris un fût dans le stock (`futLots`) compte ces fûts (`futsLots`), quel que soit le nom de la ligne ; si tous les fûts de l'inscription sont couverts, plus de carte « À placer ». Le suivi la classe « Récupérée » si la fiche est validée (date inconnue si la collecte est archivée : « 📦 Récupéré »). Correction au passage : `c.futBascule.livraison` plantait sans `futBascule`.
 - Données réelles : « À placer » inscrits 1 → 0 ; Ramadan : À livrer 2 → 1, Récupérés 16 → 17, rien d'autre ne bouge. Balayage : PAGEERRORS [].
 - Les 2 autres cartes signalées (doublon « Achat d'un fût 35 € » ; fiche « remise à placer » le 20/12) sont des données : message envoyé à Issyaka pour les supprimer / changer l'identité.
+
+## 28/12/2026 — v3.99.555 (DEP v2.22.217, Worker v1.14.0) : « 💬 Poser une question » — assistant IA gratuit, en essai pour Eric
+Cobey : « un endroit où les collaborateurs pourraient te poser des questions directement, au lieu de le passer par moi […] en version gratuite » — puis « Ok, vas-y, on lance, on teste ».
+- `assistant.js` (nouveau, chargé avec `?v=APP_VERSION`) : bouton 💬 dans l'en-tête de l'accueil, visible par AD seulement (`ASSISTANT_POUR`). Pour chaque question, l'appli repère les noms / numéros cités et envoie, en lecture seule, les fiches de ces personnes (même numéro : collectes, livraisons de fûts, À placer, dépôt, France), leurs inscriptions Ramadan et un résumé général, avec un guide de l'appli.
+- Worker v1.14.0 : route `POST /ia` (vérifie le jeton de l'équipe comme `/pousser`), appelle Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`, offre gratuite). Ne lit ni n'écrit rien dans la base. Erreurs : `ia_absente` (liaison AI pas ajoutée), `quota` (quota du jour épuisé).
+- ramadan.js : `window._ramadanResume()` ; departs.js : `_depStockFuts`, `_depFichesFuts`, `_depEtatFut` exposés en lecture.
+- À faire par Cobey sur Cloudflare : CLOUDFLARE-A-FAIRE.md, « Mise à jour v1.14.0 ».
+- Testé : Worker (node : réponse, mauvais jeton 401, sans AI 503, quota, origine 403, rôle « system » injecté refusé) ; appli (Playwright, faux Worker) : bouton, envoi, contexte préparé. Balayage : PAGEERRORS [].
+- Trouvé en testant : une carte « À placer » de fût est une COPIE d'une fiche (même identifiant) restée dans `liv_attente` alors que la vraie est dans une journée de livraison (livrée, payée). Ne pas la supprimer à la main (risque d'effacer les photos de la vraie) — correction à proposer.

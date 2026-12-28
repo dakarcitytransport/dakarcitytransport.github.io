@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════
    DCT — L'ENVOYEUR DE NOTIFICATIONS
-   v1.13.0 · 11/12/2026
+   v1.14.0 · 28/12/2026  (v1.14.0 : POST /ia, l'assistant « Poser une question », voir plus bas)
 
    Ce fichier ne fait PAS partie du site. Il se colle chez Cloudflare, et
    il y tourne tout seul, une fois par minute. C'est lui qui envoie
@@ -895,6 +895,52 @@ async function traiterAppel(request, env, chemin){
   return repJson(await vider(env, id), 200, request);
 }
 
+/* ─── L'ASSISTANT « POSER UNE QUESTION » (v1.14.0, 28/12/2026) ───
+
+   Cobey : « un endroit où les collaborateurs pourraient te poser des
+   questions directement, au lieu de le passer par moi » — en version
+   gratuite. L'IA tourne chez Cloudflare (Workers AI, offre gratuite :
+   environ 10 000 « neurones » par jour, sans carte bancaire). Il faut
+   avoir ajouté au Worker une liaison Workers AI nommée AI (Settings >
+   Bindings > Add > Workers AI). Sans elle, on répond { erreur:'ia_absente' }.
+
+   L'appli envoie la question, l'historique de la conversation et les
+   fiches utiles (lecture seule, préparées par assistant.js). Ici on ne
+   lit ni n'écrit rien dans la base : on vérifie seulement que la demande
+   vient d'un membre de l'équipe connecté (même contrôle que /pousser). */
+const IA_MODELE = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+const IA_MAX_CONTEXTE = 60000;   // caractères
+async function traiterIa(request, env){
+  if(request.method === 'OPTIONS') return new Response(null, { status:204, headers: enteteCors(request) });
+  if(request.method !== 'POST') return repJson({ erreur:'méthode' }, 405, request);
+  const origine = request.headers.get('Origin') || '';
+  if(origine && AUTH_ORIGINES.indexOf(origine) === -1) return repJson({ erreur:'origine' }, 403, request);
+  let corps;
+  try{ corps = await request.json(); }catch(e){ return repJson({ erreur:'invalide' }, 400, request); }
+  if(!corps || typeof corps !== 'object') return repJson({ erreur:'invalide' }, 400, request);
+  if(!(await jetonEquipeValide(corps.jeton))) return repJson({ erreur:'connexion' }, 401, request);
+  if(!env.AI || typeof env.AI.run !== 'function') return repJson({ erreur:'ia_absente' }, 503, request);
+  const question = String(corps.question || '').slice(0, 2000).trim();
+  if(!question) return repJson({ erreur:'invalide' }, 400, request);
+  const consignes = String(corps.consignes || '').slice(0, 20000);
+  const contexte = String(corps.contexte || '').slice(0, IA_MAX_CONTEXTE);
+  const historique = (Array.isArray(corps.historique) ? corps.historique : []).slice(-6)
+    .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+    .map(m => ({ role: m.role, content: m.content.slice(0, 3000) }));
+  const messages = [{ role:'system', content: consignes + '\n\n=== DONNÉES DE L\'APPLI (lecture seule, au ' + new Date().toISOString().slice(0, 16) + ' UTC) ===\n' + contexte }]
+    .concat(historique, [{ role:'user', content: question }]);
+  try{
+    const r = await env.AI.run(IA_MODELE, { messages, max_tokens: 900, temperature: 0.2 });
+    const texte = (r && (r.response || (r.result && r.result.response))) || '';
+    return repJson({ reponse: String(texte).trim() || '(pas de réponse)' }, 200, request);
+  }catch(e){
+    const m = String(e && e.message || e);
+    console.error('DCT ia :', m);
+    // Quota gratuit du jour épuisé : Cloudflare renvoie une erreur 429 / « neurons ».
+    return repJson({ erreur: /429|neuron|limit|quota/i.test(m) ? 'quota' : 'ia', detail: m.slice(0, 200) }, 502, request);
+  }
+}
+
 /* ─── LAISSEZ-PASSER FIREBASE (v1.8.0, 03/11/2026) ───
 
    Cobey : le mot de passe du compte staff@ est écrit en clair dans le
@@ -1185,6 +1231,10 @@ export default {
       try{ return await traiterAppel(request, env, chemin); }
       catch(e){ console.error('DCT appel :', e); return repJson({ erreur:'serveur' }, 500, request); }
     }
+    if(chemin === '/ia'){
+      try{ return await traiterIa(request, env); }
+      catch(e){ console.error('DCT ia :', e); return repJson({ erreur:'serveur' }, 500, request); }
+    }
     if(chemin === '/auth'){
       try{ return await traiterAuth(request, env); }
       catch(e){ console.error('DCT auth :', e); return repJson({ erreur:'serveur' }, 500, request); }
@@ -1210,4 +1260,4 @@ export { chiffrer, jeton, b64urlVersOctets, octetsVersB64url, vider,
          plProchainsDimanches, plDatesCles, traitePlanning, jetonAuth,
          jetonPersonnalise, verifierIdentite, traiterAuth,
          clMessagePerso, clMessageRecap, parisMaintenant, traiteClassement, CL_PHRASES, CL_MX_PERSO, CL_MX_DEB, clInfo,
-         traiterAppel };
+         traiterAppel, traiterIa };

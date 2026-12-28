@@ -146,3 +146,11 @@ Le fichier `cloudflare-worker.js` a changé : il envoie maintenant aussi
 Les notifications doivent être autorisées sur le téléphone de chaque collaborateur (Notification > « Activer »), sinon il ne reçoit rien.
 
 **v1.12.0** : le fichier est à recoller en entier (même procédure). Les messages tiennent maintenant compte de la semaine du container (« Classement · semaine 2/4 »), du rythme de chaque collaborateur et de ses clients de la semaine ; seuls les clients ramassés comptent.
+
+## Mise à jour v1.14.0 (28/12/2026) — l'assistant « 💬 Poser une question » (gratuit)
+
+1. Cloudflare → **Compute (Workers)** → **dct-notifications** → **Settings** → **Bindings** → **Add binding** → **Workers AI** →
+   nom de la variable : **`AI`** → **Add binding**. (Gratuit : environ 10 000 « neurones » par jour, sans carte bancaire.)
+2. **Edit code** → tout effacer → coller le contenu de `cloudflare-worker.js` (ouvrir https://dakarcitytransport.github.io/cloudflare-worker.js ,
+   tout sélectionner, copier) → **Deploy**.
+3. Dans l'appli (Eric seulement pour l'essai) : bouton **💬** en haut de l'accueil.
