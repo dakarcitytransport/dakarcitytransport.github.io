@@ -55,6 +55,8 @@
     "- Si plusieurs fiches existent pour la même personne (même numéro), dis-le : ce peut être un doublon.",
     "- Tu ne peux rien modifier toi-même. Dis quoi faire dans l'appli, étape par étape, avec les noms des boutons cités dans ce guide.",
     "- Ne donne pas les numéros de téléphone complets sauf si on te les demande.",
+    "- N'invente JAMAIS un bouton, un menu ou un écran : ne cite que ceux du GUIDE ci-dessous. Si tu ne sais pas où c'est dans l'appli, dis-le.",
+    "- Pas de tableau : des phrases courtes et des listes à tirets. Va droit au but.",
     "- Pour compter, appuie-toi sur les listes et totaux fournis ; ne fais jamais de soustraction ou de supposition pour deviner un nombre. Si la liste demandée n'est pas dans les données, dis-le et propose de reformuler (ex. citer « Ramadan » ou « container »).",
     "- Si c'est Eric (le patron) qui te parle, ne lui conseille jamais de « demander à Eric ».",
     "",
@@ -264,15 +266,18 @@
     Object.keys(dd).forEach(function(id){
       var d = dd[id]; if(!d || /cloture/.test(String(d.statut || ''))) return;
       var f = fiches.filter(function(x){ return x && x.c && x.c.departId === id; }), T = 0, V = 0, R = 0, n = 0;
-      f.forEach(function(x){ var p = paie(x.c); T += p.t; V += p.v; R += p.r; if(p.r > 0){ n++; dus.push({ x: x, p: p, dep: d.nom || id }); } });
+      f.forEach(function(x){ var p = paie(x.c); T += p.t; V += p.v; R += p.r; if(p.r > 0){ n++; dus.push({ x: x, p: p, dep: 'container ' + nomDep(id) }); } });
       L.push('* ' + nomDep(id) + ' : ' + f.length + ' fiches, total ' + Math.round(T) + ' €, encaissé ' + Math.round(V) + ' €, reste à encaisser ' + Math.round(R) + ' € (' + n + ' client(s) qui doivent encore).');
     });
-    dus.sort(function(a, b){ return b.p.r - a.p.r; });
-    if(dus.length){
-      L.push('CLIENTS QUI DOIVENT ENCORE (containers en cours, du plus gros reste au plus petit) :');
-      dus.slice(0, 90).forEach(function(o){ var c = o.x.c; L.push('   · ' + (c.name || '?') + ' — reste ' + Math.round(o.p.r) + ' € sur ' + Math.round(o.p.t) + ' € (versé ' + Math.round(o.p.v) + ' €) — ' + o.dep + (c.by ? ' — ajouté par ' + c.by : '')); });
-      if(dus.length > 90) L.push('   … et ' + (dus.length - 90) + ' autres.');
-    }
+    // Groupés PAR container (sinon l'IA mélange deux containers de même nom), du plus gros reste au plus petit.
+    var groupes = {};
+    dus.forEach(function(o){ (groupes[o.dep] = groupes[o.dep] || []).push(o); });
+    Object.keys(groupes).forEach(function(dep){
+      var g = groupes[dep].sort(function(a, b){ return b.p.r - a.p.r; });
+      L.push('CLIENTS QUI DOIVENT ENCORE — ' + dep + ' — ' + g.length + ' client(s), classés du plus gros reste au plus petit (n° 1 = le plus gros) :');
+      g.slice(0, 60).forEach(function(o, i){ var c = o.x.c; L.push('   ' + (i + 1) + '. ' + (c.name || '?') + ' — reste ' + Math.round(o.p.r) + ' € sur ' + Math.round(o.p.t) + ' € (versé ' + Math.round(o.p.v) + ' €)' + (c.by ? ' — ajouté par ' + c.by : '')); });
+      if(g.length > 60) L.push('   … et ' + (g.length - 60) + ' autres.');
+    });
     return L.join('\n');
   }
   function listeCollectes(){
@@ -431,6 +436,8 @@
     var lignes = e(t).split('\n'), out = '', liste = null;
     function fermer(){ if(liste){ out += '</' + liste + '>'; liste = null; } }
     lignes.forEach(function(l){
+      if(/^\s*\|?\s*:?-{2,}/.test(l)) return;   // ligne de séparation d'un tableau
+      if(/^\s*\|.*\|\s*$/.test(l)) l = '- ' + l.trim().replace(/^\||\|$/g, '').split('|').map(function(z){ return z.trim(); }).filter(Boolean).join(' · ');
       var x = l.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^#{1,4}\s*(.*)$/, '<b>$1</b>');
       var m1 = x.match(/^\s*[-•*]\s+(.*)$/), m2 = x.match(/^\s*\d+[.)]\s+(.*)$/);
       if(m1 || m2){ var tp = m1 ? 'ul' : 'ol'; if(liste !== tp){ fermer(); out += '<' + tp + '>'; liste = tp; } out += '<li>' + (m1 || m2)[1] + '</li>'; return; }
@@ -461,7 +468,7 @@
   function majQuota(){
     var q = document.querySelector('#ia-ov .ia-q'); if(!q) return;
     if(_reste == null){ q.textContent = 'IA gratuite · version d’essai'; q.className = 'ia-q'; return; }
-    var n = Math.max(0, Math.floor(_reste / 180));
+    var n = Math.max(0, Math.floor(_reste / 250));   // ≈ 250 neurones par question avec gpt-oss (mesuré le 29/12/2026)
     q.textContent = _reste <= 0 ? 'Quota du jour épuisé · revient à 1 h du matin'
       : 'Reste ≈ ' + _reste.toLocaleString('fr-FR') + ' neurones · ≈ ' + n + ' question' + (n > 1 ? 's' : '');
     q.className = 'ia-q' + (_reste < 1500 ? ' bas' : '');

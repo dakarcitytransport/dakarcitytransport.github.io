@@ -8561,3 +8561,10 @@ Cobey : « c'est possible de booster les compétences de Teranga ? » — puis �
 - assistant.js : selon les mots de la question, Teranga reçoit en plus : ARGENT (par container non clôturé : total / encaissé / reste, et la liste des clients qui doivent, du plus gros reste au plus petit), COLLECTES (de J-8 à J+15 : camions, clients validés / refusés / pas faits, clients pas encore dans un camion), DÉPÔT (fiches, colis, reste, container), ACTIVITÉ RÉCENTE (80 dernières actions de `activite_items`, lues au moment de la question). La date du jour lui est donnée.
 - À faire par Cobey : recoller le Worker (v1.16.0). Sans ça, Teranga marche avec l'ancien modèle mais voit déjà les nouvelles données.
 - Testé : Worker (node : format responses, format chat, secours llama, quota) ; appli (Playwright, copie des vraies données : contextes argent / collecte / dépôt), balayage PAGEERRORS [].
+
+## 29/12/2026 — v3.99.562 : Teranga — réglages après l'essai du nouveau modèle
+Cobey : « Worker recollé ».
+- Vérifié en vrai : le Worker v1.16.0 répond avec gpt-oss-120b (`modele: gpt-oss-120b`).
+- Essai « qui doit encore dans le container du 3 janvier, les 5 plus gros » : 1re réponse fausse (deux containers « Chargement DKR » mélangés, boutons inventés, tableau). Corrigé : la liste des clients qui doivent est groupée PAR container (nom + date de départ) et numérotée ; consignes : ne jamais inventer un bouton / écran, pas de tableau. Les tableaux éventuels sont affichés en liste. Nouvelle réponse : les 5 bons clients, dans le bon ordre.
+- Compteur : ≈ 250 neurones par question (mesuré), soit ≈ 40 questions par jour pour toute l'équipe.
+- Balayage : PAGEERRORS [].
