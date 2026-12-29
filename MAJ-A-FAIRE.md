@@ -8576,3 +8576,12 @@ Cobey : « c'est possible que Teranga réponde avec sa voix ? comme quand je par
 - Mode conversation : voix activée + question posée au micro → Teranga répond à voix haute, puis le micro se rouvre tout seul. Fermer l'écran, écrire, ou annuler l'enregistrement arrête la conversation.
 - Accent sénégalais : impossible avec les voix gratuites (aucune voix « fr-SN » sur iPhone / Android / Cloudflare) ; échantillon ElevenLabs (payant) proposé à Cobey.
 - Testé : Playwright (fausses voix, faux micro) : menu, choix de la voix, lecture de la réponse (« € » lu « euros », sans les **), micro rouvert après la réponse. Balayage : PAGEERRORS [].
+
+## 29/12/2026 — v3.99.564 (Worker v1.17.0) : Teranga parle avec une voix d'homme à l'accent sénégalais (résumé court)
+Cobey : « je veux une voix française avec l'accent sénégalais », « une voix d'homme avec l'accent bien prononcé », « voix 3 je veux », puis « résumé court … ok ».
+- Voix créée dans ElevenLabs (voice design, 3 essais femme puis 3 essais homme) ; gardée : « Teranga » (id `oEGfykZVxkFTmuMKXZH7`).
+- Worker v1.17.0 : `POST /ia` mode `voix` → ElevenLabs text-to-speech (eleven_v3, secours eleven_multilingual_v2), 300 lettres max, rend le MP3 ; erreurs `voix_absente` (pas de clé `ELEVENLABS_API_KEY`), `voix_quota` (crédits du mois épuisés), `voix_cle`.
+- assistant.js : l'IA termine chaque réponse par « VOIX : » + 1 ou 2 phrases ; cette ligne n'est pas affichée, elle seule est lue avec la voix sénégalaise (≈ 100 lettres → ≈ 80-100 réponses parlées / mois avec la formule gratuite). Si la voix sénégalaise n'est pas disponible : voix gratuite du téléphone (réponse entière) pour la journée. Menu voix : « Teranga — accent sénégalais (résumé court) » en premier, puis les voix du téléphone. Teranga passe au masculin (« l'assistant »).
+- Note : la formule gratuite d'ElevenLabs est en principe non commerciale ; abonnement Starter (~5 $/mois) si l'équipe l'adopte.
+- À faire par Cobey : clé ElevenLabs + secret Cloudflare + recoller le Worker (CLOUDFLARE-A-FAIRE.md, v1.17.0).
+- Testé : Worker (node : voix ok, sans clé, quota) ; appli (Playwright : ligne VOIX cachée, résumé envoyé à la voix, lecture, micro rouvert). Balayage : PAGEERRORS [].

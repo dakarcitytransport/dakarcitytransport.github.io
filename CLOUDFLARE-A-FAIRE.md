@@ -157,3 +157,9 @@ Les notifications doivent être autorisées sur le téléphone de chaque collabo
 
 ## Mise à jour v1.16.0 (29/12/2026) — Teranga plus forte
 Recoller `cloudflare-worker.js` (Modifier le code → Ctrl+A → Ctrl+V → Déployer). Rien d'autre (la liaison AI reste).
+
+## Mise à jour v1.17.0 (29/12/2026) — la voix sénégalaise de Teranga (ElevenLabs)
+1. ElevenLabs (elevenlabs.io, connecté) → Développeurs / Developers → Clés API / API Keys → Créer une clé (nom : DCT Teranga ; accès : Text to Speech seulement) → copier la clé (elle ne s'affiche qu'une fois).
+2. Cloudflare → dct-notifications → Paramètres → Variables et secrets → Ajouter → Type **Secret**, nom **ELEVENLABS_API_KEY**, valeur = la clé → Déployer.
+3. Recoller `cloudflare-worker.js` (v1.17.0) → Déployer.
+Sans la clé, Teranga parle avec la voix gratuite du téléphone.

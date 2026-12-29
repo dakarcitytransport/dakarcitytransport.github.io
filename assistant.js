@@ -45,7 +45,7 @@
 
   /* ---------- consignes données à l'IA ---------- */
   var CONSIGNES = [
-    "Tu t'appelles Teranga (l'hospitalité sénégalaise). Tu es l'assistante de l'équipe de Dakar City Transport (DCT), une petite entreprise qui envoie des colis et des fûts (barils, « barigos ») de France vers le Sénégal (Dakar) et le Mali, par container.",
+    "Tu t'appelles Teranga (l'hospitalité sénégalaise). Tu es l'assistant (un homme, parle au masculin) de l'équipe de Dakar City Transport (DCT), une petite entreprise qui envoie des colis et des fûts (barils, « barigos ») de France vers le Sénégal (Dakar) et le Mali, par container.",
     "Tu réponds aux collaborateurs (Issyaka, Aminata, Abdoulaye, Eric/Cobey le patron) sur l'application DCT et sur leurs clients.",
     "",
     "RÈGLES DE RÉPONSE :",
@@ -57,6 +57,7 @@
     "- Ne donne pas les numéros de téléphone complets sauf si on te les demande.",
     "- N'invente JAMAIS un bouton, un menu ou un écran : ne cite que ceux du GUIDE ci-dessous. Si tu ne sais pas où c'est dans l'appli, dis-le.",
     "- Pas de tableau : des phrases courtes et des listes à tirets. Va droit au but.",
+    "- TOUJOURS terminer par une dernière ligne qui commence exactement par « VOIX : », suivie d'un résumé PARLÉ de 1 ou 2 phrases courtes (160 caractères au plus), sans liste, sans symbole, chiffres en mots simples s'ils sont courts, qui dit l'essentiel à l'oral. Si la réponse écrite contient une liste ou des détails, finis le résumé par « Le détail est à l'écran. »",
     "- Pour compter, appuie-toi sur les listes et totaux fournis ; ne fais jamais de soustraction ou de supposition pour deviner un nombre. Si la liste demandée n'est pas dans les données, dis-le et propose de reformuler (ex. citer « Ramadan » ou « container »).",
     "- Si c'est Eric (le patron) qui te parle, ne lui conseille jamais de « demander à Eric ».",
     "",
@@ -486,7 +487,7 @@
     var u = window.currentUser || {}, prenom = String(u.name || '').split(' ')[0];
     var sug = ['Pourquoi ce client est encore dans « À placer » ?', 'Combien de fûts sont libres au dépôt ?', 'Comment remettre un client dans une journée de livraison ?'];
     return '<div class="ia-vide"><div class="ia-logo">' + icone(30) + '</div><h2>Bonjour' + (prenom ? ' ' + e(prenom) : '') + ', moi c’est Teranga</h2>'
-      + '<p style="margin:-2px 0 8px;font-size:14px;color:#555">L’assistante de DCT. Je t’écoute !</p>'
+      + '<p style="margin:-2px 0 8px;font-size:14px;color:#555">L’assistant de DCT. Je t’écoute !</p>'
       + '<p>Pose ta question sur un client (cite son <b>nom</b> ou son <b>numéro</b>), envoie une capture d’écran ou un message vocal.</p>'
       + sug.map(function(t){ return '<button type="button" class="ia-sug" onclick="iaSuggestion(this)">' + e(t) + '</button>'; }).join('') + '</div>';
   }
@@ -538,6 +539,13 @@
   };
   window.iaNouvelle = function(){ _hist = []; _photo = null; garder(); window.iaOuvrir(); };
 
+  // 29/12/2026 — « résumé court » : la dernière ligne « VOIX : … » est lue à voix haute ; le reste s'affiche.
+  function separer(rep){
+    var t = String(rep || ''), m = t.match(/\n?\s*\**\s*VOIX\s*\**\s*:\s*\**\s*([\s\S]*)$/i), voix = '';
+    if(m){ voix = m[1].replace(/\*\*/g, '').trim(); t = t.slice(0, m.index).trim(); }
+    if(!voix){ var ph = pourLaVoix(t).match(/[^.!?]+[.!?]/g) || [pourLaVoix(t)]; voix = ph.slice(0, 2).join(' ').slice(0, 220); }
+    return { texte: t || voix, voix: voix };
+  }
   /* ---------- 29/12/2026 — la voix de Teranga (voix du téléphone, gratuite) ----------
      Cobey : « c'est possible que Teranga réponde avec sa voix ? comme quand je parle avec toi ? avec le micro activé ? » et « on peut choisir une voix ? ».
      Haut-parleur en haut : lire les réponses à voix haute (oui / non) + choix parmi les voix françaises du téléphone. Mode conversation :
@@ -559,7 +567,7 @@
       .replace(/\|/g, ', ').replace(/€/g, ' euros').replace(/\bFCFA\b/gi, ' francs CFA').replace(/\s*—\s*/g, ', ').replace(/https?:\/\/\S+/g, '').replace(/\n{2,}/g, '. ').replace(/\n/g, '. ');
   }
   function debloquerVoix(){ try{ if(window.speechSynthesis && !window._iaVoixDebloquee){ var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); window._iaVoixDebloquee = true; } }catch(err){} }
-  function taire(){ try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(err){} var b = document.getElementById('ia-hp'); if(b) b.classList.remove('parle'); }
+  function taire(){ try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(err){} try{ if(_audio){ _audio.onended = null; _audio.pause(); } }catch(err){} var b = document.getElementById('ia-hp'); if(b) b.classList.remove('parle'); }
   function parler(texte, fin){
     if(!window.speechSynthesis){ if(fin) fin(); return; }
     taire();
@@ -573,6 +581,33 @@
     };
     suivant();
   }
+  /* La voix sénégalaise « Teranga » (ElevenLabs, via le Worker, mode 'voix') : seul le résumé court est lu. Si elle n'est pas
+     disponible (clé absente, crédits du mois épuisés, réseau), on lit la réponse avec la voix gratuite du téléphone. */
+  var TERANGA = '__teranga';
+  var _audio = null;
+  function lecteur(){ if(!_audio){ _audio = new Audio(); _audio.setAttribute('playsinline', ''); } return _audio; }
+  function debloquerAudio(){
+    try{ var a = lecteur(); if(window._iaAudioDebloque) return; a.src = 'data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQAAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAACAAABIADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMD//////////////////////////////////////////////////////////////////8AAAAATGF2YzU4LjEzAAAAAAAAAAAAAAAAJAAAAAAAAAAAASDs90hvAAAAAAAAAAAAAAAAAAAA//tQxAADwAABpAAAACAAADSAAAAETEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
+      var p = a.play(); if(p && p.then) p.then(function(){ a.pause(); window._iaAudioDebloque = true; }).catch(function(){}); }catch(err){}
+  }
+  function voixTeranga(){ var n = ''; try{ n = localStorage.getItem('dct_ia_voix_nom') || TERANGA; }catch(err){ n = TERANGA; } return n === TERANGA; }
+  function voixHorsService(){ try{ return localStorage.getItem('dct_ia_voix_hs') === new Date().toISOString().slice(0, 10); }catch(err){ return false; } }
+  function parlerTeranga(court, long, fin){
+    if(!voixTeranga() || voixHorsService()){ parler(voixTeranga() ? long : court || long, fin); return; }
+    var b = document.getElementById('ia-hp'); if(b) b.classList.add('parle');
+    appel({ mode: 'voix', texte: pourLaVoix(court) }).then(function(j){
+      if(!j.audio) throw { code: 'voix' };
+      var a = lecteur(); a.onended = function(){ if(b) b.classList.remove('parle'); if(fin) fin(); };
+      a.onerror = a.onended;
+      a.src = 'data:audio/mpeg;base64,' + j.audio;
+      var p = a.play(); if(p && p.catch) p.catch(function(){ if(b) b.classList.remove('parle'); parler(court || long, fin); });
+    }).catch(function(err){
+      var c = (err && err.code) || '';
+      if(c === 'voix_quota' || c === 'voix_absente' || c === 'voix_cle'){ try{ localStorage.setItem('dct_ia_voix_hs', new Date().toISOString().slice(0, 10)); }catch(e2){} }
+      if(b) b.classList.remove('parle');
+      parler(long, fin);   // secours : voix gratuite du téléphone, réponse entière
+    });
+  }
   window.iaVoixMenu = function(){
     var ov = document.getElementById('ia-ov'); if(!ov) return;
     var m = document.getElementById('ia-vm'); if(m){ m.remove(); return; }
@@ -580,19 +615,21 @@
     var l = voixFr(), ch = voixChoisie();
     m = document.createElement('div'); m.id = 'ia-vm'; m.className = 'ia-vm';
     m.innerHTML = '<label><input type="checkbox" id="ia-vm-on"' + (voixOn() ? ' checked' : '') + ' onchange="iaVoixOn(this.checked)"> Lire les réponses à voix haute</label>'
-      + (l.length ? '<div style="font-weight:600">Voix</div><select id="ia-vm-v" onchange="iaVoixNom(this.value)">' + l.map(function(x){ return '<option value="' + e(x.name) + '"' + (ch && ch.name === x.name ? ' selected' : '') + '>' + e(x.name) + ' (' + e(x.lang) + ')</option>'; }).join('') + '</select>'
-        + '<button type="button" onclick="iaVoixEssai()">▶ Écouter un essai</button>'
-        : '<small>Aucune voix française trouvée sur ce téléphone.</small>')
+      + '<div style="font-weight:600">Voix</div><select id="ia-vm-v" onchange="iaVoixNom(this.value)">'
+      + '<option value="' + TERANGA + '"' + (voixTeranga() ? ' selected' : '') + '>Teranga — accent sénégalais (résumé court)</option>'
+      + l.map(function(x){ return '<option value="' + e(x.name) + '"' + (!voixTeranga() && ch && ch.name === x.name ? ' selected' : '') + '>' + e(x.name) + ' (' + e(x.lang) + ') — voix du téléphone</option>'; }).join('') + '</select>'
+      + '<button type="button" onclick="iaVoixEssai()">▶ Écouter un essai</button>'
+      + (voixHorsService() && voixTeranga() ? '<small>Voix sénégalaise indisponible aujourd’hui (crédits du mois épuisés ou pas encore branchée) : voix du téléphone en attendant.</small>' : '')
       + '<small>Avec la voix activée, quand tu parles au micro, Teranga te répond à voix haute puis le micro se rouvre tout seul : une vraie conversation. Pour une voix plus naturelle sur iPhone : Réglages › Accessibilité › Contenu énoncé › Voix › Français, télécharge une voix « améliorée ».</small>';
     ov.appendChild(m);
   };
   window.iaVoixOn = function(on){
     try{ localStorage.setItem('dct_ia_voix', on ? '1' : '0'); }catch(err){}
     var b = document.getElementById('ia-hp'); if(b) b.innerHTML = on ? SVG_HP : SVG_HP_OFF;
-    if(on){ debloquerVoix(); } else { _modeConv = false; taire(); }
+    if(on){ debloquerVoix(); debloquerAudio(); } else { _modeConv = false; taire(); }
   };
   window.iaVoixNom = function(n){ try{ localStorage.setItem('dct_ia_voix_nom', n); }catch(err){} window.iaVoixEssai(); };
-  window.iaVoixEssai = function(){ debloquerVoix(); parler('Bonjour, moi c’est Teranga, l’assistante de Dakar City Transport. Je t’écoute !'); };
+  window.iaVoixEssai = function(){ debloquerVoix(); debloquerAudio(); var t = 'Bonjour, moi c’est Teranga, l’assistant de Dakar City Transport. Je t’écoute !'; parlerTeranga(t, t); };
   try{ if(window.speechSynthesis) speechSynthesis.onvoiceschanged = function(){ var m = document.getElementById('ia-vm'); if(m){ m.remove(); window.iaVoixMenu(); } }; }catch(err){}
 
   /* ---------- photo ---------- */
@@ -626,7 +663,7 @@
   }
   window.iaMicro = function(auto){
     if(_enCours || _enreg) return;
-    if(!auto){ debloquerVoix(); _modeConv = voixOn(); }
+    if(!auto){ debloquerVoix(); debloquerAudio(); _modeConv = voixOn(); }
     taire();
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined'){
       try{ toast('⚠️ Micro indisponible ici : utilise le micro du clavier.'); }catch(err){} return;
@@ -714,7 +751,7 @@
       });
     });
   }
-  window.iaEnvoyer = function(){ debloquerVoix(); _modeConv = false; var ta = document.getElementById('ia-q'); envoyer({ texte: ta ? ta.value.trim() : '' }); };
+  window.iaEnvoyer = function(){ debloquerVoix(); debloquerAudio(); _modeConv = false; var ta = document.getElementById('ia-q'); envoyer({ texte: ta ? ta.value.trim() : '' }); };
   function envoyer(o){
     if(_enCours) return;
     var texte = o.texte || '', photo = o.audio ? null : _photo;
@@ -749,11 +786,12 @@
         moi.envoye = q;
         return j.reponse;
       });
-    }).then(function(rep){
+    }).then(function(brut){
+      var sep = separer(brut), rep = sep.texte;
       _hist.push(moi, { role: 'assistant', content: rep });
       garder();
       if(dAtt) dAtt.replaceWith(bulle({ role: 'assistant', content: rep }));
-      if(voixOn()) parler(rep, function(){ if(o.parVoix && _modeConv && document.getElementById('ia-ov')) setTimeout(function(){ window.iaMicro(true); }, 350); });
+      if(voixOn()) parlerTeranga(sep.voix, rep, function(){ if(o.parVoix && _modeConv && document.getElementById('ia-ov')) setTimeout(function(){ window.iaMicro(true); }, 350); });
     }).catch(function(err){
       var c = (err && err.code) || '';
       var msg = c === 'ia_absente' ? "L'IA n'est pas branchée sur Cloudflare (liaison Workers AI « AI » à ajouter au Worker)."
@@ -776,7 +814,7 @@
     if(!act || !act.parentNode || !act.parentNode.parentNode) return;
     css();
     b = document.createElement('button');
-    b.id = 'ia-btn'; b.type = 'button'; b.title = 'Teranga, l’assistante DCT'; b.innerHTML = icone(20);
+    b.id = 'ia-btn'; b.type = 'button'; b.title = 'Teranga, l’assistant DCT'; b.innerHTML = icone(20);
     b.onclick = function(){ window.iaOuvrir(); };
     act.parentNode.parentNode.insertBefore(b, act.parentNode);
   }

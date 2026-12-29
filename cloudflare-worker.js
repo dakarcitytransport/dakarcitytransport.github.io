@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════
    DCT — L'ENVOYEUR DE NOTIFICATIONS
-   v1.16.0 · 29/12/2026  (v1.14.0 : POST /ia, l'assistant « Poser une question » ; v1.15.0 : photos, vocaux, compteur du quota ; v1.16.0 : modèle plus fort — voir plus bas)
+   v1.17.0 · 29/12/2026  (v1.14.0 : POST /ia, l'assistant « Poser une question » ; v1.15.0 : photos, vocaux, compteur du quota ; v1.16.0 : modèle plus fort ; v1.17.0 : la voix sénégalaise de Teranga — voir plus bas)
 
    Ce fichier ne fait PAS partie du site. Il se colle chez Cloudflare, et
    il y tourne tout seul, une fois par minute. C'est lui qui envoie
@@ -977,6 +977,38 @@ function iaErreur(e, request, env){
   const fin = quota ? poserValeur('dct_ia/quota/' + iaJour(), IA_QUOTA, env).catch(() => {}) : Promise.resolve();
   return fin.then(() => repJson({ erreur: quota ? 'quota' : 'ia', detail: m.slice(0, 200), reste: quota ? 0 : undefined }, 502, request));
 }
+/* v1.17.0 (29/12/2026) — Cobey : « une voix d'homme avec l'accent sénégalais bien prononcé » (voix « Teranga » créée dans ElevenLabs),
+   puis « résumé court » : seule une ou deux phrases sont lues avec cette voix (la réponse complète reste écrite), pour tenir dans la
+   formule gratuite d'ElevenLabs (10 000 crédits / mois ≈ 1 crédit par lettre). Il faut la variable secrète ELEVENLABS_API_KEY sur le Worker.
+   Sans clé, ou crédits du mois épuisés : { erreur:'voix_absente' | 'voix_quota' } → l'appli lit avec la voix gratuite du téléphone. */
+const VOIX_ID = 'oEGfykZVxkFTmuMKXZH7';
+const VOIX_MODELES = ['eleven_v3', 'eleven_multilingual_v2'];
+async function traiterVoix(corps, request, env){
+  if(!env.ELEVENLABS_API_KEY) return repJson({ erreur:'voix_absente' }, 503, request);
+  const texte = String(corps.texte || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  if(!texte) return repJson({ erreur:'invalide' }, 400, request);
+  let dernier = '';
+  for(const modele of VOIX_MODELES){
+    try{
+      const r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + VOIX_ID + '?output_format=mp3_44100_64', {
+        method: 'POST',
+        headers: { 'xi-api-key': env.ELEVENLABS_API_KEY, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
+        body: JSON.stringify({ text: texte, model_id: modele, language_code: 'fr' })
+      });
+      if(r.ok){
+        const oct = new Uint8Array(await r.arrayBuffer());
+        let bin = ''; for(let i = 0; i < oct.length; i += 0x8000) bin += String.fromCharCode.apply(null, oct.subarray(i, i + 0x8000));
+        return repJson({ audio: btoa(bin), lettres: texte.length }, 200, request);
+      }
+      dernier = r.status + ' ' + (await r.text()).slice(0, 200);
+      if(r.status === 401 && /quota|credit|limit/i.test(dernier)) return repJson({ erreur:'voix_quota' }, 502, request);
+      if(r.status === 429 || r.status === 402) return repJson({ erreur:'voix_quota' }, 502, request);
+      if(r.status === 401) return repJson({ erreur:'voix_cle', detail: dernier }, 502, request);
+    }catch(e){ dernier = String(e && e.message || e); }
+  }
+  console.error('DCT voix :', dernier);
+  return repJson({ erreur:'voix', detail: dernier.slice(0, 200) }, 502, request);
+}
 async function traiterIa(request, env){
   if(request.method === 'OPTIONS') return new Response(null, { status:204, headers: enteteCors(request) });
   if(request.method !== 'POST') return repJson({ erreur:'méthode' }, 405, request);
@@ -988,6 +1020,7 @@ async function traiterIa(request, env){
   if(!(await jetonEquipeValide(corps.jeton))) return repJson({ erreur:'connexion' }, 401, request);
   const mode = String(corps.mode || 'question');
   if(mode === 'etat') return repJson({ reste: await iaCompteur(env, 0), quota: IA_QUOTA }, 200, request);
+  if(mode === 'voix') return traiterVoix(corps, request, env);
   if(!env.AI || typeof env.AI.run !== 'function') return repJson({ erreur:'ia_absente' }, 503, request);
 
   if(mode === 'audio'){
