@@ -69,6 +69,7 @@
     "- « Ajouté par » / « Enregistré par » = le collaborateur qui a créé la fiche.",
     "- L'historique d'une fiche note qui a fait quoi et quand.",
     "",
+    "Selon les mots de la question, les DONNÉES contiennent aussi des listes complètes : OFFRE RAMADAN, CONTAINERS EN COURS, ARGENT (qui doit combien), COLLECTES (camions, validés / refusés), DÉPÔT, ACTIVITÉ RÉCENTE (qui a fait quoi). Sers-t'en en priorité.",
     "Si la question contient « [Image envoyée — ce qu'on y lit : …] », c'est la transcription d'une photo ou d'une capture d'écran envoyée par le collaborateur : sers-t'en comme de ses propres mots.",
     "Mets en **gras** l'essentiel (nom, montant, bouton à toucher) ; utilise des listes à tirets pour les étapes.",
     "Dans les DONNÉES, chaque fiche est décrite sur quelques lignes : où elle est, ses lignes de colis, l'argent, l'historique. Les inscriptions Ramadan sont listées à part."
@@ -253,13 +254,85 @@
     });
     return L.join('\n');
   }
-  function contexte(q){
+  /* ---------- 29/12/2026 — Cobey : « booster les compétences de Teranga » : l'argent, les collectes, le dépôt, l'activité ---------- */
+  var MOIS = ['janvier','fevrier','mars','avril','mai','juin','juillet','aout','septembre','octobre','novembre','decembre'];
+  function dateCle(txt){ var m = sansAccents(txt).match(/(\d{1,2})\s+([a-z]+)\s+(\d{4})/); return m ? new Date(+m[3], MOIS.indexOf(m[2]), +m[1]).getTime() : 0; }
+  function paie(c){ try{ var p = depCalculerPaiement(c); return { t: +p.total || 0, v: +p.paye || 0, r: +p.reste || 0 }; }catch(err){ return { t: 0, v: 0, r: 0 }; } }
+  function listeArgent(){
+    var dd = window.departsData || {}, fiches = []; try{ fiches = _depToutesLesFiches(); }catch(err){}
+    var L = ['ARGENT — par container (chiffres exacts, déjà calculés) :'], dus = [];
+    Object.keys(dd).forEach(function(id){
+      var d = dd[id]; if(!d || /cloture/.test(String(d.statut || ''))) return;
+      var f = fiches.filter(function(x){ return x && x.c && x.c.departId === id; }), T = 0, V = 0, R = 0, n = 0;
+      f.forEach(function(x){ var p = paie(x.c); T += p.t; V += p.v; R += p.r; if(p.r > 0){ n++; dus.push({ x: x, p: p, dep: d.nom || id }); } });
+      L.push('* ' + nomDep(id) + ' : ' + f.length + ' fiches, total ' + Math.round(T) + ' €, encaissé ' + Math.round(V) + ' €, reste à encaisser ' + Math.round(R) + ' € (' + n + ' client(s) qui doivent encore).');
+    });
+    dus.sort(function(a, b){ return b.p.r - a.p.r; });
+    if(dus.length){
+      L.push('CLIENTS QUI DOIVENT ENCORE (containers en cours, du plus gros reste au plus petit) :');
+      dus.slice(0, 90).forEach(function(o){ var c = o.x.c; L.push('   · ' + (c.name || '?') + ' — reste ' + Math.round(o.p.r) + ' € sur ' + Math.round(o.p.t) + ' € (versé ' + Math.round(o.p.v) + ' €) — ' + o.dep + (c.by ? ' — ajouté par ' + c.by : '')); });
+      if(dus.length > 90) L.push('   … et ' + (dus.length - 90) + ' autres.');
+    }
+    return L.join('\n');
+  }
+  function listeCollectes(){
+    var cols = (window.collectes || []).filter(function(c){ return c && c.id && c.date && String(c.id).indexOf('liv_') !== 0; });
+    var auj = new Date(); auj.setHours(0, 0, 0, 0); var a = auj.getTime();
+    cols = cols.filter(function(c){ var t = dateCle(c.date); return t && t >= a - 8 * 864e5 && t <= a + 15 * 864e5; }).sort(function(x, y){ return dateCle(x.date) - dateCle(y.date); });
+    if(!cols.length) return '';
+    var L = ['COLLECTES RÉCENTES ET À VENIR (camions et clients) :'];
+    cols.forEach(function(col){
+      var cl = (window.clientsParCollecte || {})[col.id] || {}, d = (window.dispatchParCollecte || {})[col.id] || {}, tr = d.trucks || {}, vus = {};
+      var arr = function(v){ return Array.isArray(v) ? v : (v ? Object.values(v) : []); };
+      L.push('== Collecte du ' + col.date + (dateCle(col.date) < a ? ' (passée)' : (dateCle(col.date) === a ? " (aujourd'hui)" : ' (à venir)')) + ' — ' + Object.keys(cl).length + ' fiche(s)');
+      Object.keys(tr).forEach(function(k){
+        var t = tr[k] || {}, val = arr(t.validated), ref = arr(t.refused), ids = arr(t.clients);
+        if(!ids.length) return;
+        L.push('  Camion « ' + (t.name || k) + ' » : ' + ids.length + ' client(s), ' + val.length + ' validé(s), ' + ref.length + ' refusé(s)');
+        ids.forEach(function(id){ vus[id] = 1; var c = cl[id]; if(!c) return; var p = paie(c);
+          L.push('    · ' + (c.name || '?') + ' (' + [c.cp, c.ville].filter(Boolean).join(' ') + ') — ' + (val.indexOf(id) >= 0 ? 'VALIDÉ (ramassé)' : ref.indexOf(id) >= 0 ? 'REFUSÉ (pas ramassé)' : 'pas encore fait') + ' — ' + (c.colis || '') + (p.t ? ' — ' + Math.round(p.t) + ' €, reste ' + Math.round(p.r) + ' €' : '')); });
+      });
+      var sans = Object.keys(cl).filter(function(id){ return !vus[id]; });
+      if(sans.length) L.push('  Pas encore dans un camion : ' + sans.map(function(id){ return (cl[id] && cl[id].name) || '?'; }).join(', '));
+    });
+    return L.join('\n');
+  }
+  function listeDepot(){
+    var f = []; try{ f = _depToutesLesFiches().filter(function(x){ return x && x.src === 'depot' && x.c; }); }catch(err){}
+    if(!f.length) return '';
+    var L = ['DÉPÔT — ' + f.length + ' fiche(s) inscrites au dépôt :'];
+    f.slice(0, 80).forEach(function(x){ var c = x.c, p = paie(c), d = c.departId && (window.departsData || {})[c.departId];
+      L.push('   · ' + (c.name || '?') + ' — ' + (c.colis || '') + (p.t ? ' — ' + Math.round(p.t) + ' €, reste ' + Math.round(p.r) + ' €' : '') + (d ? ' — container ' + (d.nom || c.departId) : ' — pas encore dans un container') + (c.creeLe ? ' — le ' + dateTs(c.creeLe) : '')); });
+    return L.join('\n');
+  }
+  function listeActivite(){
+    return new Promise(function(ok){
+      try{
+        var fini = false, t = setTimeout(function(){ if(!fini){ fini = true; ok(''); } }, 4000);
+        db.ref('activite_items').orderByChild('ts').limitToLast(80).once('value', function(sn){
+          if(fini) return; fini = true; clearTimeout(t);
+          var v = sn.val() || {}, l = Object.keys(v).map(function(k){ return v[k]; }).filter(function(x){ return x && x.ts; }).sort(function(a, b){ return a.ts - b.ts; });
+          if(!l.length){ ok(''); return; }
+          ok(['ACTIVITÉ RÉCENTE DE L\'ÉQUIPE (du plus ancien au plus récent) :'].concat(l.map(function(x){
+            return '   · ' + heureTs(x.ts) + ' — ' + deco(String(x.text || '').replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim().slice(0, 180);
+          })).join('\n'));
+        }, function(){ if(!fini){ fini = true; clearTimeout(t); ok(''); } });
+      }catch(err){ ok(''); }
+    });
+  }
+  function besoinActivite(q){ return /qui a |qui l'a|qui est-ce qui|activit|historique|modifi|supprim|efface|change|hier|aujourd|ce matin|ce soir|derni/.test(sansAccents(q)); }
+
+  function contexte(q, activite){
     _dates = null;
     var t = trouver(q + ' ' + _hist.filter(function(m){ return m.role === 'user'; }).slice(-2).map(function(m){ return m.content; }).join(' '));
     var parts = ['RÉSUMÉ GÉNÉRAL :', resumeGeneral(), ''];
     var qs = sansAccents(q + ' ' + _hist.filter(function(m){ return m.role === 'user'; }).slice(-2).map(function(m){ return m.envoye || m.content; }).join(' '));
     if(/ramadan|offert/.test(qs)){ var lr = listeRamadan(); if(lr) parts.push(lr, ''); }
     if(/contai|conten|contene|depart|chargement|charg/.test(qs)){ var lc = listeContainers(); if(lc) parts.push(lc, ''); }
+    if(/doit|doiv|dette|paye|paie|paiement|regl|relanc|reste|impaye|argent|euro|€|fcfa|versement|caisse|encaiss|chiffre|total|combien/.test(qs)){ var la = listeArgent(); if(la) parts.push(la, ''); }
+    if(/collecte|camion|chauffeur|ramass|dimanche|samedi|valid|refus|tournee|dispatch|semaine/.test(qs)){ var lco = listeCollectes(); if(lco) parts.push(lco, ''); }
+    if(/depot/.test(qs)){ var ld = listeDepot(); if(ld) parts.push(ld, ''); }
+    if(activite) parts.push(activite, '');
     if(t.fiches.length || t.ram.length){
       parts.push('PERSONNES TROUVÉES DANS LA QUESTION (' + t.fiches.length + ' fiche(s), ' + t.ram.length + ' inscription(s) Ramadan) :');
       t.fiches.forEach(function(x){ parts.push(decrire(x)); });
@@ -575,7 +648,9 @@
       var q = (t || 'Que vois-tu sur cette image ? Explique-moi.') + (lu ? '\n\n[Image envoyée — ce qu’on y lit : ' + lu + ']' : '');
       var histo = _hist.slice(-6).map(function(m){ return { role: m.role, content: m.envoye || m.content }; }).filter(function(m){ return m.content; });
       var u = window.currentUser || {};
-      return appel({ question: q, consignes: CONSIGNES + '\n\nTu parles en ce moment à : ' + (u.name || u.id || 'un collaborateur') + (u.id === 'AD' ? ' (Eric, le patron).' : '.'), contexte: contexte(q), historique: histo }).then(function(j){
+      return (besoinActivite(q) ? listeActivite() : Promise.resolve('')).then(function(act){
+        return appel({ question: q, consignes: CONSIGNES + '\n\nTu parles en ce moment à : ' + (u.name || u.id || 'un collaborateur') + (u.id === 'AD' ? ' (Eric, le patron).' : '.') + '\nAujourd\'hui : ' + new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.', contexte: contexte(q, act), historique: histo });
+      }).then(function(j){
         moi.envoye = q;
         return j.reponse;
       });

@@ -154,3 +154,6 @@ Les notifications doivent être autorisées sur le téléphone de chaque collabo
 2. **Edit code** → tout effacer → coller le contenu de `cloudflare-worker.js` (ouvrir https://dakarcitytransport.github.io/cloudflare-worker.js ,
    tout sélectionner, copier) → **Deploy**.
 3. Dans l'appli (Eric seulement pour l'essai) : bouton **💬** en haut de l'accueil.
+
+## Mise à jour v1.16.0 (29/12/2026) — Teranga plus forte
+Recoller `cloudflare-worker.js` (Modifier le code → Ctrl+A → Ctrl+V → Déployer). Rien d'autre (la liaison AI reste).

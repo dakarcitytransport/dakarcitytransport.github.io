@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════
    DCT — L'ENVOYEUR DE NOTIFICATIONS
-   v1.15.0 · 28/12/2026  (v1.14.0 : POST /ia, l'assistant « Poser une question » ; v1.15.0 : photos, vocaux, compteur du quota — voir plus bas)
+   v1.16.0 · 29/12/2026  (v1.14.0 : POST /ia, l'assistant « Poser une question » ; v1.15.0 : photos, vocaux, compteur du quota ; v1.16.0 : modèle plus fort — voir plus bas)
 
    Ce fichier ne fait PAS partie du site. Il se colle chez Cloudflare, et
    il y tourne tout seul, une fois par minute. C'est lui qui envoie
@@ -921,12 +921,36 @@ const IA_MAX_CONTEXTE = 60000;   // caractères
    Le compteur (estimation des « neurones » dépensés aujourd'hui) est rangé dans dct_ia/quota/<jour UTC> : Cloudflare remet le
    quota gratuit à zéro à minuit UTC (1 h du matin en France). Les tarifs ci-dessous sont ceux de Cloudflare en neurones. */
 const IA_MODELE_IMAGE = '@cf/meta/llama-4-scout-17b-16e-instruct';
+/* v1.16.0 (29/12/2026) — Cobey : « booster les compétences de Teranga ». Les réponses passent d'abord par gpt-oss-120b (OpenAI, modèle
+   ouvert, meilleur pour raisonner et compter) ; s'il échoue ou ne répond rien, on reprend l'ancien modèle (llama 3.3) : jamais de panne.
+   La réponse dit quel modèle a répondu (champ « modele »). */
+const IA_MODELE_FORT = '@cf/openai/gpt-oss-120b';
 const IA_MODELE_AUDIO = '@cf/openai/whisper-large-v3-turbo';
 const IA_QUOTA = 10000;
 const IA_TARIFS = {   // neurones par million de jetons (entrée, sortie)
   [IA_MODELE]:       [26668, 204805],
-  [IA_MODELE_IMAGE]: [24545, 77273]
+  [IA_MODELE_IMAGE]: [24545, 77273],
+  [IA_MODELE_FORT]:  [31818, 68182]
 };
+// Le texte d'une réponse, quelle que soit sa forme (format « chat » ou format « responses » d'OpenAI).
+function iaTexte(r){
+  if(!r) return '';
+  if(typeof r === 'string') return r;
+  if(typeof r.response === 'string') return r.response;
+  if(typeof r.output_text === 'string') return r.output_text;
+  if(Array.isArray(r.output)){
+    const t = [];
+    r.output.forEach(o => { if(o && o.type === 'message' && Array.isArray(o.content)) o.content.forEach(c => { if(c && typeof c.text === 'string' && c.type !== 'reasoning_text') t.push(c.text); }); });
+    if(t.length) return t.join('\n');
+  }
+  if(r.choices && r.choices[0] && r.choices[0].message && typeof r.choices[0].message.content === 'string') return r.choices[0].message.content;
+  if(r.result) return iaTexte(r.result);
+  return '';
+}
+function iaUsage(r){
+  const u = r && (r.usage || (r.result && r.result.usage)); if(!u) return null;
+  return { prompt_tokens: +(u.prompt_tokens || u.input_tokens) || 0, completion_tokens: +(u.completion_tokens || u.output_tokens) || 0 };
+}
 const IA_AUDIO_PAR_MINUTE = 47;
 function iaJour(){ return new Date().toISOString().slice(0, 10); }
 function iaCout(modele, usage, texteEntree, texteSortie){
@@ -1003,11 +1027,34 @@ async function traiterIa(request, env){
     .map(m => ({ role: m.role, content: m.content.slice(0, 3000) }));
   const messages = [{ role:'system', content: consignes + '\n\n=== DONNÉES DE L\'APPLI (lecture seule, au ' + new Date().toISOString().slice(0, 16) + ' UTC) ===\n' + contexte }]
     .concat(historique, [{ role:'user', content: question }]);
+  const entree = JSON.stringify(messages);
+  let cout = 0, essais = [];
+  // 1) le modèle fort, format « responses » (instructions + input), puis format « chat »
+  for(const forme of ['responses', 'chat']){
+    try{
+      const r = forme === 'responses'
+        ? await env.AI.run(IA_MODELE_FORT, { instructions: messages[0].content, input: messages.slice(1), reasoning: { effort: 'low' }, max_output_tokens: 2500 })
+        : await env.AI.run(IA_MODELE_FORT, { messages, max_tokens: 2500 });
+      const texte = String(iaTexte(r) || '').trim();
+      cout += iaCout(IA_MODELE_FORT, iaUsage(r), entree, texte || 'x'.repeat(800));
+      if(texte){
+        const reste = await iaCompteur(env, cout);
+        return repJson({ reponse: texte, reste, modele: 'gpt-oss-120b' }, 200, request);
+      }
+      essais.push(forme + ' : vide');
+    }catch(e){
+      const m = String(e && e.message || e);
+      if(/4006|daily free|allocation/i.test(m)) return iaErreur(e, request, env);
+      essais.push(forme + ' : ' + m.slice(0, 120));
+    }
+  }
+  console.error('DCT ia : modèle fort indisponible, retour à llama —', essais.join(' | '));
+  // 2) secours : l'ancien modèle
   try{
     const r = await env.AI.run(IA_MODELE, { messages, max_tokens: 900, temperature: 0.2 });
-    const texte = String((r && (r.response || (r.result && r.result.response))) || '').trim();
-    const reste = await iaCompteur(env, iaCout(IA_MODELE, r && r.usage, JSON.stringify(messages), texte));
-    return repJson({ reponse: texte || '(pas de réponse)', reste }, 200, request);
+    const texte = String(iaTexte(r) || '').trim();
+    const reste = await iaCompteur(env, cout + iaCout(IA_MODELE, iaUsage(r), entree, texte));
+    return repJson({ reponse: texte || '(pas de réponse)', reste, modele: 'llama-3.3', essais }, 200, request);
   }catch(e){ return iaErreur(e, request, env); }
 }
 
