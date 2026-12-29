@@ -57,7 +57,6 @@
     "- Ne donne pas les numéros de téléphone complets sauf si on te les demande.",
     "- N'invente JAMAIS un bouton, un menu ou un écran : ne cite que ceux du GUIDE ci-dessous. Si tu ne sais pas où c'est dans l'appli, dis-le.",
     "- Pas de tableau : des phrases courtes et des listes à tirets. Va droit au but.",
-    "- TOUJOURS terminer par une dernière ligne qui commence exactement par « VOIX : », suivie d'un résumé PARLÉ de 1 ou 2 phrases courtes (160 caractères au plus), sans liste, sans symbole, chiffres en mots simples s'ils sont courts, qui dit l'essentiel à l'oral. Si la réponse écrite contient une liste ou des détails, finis le résumé par « Le détail est à l'écran. »",
     "- Pour compter, appuie-toi sur les listes et totaux fournis ; ne fais jamais de soustraction ou de supposition pour deviner un nombre. Si la liste demandée n'est pas dans les données, dis-le et propose de reformuler (ex. citer « Ramadan » ou « container »).",
     "- Si c'est Eric (le patron) qui te parle, ne lui conseille jamais de « demander à Eric ».",
     "",
@@ -561,7 +560,7 @@
   };
   window.iaNouvelle = function(){ _hist = []; _photo = null; garder(); window.iaOuvrir(); };
 
-  // 29/12/2026 — « résumé court » : la dernière ligne « VOIX : … » est lue à voix haute ; le reste s'affiche.
+  // Ancienne ligne « VOIX : … » (résumé court, abandonné le 29/12/2026) : retirée de l'affichage si l'IA en écrit encore une.
   function separer(rep){
     var t = String(rep || ''), m = t.match(/\n?\s*\**\s*VOIX\s*\**\s*:\s*\**\s*([\s\S]*)$/i), voix = '';
     if(m){ voix = m[1].replace(/\*\*/g, '').trim(); t = t.slice(0, m.index).trim(); }
@@ -573,6 +572,9 @@
      Haut-parleur en haut : lire les réponses à voix haute (oui / non) + choix parmi les voix françaises du téléphone. Mode conversation :
      quand on a parlé au micro et que la voix est activée, Teranga répond à voix haute puis le micro se rouvre tout seul. */
   var _appel = false, _appelPause = false;
+  // 29/12/2026 — Cobey : « le résumé court, c'est frustrant (“le détail est à l'écran”) … on passe au format standard ». En conversation,
+  // Teranga répond comme à l'oral et lit TOUTE sa réponse.
+  var ORAL = "\n\nMODE CONVERSATION À VOIX HAUTE : ta réponse sera lue à voix haute en entier. Réponds comme à l'oral, naturellement, en 2 à 4 phrases courtes (500 caractères au plus) : pas de liste, pas de tiret, pas de tableau, pas de gras, pas de symbole. S'il y a plusieurs clients ou montants, cite les plus importants dans une phrase. Ne dis jamais « le détail est à l'écran ».";
   /* 29/12/2026 — Cobey : « un mode où on peut envoyer un audio et un mode où on peut parler », « comme quand je lance avec toi … il y a
      un petit truc qui s'affiche, comme si on était en conversation ». Le micro = message vocal (réponse écrite seulement) ; le bouton
      « ondes » = mode conversation : écran plein avec un rond aux couleurs du Sénégal, Teranga répond à voix haute et le micro se rouvre. */
@@ -643,7 +645,7 @@
     };
     suivant();
   }
-  /* La voix sénégalaise « Teranga » (ElevenLabs, via le Worker, mode 'voix') : seul le résumé court est lu. Si elle n'est pas
+  /* La voix sénégalaise « Teranga » (ElevenLabs, via le Worker, mode 'voix') : la réponse est lue en entier (morceaux de 280 lettres). Si elle n'est pas
      disponible (clé absente, crédits du mois épuisés, réseau), on lit la réponse avec la voix gratuite du téléphone. */
   var TERANGA = '__teranga';
   var _audio = null;
@@ -654,21 +656,40 @@
   }
   function voixTeranga(){ var n = ''; try{ n = localStorage.getItem('dct_ia_voix_nom') || TERANGA; }catch(err){ n = TERANGA; } return n === TERANGA; }
   function voixHorsService(){ try{ return localStorage.getItem('dct_ia_voix_hs') === new Date().toISOString().slice(0, 10); }catch(err){ return false; } }
-  function parlerTeranga(court, long, fin){
-    if(!voixTeranga() || voixHorsService()){ parler(voixTeranga() ? long : court || long, fin); return; }
+  function morceauxVoix(t){
+    var ph = t.match(/[^.!?]+[.!?]*\s*/g) || [t], out = [], cur = '';
+    ph.forEach(function(p){
+      while(p.length > 280){ out.push(p.slice(0, 280)); p = p.slice(280); }
+      if((cur + p).length > 280){ if(cur.trim()) out.push(cur.trim()); cur = p; } else cur += p;
+    });
+    if(cur.trim()) out.push(cur.trim());
+    return out.slice(0, 4);
+  }
+  function parlerTeranga(texte, fin){
+    if(!voixTeranga() || voixHorsService()){ parler(texte, fin); return; }
     var b = document.getElementById('ia-hp'); if(b) b.classList.add('parle');
-    appel({ mode: 'voix', texte: pourLaVoix(court) }).then(function(j){
-      if(!j.audio) throw { code: 'voix' };
-      var a = lecteur(); a.onended = function(){ if(b) b.classList.remove('parle'); if(fin) fin(); };
-      a.onerror = a.onended;
-      a.src = 'data:audio/mpeg;base64,' + j.audio;
-      var p = a.play(); if(p && p.catch) p.catch(function(){ if(b) b.classList.remove('parle'); parler(court || long, fin); });
-    }).catch(function(err){
+    var parts = morceauxVoix(pourLaVoix(texte)), i = 0, fini = false;
+    // tous les morceaux sont demandés d'un coup, puis lus à la suite
+    var sons = parts.map(function(t){ return appel({ mode: 'voix', texte: t }).then(function(j){ if(!j.audio) throw { code: 'voix' }; return j.audio; }); });
+    var secours = function(err){
+      if(fini) return; fini = true;
       var c = (err && err.code) || '';
       if(c === 'voix_quota' || c === 'voix_absente' || c === 'voix_cle'){ try{ localStorage.setItem('dct_ia_voix_hs', new Date().toISOString().slice(0, 10)); }catch(e2){} }
       if(b) b.classList.remove('parle');
-      parler(long, fin);   // secours : voix gratuite du téléphone, réponse entière
-    });
+      parler(parts.slice(i).join(' ') || texte, fin);   // secours : voix gratuite du téléphone pour la suite
+    };
+    var suivant = function(){
+      if(fini) return;
+      if(i >= parts.length || !document.getElementById('ia-ov')){ fini = true; if(b) b.classList.remove('parle'); if(fin) fin(); return; }
+      sons[i].then(function(audio){
+        if(fini) return;
+        var a = lecteur(); a.onended = function(){ i++; suivant(); }; a.onerror = function(){ secours({}); };
+        a.src = 'data:audio/mpeg;base64,' + audio;
+        var p = a.play(); if(p && p.catch) p.catch(function(){ secours({}); });
+      }).catch(secours);
+    };
+    sons.forEach(function(s2){ s2.catch(function(){}); });
+    suivant();
   }
   window.iaVoixMenu = function(){
     var ov = document.getElementById('ia-ov'); if(!ov) return;
@@ -677,7 +698,7 @@
     var l = voixFr(), ch = voixChoisie();
     m = document.createElement('div'); m.id = 'ia-vm'; m.className = 'ia-vm';
     m.innerHTML = '<div style="font-weight:600">Voix de Teranga</div><select id="ia-vm-v" onchange="iaVoixNom(this.value)">'
-      + '<option value="' + TERANGA + '"' + (voixTeranga() ? ' selected' : '') + '>Teranga — accent sénégalais (résumé court)</option>'
+      + '<option value="' + TERANGA + '"' + (voixTeranga() ? ' selected' : '') + '>Teranga — accent sénégalais</option>'
       + l.map(function(x){ return '<option value="' + e(x.name) + '"' + (!voixTeranga() && ch && ch.name === x.name ? ' selected' : '') + '>' + e(x.name) + ' (' + e(x.lang) + ') — voix du téléphone</option>'; }).join('') + '</select>'
       + '<button type="button" onclick="iaVoixEssai()">▶ Écouter un essai</button>'
       + (voixHorsService() && voixTeranga() ? '<small>Voix sénégalaise indisponible aujourd’hui (crédits du mois épuisés ou pas encore branchée) : voix du téléphone en attendant.</small>' : '')
@@ -685,7 +706,7 @@
     ov.appendChild(m);
   };
   window.iaVoixNom = function(n){ try{ localStorage.setItem('dct_ia_voix_nom', n); }catch(err){} window.iaVoixEssai(); };
-  window.iaVoixEssai = function(){ debloquerVoix(); debloquerAudio(); var t = 'Bonjour, moi c’est Teranga, l’assistant de Dakar City Transport. Je t’écoute !'; parlerTeranga(t, t); };
+  window.iaVoixEssai = function(){ debloquerVoix(); debloquerAudio(); parlerTeranga('Bonjour, moi c’est Teranga, l’assistant de Dakar City Transport. Je t’écoute !'); };
   try{ if(window.speechSynthesis) speechSynthesis.onvoiceschanged = function(){ var m = document.getElementById('ia-vm'); if(m){ m.remove(); window.iaVoixMenu(); } }; }catch(err){}
 
   /* ---------- photo ---------- */
@@ -846,7 +867,7 @@
       var histo = _hist.slice(-6).map(function(m){ return { role: m.role, content: m.envoye || m.content }; }).filter(function(m){ return m.content; });
       var u = window.currentUser || {};
       return (besoinActivite(q) ? listeActivite() : Promise.resolve('')).then(function(act){
-        return appel({ question: q, consignes: CONSIGNES + '\n\nTu parles en ce moment à : ' + (u.name || u.id || 'un collaborateur') + (u.id === 'AD' ? ' (Eric, le patron).' : '.') + '\nAujourd\'hui : ' + new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.', contexte: contexte(q, act), historique: histo });
+        return appel({ question: q, consignes: CONSIGNES + (enAppel ? ORAL : '') + '\n\nTu parles en ce moment à : ' + (u.name || u.id || 'un collaborateur') + (u.id === 'AD' ? ' (Eric, le patron).' : '.') + '\nAujourd\'hui : ' + new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.', contexte: contexte(q, act), historique: histo });
       }).then(function(j){
         moi.envoye = q;
         return j.reponse;
@@ -857,8 +878,8 @@
       garder();
       if(dAtt) dAtt.replaceWith(bulle({ role: 'assistant', content: rep }));
       if(enAppel && _appel && !_appelPause){
-        etatAppel('parle', sep.voix);
-        parlerTeranga(sep.voix, rep, function(){
+        etatAppel('parle', pourLaVoix(rep));
+        parlerTeranga(rep, function(){
           if(!_appel || _appelPause || !document.getElementById('ia-ov')) return;
           etatAppel('ecoute', '');
           setTimeout(function(){ if(_appel && !_appelPause) window.iaMicro(true); }, 350);

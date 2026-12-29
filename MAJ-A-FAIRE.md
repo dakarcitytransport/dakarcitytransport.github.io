@@ -8597,3 +8597,9 @@ Cobey : « il n'y a pas de mode où on peut envoyer un audio et un mode où on p
 - Nouveau bouton « ondes » (noir, à la place d'Envoyer tant que rien n'est écrit) = mode conversation : écran plein sombre avec un rond aux couleurs du Sénégal (grossit avec ta voix, tourne quand il réfléchit, bat quand il parle), « Je t'écoute… / Je réfléchis… / Teranga parle / En pause », sous-titres (ta question, puis le résumé dit), boutons Pause/Reprendre et Terminer. Teranga lit le résumé court (voix sénégalaise), puis le micro se rouvre tout seul ; 12 s sans parole → pause.
 - Menu haut-parleur : plus de case « lire à voix haute », seulement le choix de la voix + essai.
 - Testé (Playwright, faux micro) : message vocal sans voix ; conversation écoute → réfléchit → parle → micro rouvert ; pause / reprendre / terminer. Balayage : PAGEERRORS [].
+
+## 29/12/2026 — v3.99.566 : Teranga lit toute sa réponse en conversation (fin du « résumé court »)
+Cobey : « la version résumé court, c'est un peu frustrant parce qu'il n'arrête pas de finir ses phrases par “le détail est à l'écran” », « on va plutôt passer au format standard », puis « ok vas-y ».
+- Plus de ligne « VOIX : » ni de « le détail est à l'écran ». En mode conversation, une consigne ORAL demande une réponse parlée (2 à 4 phrases, sans liste ni symbole, 500 lettres max) ; elle est lue EN ENTIER avec la voix sénégalaise (découpée en morceaux de 280 lettres, max 4, demandés en même temps et lus à la suite — le Worker n'a pas changé). Mode écrit inchangé.
+- Coût : ≈ 1 crédit ElevenLabs par lettre → ≈ 25-40 réponses parlées par mois avec la formule gratuite, puis voix du téléphone.
+- Testé (Playwright) : consigne orale seulement en conversation, réponse entière lue (2 morceaux pour un texte long), message vocal sans voix. Balayage : PAGEERRORS [].
