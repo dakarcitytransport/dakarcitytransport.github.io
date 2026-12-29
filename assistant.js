@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════
    DCT — « 💬 Poser une question » : l'assistant de l'équipe
-   28/12/2026 — VERSION TEST, visible par Eric (AD) seulement.
+   28/12/2026 — créée (essai Eric seul) ; 29/12/2026 — Teranga, ouverte à toute l'équipe.
 
    Cobey : « un endroit où les collaborateurs pourraient te poser des
    questions directement, au lieu de le passer par moi […] en version
@@ -17,15 +17,15 @@
    ses fiches (même numéro), avec où elles sont, leurs lignes, l'argent,
    l'historique. Sans nom reconnu, on envoie un résumé général.
 
-   Pour ouvrir à toute l'équipe plus tard : ASSISTANT_POUR = null.
+   Ouvert à toute l'équipe depuis le 29/12/2026 (ASSISTANT_POUR = null) ; pour le limiter : ASSISTANT_POUR = ['AD', …].
    ═══════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
 
-  var ASSISTANT_POUR = ['AD'];   // test : Eric seulement
+  var ASSISTANT_POUR = null;   // 29/12/2026 — Cobey : « tu peux déployer Teranga pour tout le monde » (avant : ['AD'], essai Eric seul)
   var URL_IA = 'https://dct-notifications.eric-koy77.workers.dev/ia';
   var MAX_FICHES = 18;
-  var _hist = [];        // [{role, content, img?}] — gardé sur le téléphone (localStorage dct_ia_conv)
+  var _hist = [];        // [{role, content, img?}] — gardé sur le téléphone (localStorage dct_ia_conv_<id>)
   var _enCours = false;
 
   function autorise(){
@@ -277,14 +277,16 @@
   var _enreg = null;      // { rec, flux, morceaux, debut, minuteur, annule }
 
   function charger(){
-    try{ var o = JSON.parse(localStorage.getItem(CLE_CONV) || 'null'); if(o && Array.isArray(o.msgs)) _hist = o.msgs; }catch(err){}
+    try{ var o = JSON.parse(localStorage.getItem(cleConv()) || 'null'); if(o && Array.isArray(o.msgs)) _hist = o.msgs; }catch(err){}
   }
   function garder(){
-    try{ localStorage.setItem(CLE_CONV, JSON.stringify({ msgs: _hist.slice(-40) })); }catch(err){
-      try{ localStorage.setItem(CLE_CONV, JSON.stringify({ msgs: _hist.slice(-40).map(function(m){ return { role: m.role, content: m.content }; }) })); }catch(e2){}
+    try{ localStorage.setItem(cleConv(), JSON.stringify({ msgs: _hist.slice(-40) })); }catch(err){
+      try{ localStorage.setItem(cleConv(), JSON.stringify({ msgs: _hist.slice(-40).map(function(m){ return { role: m.role, content: m.content }; }) })); }catch(e2){}
     }
   }
-  charger();
+  // 29/12/2026 : une conversation par personne (un téléphone peut servir à plusieurs).
+  function cleConv(){ return CLE_CONV + '_' + ((window.currentUser || {}).id || 'x'); }
+  var _histDe = null;
 
   // L'icône : une étincelle (dessin original, couleurs DCT).
   function icone(taille, couleur){
@@ -428,6 +430,8 @@
   window.iaFermer = function(){ arreterMicro(); var o = document.getElementById('ia-ov'); if(o) o.remove(); };
   window.iaOuvrir = function(){
     if(!autorise()) return;
+    var uid = (window.currentUser || {}).id || 'x';
+    if(_histDe !== uid){ _hist = []; charger(); _histDe = uid; }
     css();
     var o = document.getElementById('ia-ov'); if(o) o.remove();
     o = document.createElement('div'); o.id = 'ia-ov';

@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.218';
+var DEP_VERSION = 'v2.22.219';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -6001,6 +6001,10 @@ function ecouterDeparts(){
 // qu'aucune copie locale périmée ne puisse jamais le réécrire. Rafraîchit
 // aussi l'écran actuellement affiché si un client visible vient de
 // disparaître.
+// 29/12/2026 : appelée aussi depuis la partie « livraisons de fûts » (autre bloc du fichier).
+window._depNettoyerClientsSupprimes = function(){ return _depNettoyerClientsSupprimes(); };
+function _depPresentDansBase(colId, cid){ try{ var b = window._baseSync && window._baseSync.clients && window._baseSync.clients[colId]; return !!(b && b.indexOf('"' + cid + '"') >= 0); }catch(e){ return false; } }
+window._depTombstonesPour = function(v){ if(v) _depTombstones = v; return _depTombstones; };
 function _depNettoyerClientsSupprimes(){
   var touche = false;
   Object.keys(_depTombstones || {}).forEach(function(colId){
@@ -6011,6 +6015,36 @@ function _depNettoyerClientsSupprimes(){
       if(cls[cid]){ delete cls[cid]; touche = true; }
     });
   });
+  // 29/12/2026 — Cobey / Issyaka (« on l'avait supprimée, pourquoi elle revient ? ») : depuis le 13/11, les fiches des livraisons de fûts
+  // (« À placer » compris) sont rangées à part (window.clientsLiv) et ce nettoyage ne les voyait pas : une fiche supprimée restait dans la
+  // copie d'un autre téléphone, qui la renvoyait dans la base. Maintenant elle est retirée ici aussi, et la copie revenue dans la base
+  // est effacée (une fois par session). Une fiche restaurée depuis la Corbeille n'est plus marquée supprimée : elle n'est pas touchée.
+  try{
+    var cl = window.clientsLiv || {}, maj = {}, n = 0;
+    Object.keys(_depTombstones || {}).forEach(function(colId){
+      if(String(colId).indexOf('liv_') !== 0) return;
+      var ids = _depTombstones[colId] || {}, m = cl[colId];
+      Object.keys(ids).forEach(function(cid){
+        if(!ids[cid]) return;
+        var etaitLa = !!(m && m[cid]);
+        if(etaitLa){ delete m[cid]; touche = true; }
+        var dl = window.dispatchLiv && window.dispatchLiv[colId];
+        if(dl && dl.assigned && cid in dl.assigned){ delete dl.assigned[cid]; touche = true; }
+        if(m === undefined && colId !== 'liv_attente' && !(window.livsFuts || []).some(function(L){ return L && L.id === colId; })) return;
+        var cle = colId + '/' + cid;
+        if(!etaitLa && !_depPresentDansBase(colId, cid)) return;   // rien à effacer dans la base
+        if((window._depSupprimesEcrits || (window._depSupprimesEcrits = {}))[cle]) return;
+        window._depSupprimesEcrits[cle] = 1;
+        maj['dct/clients/' + cle] = null; maj['dct/dispatch/' + colId + '/assigned/' + cid] = null; n++;
+      });
+      if(m && window._baseSync && window._baseSync.clients && window._baseSync.clients[colId] !== undefined) window._baseSync.clients[colId] = JSON.stringify(m);
+    });
+    if(n && window.db && window.firebaseReady){
+      window._lastWriteTime = Date.now();
+      db.ref().update(maj).catch(function(e){ console.error('fûts: fiches supprimées revenues', e); });
+    }
+    if(touche && typeof window._depRafraichirFuts === 'function'){ var sc = document.querySelector('.screen.active'); if(sc && sc.id === 's-dep-futs') window._depRafraichirFuts(); }
+  }catch(eL){ console.error('fûts: nettoyage des fiches supprimées', eL); }
   if(!touche) return;
   try{
     var a = document.querySelector('.screen.active');
@@ -25829,6 +25863,7 @@ window._depSeparerLivraisons = function(){
     });
   }catch(e){}
   try{ window._depAuteursRamadan(); }catch(e){}
+  try{ if(window._depNettoyerClientsSupprimes) window._depNettoyerClientsSupprimes(); }catch(e){}
   // 28/12/2026 — Cobey / Issyaka (copie fantôme dans « À placer ») : une fiche placée dans une journée de livraison était restée
   // AUSSI dans « À placer » (même identifiant, copie sans le paiement ni l'historique). On retire la copie de « À placer »
   // quand la même fiche existe ailleurs avec au moins autant d'argent versé. Rien d'autre n'est touché (ni la vraie fiche, ni ses photos).
@@ -25893,6 +25928,7 @@ function _depListeComplete(){ return (window.collectes || []).concat(window.livs
 // Écrit la livraison (liste, clients, camions) dans la base : appelé à la sortie, pour que rien ne reste dans la sauvegarde différée.
 function _depEcrireLivraison(id){
   if(!window.db || !window.firebaseReady || !id) return;
+  try{ if(window._depNettoyerClientsSupprimes) window._depNettoyerClientsSupprimes(); }catch(e){}   // 29/12/2026 : ne jamais renvoyer une fiche supprimée
   var u = {};
   // 17/12/2026 — Cobey : « Protège écriture fût ». Avant, toute la livraison était réécrite avec la copie de ce téléphone (un paiement saisi
   // ailleurs entre-temps pouvait disparaître). Maintenant : client par client, en gardant les paiements et l'historique ajoutés ailleurs
