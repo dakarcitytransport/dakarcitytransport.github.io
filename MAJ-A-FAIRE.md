@@ -8568,3 +8568,11 @@ Cobey : « Worker recollé ».
 - Essai « qui doit encore dans le container du 3 janvier, les 5 plus gros » : 1re réponse fausse (deux containers « Chargement DKR » mélangés, boutons inventés, tableau). Corrigé : la liste des clients qui doivent est groupée PAR container (nom + date de départ) et numérotée ; consignes : ne jamais inventer un bouton / écran, pas de tableau. Les tableaux éventuels sont affichés en liste. Nouvelle réponse : les 5 bons clients, dans le bon ordre.
 - Compteur : ≈ 250 neurones par question (mesuré), soit ≈ 40 questions par jour pour toute l'équipe.
 - Balayage : PAGEERRORS [].
+
+## 29/12/2026 — v3.99.563 : la voix de Teranga (gratuite) et le mode conversation
+Cobey : « c'est possible que Teranga réponde avec sa voix ? comme quand je parle avec toi ? avec le micro activé ? », « on peut choisir une voix ? », puis « ok ».
+- assistant.js : haut-parleur dans l'en-tête de Teranga → menu : « Lire les réponses à voix haute » (par personne, `dct_ia_voix`) + choix parmi les voix françaises du téléphone (les « améliorées » en premier, `dct_ia_voix_nom`) + « Écouter un essai ». Voix du téléphone (speechSynthesis) : gratuite, ne touche pas au quota.
+- Micro : envoi tout seul après ~1,6 s de silence (plus besoin de toucher la flèche) ; sans parole pendant 8 s, il s'arrête.
+- Mode conversation : voix activée + question posée au micro → Teranga répond à voix haute, puis le micro se rouvre tout seul. Fermer l'écran, écrire, ou annuler l'enregistrement arrête la conversation.
+- Accent sénégalais : impossible avec les voix gratuites (aucune voix « fr-SN » sur iPhone / Android / Cloudflare) ; échantillon ElevenLabs (payant) proposé à Cobey.
+- Testé : Playwright (fausses voix, faux micro) : menu, choix de la voix, lecture de la réponse (« € » lu « euros », sans les **), micro rouvert après la réponse. Balayage : PAGEERRORS [].

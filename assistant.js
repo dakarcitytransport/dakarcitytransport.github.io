@@ -422,6 +422,13 @@
       + '#ia-ov .ia-rec i{width:10px;height:10px;border-radius:50%;background:#e53935;animation:iaPt 1s infinite;}'
       + '#ia-ov .ia-rec b{flex:1;font-weight:600;}'
       + '@media (min-width:900px){#ia-ov .ia-fil>*,#ia-ov .ia-bas>*{max-width:820px;margin-left:auto;margin-right:auto;} #ia-ov .ia-moi{padding-left:15%;margin-left:auto;margin-right:auto;}}'
+      + '#ia-ov .ia-vm{position:absolute;top:calc(58px + env(safe-area-inset-top));right:10px;z-index:3;width:min(300px,calc(100vw - 20px));background:#fff;border:1px solid #e4e4ee;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:14px;font-size:14px;}'
+      + '#ia-ov .ia-vm label{display:flex;align-items:center;gap:10px;font-weight:600;margin-bottom:12px;}'
+      + '#ia-ov .ia-vm input[type=checkbox]{width:20px;height:20px;accent-color:#00853F;}'
+      + '#ia-ov .ia-vm select{width:100%;padding:9px;border:1px solid #dcdce6;border-radius:10px;font-size:15px;font-family:inherit;margin:4px 0 10px;background:#fff;}'
+      + '#ia-ov .ia-vm button{width:100%;padding:10px;border:none;border-radius:10px;background:#f1f0f7;font-weight:700;font-size:14px;font-family:inherit;cursor:pointer;}'
+      + '#ia-ov .ia-vm small{display:block;color:#888;font-size:12px;line-height:1.4;margin-top:10px;}'
+      + '#ia-ov #ia-hp.parle{color:#00853F;animation:iaPt 1s infinite;}'
       + '#ia-ov .ia-pied{text-align:center;font-size:11px;color:#9a9aae;margin-top:6px;}'
       + '#ia-btn{width:42px;height:42px;border:none;border-radius:50%;background:' + DEGRADE + ';display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 3px 10px rgba(0,133,63,.3);flex:none;}';
     document.head.appendChild(st);
@@ -429,6 +436,8 @@
   var SVG_MICRO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
   var SVG_PLUS = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
   var SVG_HAUT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+  var SVG_HP = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+  var SVG_HP_OFF = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>';
   var SVG_NOUV = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 
   // Mise en forme simple des réponses : **gras**, listes « - » / « 1. », paragraphes.
@@ -487,7 +496,7 @@
       b.innerHTML = '<div class="ia-boite"><div class="ia-rec"><i></i><b id="ia-rec-t">Enregistrement… 0:00</b>'
         + '<button type="button" class="ia-rond" title="Annuler" onclick="iaMicroFin(false)">✕</button>'
         + '<button type="button" class="ia-rond ia-env" title="Envoyer" onclick="iaMicroFin(true)">' + SVG_HAUT + '</button></div></div>'
-        + '<div class="ia-pied">Parle normalement, puis touche la flèche (1 min 30 au plus).</div>';
+        + '<div class="ia-pied">Parle normalement : j’envoie tout seul quand tu t’arrêtes de parler.</div>';
       return;
     }
     var val = (document.getElementById('ia-q') || {}).value || '';
@@ -507,7 +516,7 @@
     var b = document.getElementById('ia-env'); if(b) b.disabled = _enCours || !(ta.value.trim() || _photo);
   };
   window.iaSuggestion = function(btn){ var ta = document.getElementById('ia-q'); if(!ta) return; ta.value = btn.textContent; window.iaTape(ta); ta.focus(); };
-  window.iaFermer = function(){ arreterMicro(); var o = document.getElementById('ia-ov'); if(o) o.remove(); };
+  window.iaFermer = function(){ _modeConv = false; taire(); arreterMicro(); _enreg = null; var o = document.getElementById('ia-ov'); if(o) o.remove(); };
   window.iaOuvrir = function(){
     if(!autorise()) return;
     var uid = (window.currentUser || {}).id || 'x';
@@ -517,6 +526,7 @@
     o = document.createElement('div'); o.id = 'ia-ov';
     o.innerHTML = '<div class="ia-hd"><button type="button" class="ia-ic" title="Fermer" onclick="iaFermer()">‹</button>'
       + '<div class="ia-t"><b>' + icone(16, VERT) + 'Teranga</b><span class="ia-q"></span></div>'
+      + '<button type="button" class="ia-ic" id="ia-hp" title="Voix de Teranga" onclick="iaVoixMenu()">' + (voixOn() ? SVG_HP : SVG_HP_OFF) + '</button>'
       + '<button type="button" class="ia-ic" title="Nouvelle conversation" onclick="iaNouvelle()">' + SVG_NOUV + '</button></div>'
       + '<div class="ia-fil"></div><div class="ia-bas"></div>';
     document.body.appendChild(o);
@@ -527,6 +537,63 @@
     appel({ mode: 'etat' }).then(function(j){ if(j && j.reste != null){ _reste = j.reste; majQuota(); } }).catch(function(){});
   };
   window.iaNouvelle = function(){ _hist = []; _photo = null; garder(); window.iaOuvrir(); };
+
+  /* ---------- 29/12/2026 — la voix de Teranga (voix du téléphone, gratuite) ----------
+     Cobey : « c'est possible que Teranga réponde avec sa voix ? comme quand je parle avec toi ? avec le micro activé ? » et « on peut choisir une voix ? ».
+     Haut-parleur en haut : lire les réponses à voix haute (oui / non) + choix parmi les voix françaises du téléphone. Mode conversation :
+     quand on a parlé au micro et que la voix est activée, Teranga répond à voix haute puis le micro se rouvre tout seul. */
+  var _modeConv = false;
+  function voixOn(){ try{ return localStorage.getItem('dct_ia_voix') === '1'; }catch(err){ return false; } }
+  function voixFr(){
+    var v = []; try{ v = (window.speechSynthesis && speechSynthesis.getVoices()) || []; }catch(err){}
+    v = v.filter(function(x){ return /^fr/i.test(x.lang || ''); });
+    var bonus = function(x){ return (/premium|enhanced|amélior|ameliore|natural|neural/i.test(x.name) ? 0 : 2) + (/fr[-_]FR/i.test(x.lang) ? 0 : 1); };
+    return v.sort(function(a, b){ return bonus(a) - bonus(b) || a.name.localeCompare(b.name); });
+  }
+  function voixChoisie(){
+    var l = voixFr(), nom = ''; try{ nom = localStorage.getItem('dct_ia_voix_nom') || ''; }catch(err){}
+    return l.filter(function(x){ return x.name === nom; })[0] || l[0] || null;
+  }
+  function pourLaVoix(t){
+    return String(t || '').replace(/\[Image envoyée[^\]]*\]/g, '').replace(/\*\*|__|`|#+ /g, '').replace(/^\s*[-•*]\s+/gm, '').replace(/^\s*(\d+)[.)]\s+/gm, '$1, ')
+      .replace(/\|/g, ', ').replace(/€/g, ' euros').replace(/\bFCFA\b/gi, ' francs CFA').replace(/\s*—\s*/g, ', ').replace(/https?:\/\/\S+/g, '').replace(/\n{2,}/g, '. ').replace(/\n/g, '. ');
+  }
+  function debloquerVoix(){ try{ if(window.speechSynthesis && !window._iaVoixDebloquee){ var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); window._iaVoixDebloquee = true; } }catch(err){} }
+  function taire(){ try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(err){} var b = document.getElementById('ia-hp'); if(b) b.classList.remove('parle'); }
+  function parler(texte, fin){
+    if(!window.speechSynthesis){ if(fin) fin(); return; }
+    taire();
+    var t = pourLaVoix(texte), morceaux = t.match(/[^.!?;:]+[.!?;:]*\s*/g) || [t], i = 0, v = voixChoisie(), b = document.getElementById('ia-hp');
+    if(b) b.classList.add('parle');
+    var suivant = function(){
+      if(i >= morceaux.length || !document.getElementById('ia-ov')){ if(b) b.classList.remove('parle'); if(fin) fin(); return; }
+      var u = new SpeechSynthesisUtterance(morceaux[i++]); u.lang = (v && v.lang) || 'fr-FR'; if(v) u.voice = v; u.rate = 1.02;
+      u.onend = suivant; u.onerror = function(){ if(b) b.classList.remove('parle'); };
+      speechSynthesis.speak(u);
+    };
+    suivant();
+  }
+  window.iaVoixMenu = function(){
+    var ov = document.getElementById('ia-ov'); if(!ov) return;
+    var m = document.getElementById('ia-vm'); if(m){ m.remove(); return; }
+    taire();
+    var l = voixFr(), ch = voixChoisie();
+    m = document.createElement('div'); m.id = 'ia-vm'; m.className = 'ia-vm';
+    m.innerHTML = '<label><input type="checkbox" id="ia-vm-on"' + (voixOn() ? ' checked' : '') + ' onchange="iaVoixOn(this.checked)"> Lire les réponses à voix haute</label>'
+      + (l.length ? '<div style="font-weight:600">Voix</div><select id="ia-vm-v" onchange="iaVoixNom(this.value)">' + l.map(function(x){ return '<option value="' + e(x.name) + '"' + (ch && ch.name === x.name ? ' selected' : '') + '>' + e(x.name) + ' (' + e(x.lang) + ')</option>'; }).join('') + '</select>'
+        + '<button type="button" onclick="iaVoixEssai()">▶ Écouter un essai</button>'
+        : '<small>Aucune voix française trouvée sur ce téléphone.</small>')
+      + '<small>Avec la voix activée, quand tu parles au micro, Teranga te répond à voix haute puis le micro se rouvre tout seul : une vraie conversation. Pour une voix plus naturelle sur iPhone : Réglages › Accessibilité › Contenu énoncé › Voix › Français, télécharge une voix « améliorée ».</small>';
+    ov.appendChild(m);
+  };
+  window.iaVoixOn = function(on){
+    try{ localStorage.setItem('dct_ia_voix', on ? '1' : '0'); }catch(err){}
+    var b = document.getElementById('ia-hp'); if(b) b.innerHTML = on ? SVG_HP : SVG_HP_OFF;
+    if(on){ debloquerVoix(); } else { _modeConv = false; taire(); }
+  };
+  window.iaVoixNom = function(n){ try{ localStorage.setItem('dct_ia_voix_nom', n); }catch(err){} window.iaVoixEssai(); };
+  window.iaVoixEssai = function(){ debloquerVoix(); parler('Bonjour, moi c’est Teranga, l’assistante de Dakar City Transport. Je t’écoute !'); };
+  try{ if(window.speechSynthesis) speechSynthesis.onvoiceschanged = function(){ var m = document.getElementById('ia-vm'); if(m){ m.remove(); window.iaVoixMenu(); } }; }catch(err){}
 
   /* ---------- photo ---------- */
   function reduire(src, max, qualite){
@@ -554,10 +621,13 @@
   function arreterMicro(){
     if(!_enreg) return;
     try{ clearInterval(_enreg.minuteur); }catch(err){}
+    try{ if(_enreg.ac) _enreg.ac.close(); }catch(err){}
     try{ _enreg.flux.getTracks().forEach(function(t){ t.stop(); }); }catch(err){}
   }
-  window.iaMicro = function(){
-    if(_enCours) return;
+  window.iaMicro = function(auto){
+    if(_enCours || _enreg) return;
+    if(!auto){ debloquerVoix(); _modeConv = voixOn(); }
+    taire();
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined'){
       try{ toast('⚠️ Micro indisponible ici : utilise le micro du clavier.'); }catch(err){} return;
     }
@@ -569,20 +639,38 @@
         var x = _enreg; arreterMicro(); _enreg = null; composer();
         if(!x || !x.envoyer || !morceaux.length) return;
         var blob = new Blob(morceaux, { type: rec.mimeType || 'audio/mp4' });
-        envoyer({ audio: blob, duree: (Date.now() - x.debut) / 1000 });
+        envoyer({ audio: blob, duree: (Date.now() - x.debut) / 1000, parVoix: true });
       };
       rec.start();
       composer();
+      // 29/12/2026 — envoi tout seul après ~1,6 s de silence (comme une conversation) ; sans aucune parole pendant 8 s : on arrête.
+      var ana = null, tampon = null;
+      try{
+        var AC = window.AudioContext || window.webkitAudioContext; _enreg.ac = new AC();
+        var srcA = _enreg.ac.createMediaStreamSource(flux); ana = _enreg.ac.createAnalyser(); ana.fftSize = 1024; srcA.connect(ana);
+        tampon = new Float32Array(ana.fftSize);
+      }catch(err){ ana = null; }
+      _enreg.parle = false; _enreg.dernierSon = Date.now();
       _enreg.minuteur = setInterval(function(){
         if(!_enreg) return;
         var s = Math.floor((Date.now() - _enreg.debut) / 1000), t = document.getElementById('ia-rec-t');
-        if(t) t.textContent = 'Enregistrement… ' + Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+        if(t) t.textContent = (_enreg.parle ? 'Je t’écoute… ' : 'Parle… ') + Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+        if(ana){
+          try{
+            ana.getFloatTimeDomainData(tampon); var e2 = 0; for(var i = 0; i < tampon.length; i++) e2 += tampon[i] * tampon[i];
+            var rms = Math.sqrt(e2 / tampon.length);
+            if(rms > 0.025){ _enreg.parle = true; _enreg.dernierSon = Date.now(); }
+            if(_enreg.parle && Date.now() - _enreg.dernierSon > 1600){ window.iaMicroFin(true); return; }
+            if(!_enreg.parle && Date.now() - _enreg.debut > 8000){ _modeConv = false; window.iaMicroFin(false); return; }
+          }catch(err){}
+        }
         if(s >= 90) window.iaMicroFin(true);
-      }, 250);
+      }, 150);
     }).catch(function(){ try{ toast('⚠️ Autorise le micro pour l’appli (Réglages de l’iPhone > Safari > Micro).'); }catch(err){} });
   };
   window.iaMicroFin = function(garder){
     if(!_enreg) return;
+    if(!garder) _modeConv = false;
     _enreg.envoyer = !!garder;
     try{ if(_enreg.rec.state !== 'inactive') _enreg.rec.stop(); else { arreterMicro(); _enreg = null; composer(); } }catch(err){ arreterMicro(); _enreg = null; composer(); }
   };
@@ -626,7 +714,7 @@
       });
     });
   }
-  window.iaEnvoyer = function(){ var ta = document.getElementById('ia-q'); envoyer({ texte: ta ? ta.value.trim() : '' }); };
+  window.iaEnvoyer = function(){ debloquerVoix(); _modeConv = false; var ta = document.getElementById('ia-q'); envoyer({ texte: ta ? ta.value.trim() : '' }); };
   function envoyer(o){
     if(_enCours) return;
     var texte = o.texte || '', photo = o.audio ? null : _photo;
@@ -665,6 +753,7 @@
       _hist.push(moi, { role: 'assistant', content: rep });
       garder();
       if(dAtt) dAtt.replaceWith(bulle({ role: 'assistant', content: rep }));
+      if(voixOn()) parler(rep, function(){ if(o.parVoix && _modeConv && document.getElementById('ia-ov')) setTimeout(function(){ window.iaMicro(true); }, 350); });
     }).catch(function(err){
       var c = (err && err.code) || '';
       var msg = c === 'ia_absente' ? "L'IA n'est pas branchée sur Cloudflare (liaison Workers AI « AI » à ajouter au Worker)."
