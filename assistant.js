@@ -415,6 +415,25 @@
       + '#ia-ov .ia-rg .ia-esp{flex:1;}'
       + '#ia-ov .ia-rond{width:36px;height:36px;border-radius:50%;border:1px solid #dcdce6;background:#fff;color:#444;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0;}'
       + '#ia-ov .ia-env{border:none;background:' + VERT + ';color:#fff;}'
+      // 29/12/2026 — mode conversation (écran « appel » avec Teranga)
+      + '#ia-ov .ia-conv{border:none;background:#111;color:#fff;}'
+      + '#ia-appel{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(18px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 38%,#173b2a 0%,#0b1510 70%);color:#fff;text-align:center;}'
+      + '#ia-appel .ia-ap-h{font-size:15px;font-weight:600;opacity:.85;display:flex;align-items:center;gap:6px;}'
+      + '#ia-appel .ia-ap-c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;width:100%;}'
+      + '#ia-appel .ia-orbe{width:170px;height:170px;border-radius:50%;background:conic-gradient(from 200deg,#00853F,#FDEF42,#E31B23,#00853F);box-shadow:0 0 60px rgba(0,133,63,.55);transition:transform .12s ease-out;position:relative;}'
+      + '#ia-appel .ia-orbe:after{content:"";position:absolute;inset:14px;border-radius:50%;background:radial-gradient(circle at 40% 35%,rgba(255,255,255,.35),rgba(0,0,0,.15) 70%);}'
+      + '#ia-appel.reflechit .ia-orbe{animation:iaOrbeTourne 1.4s linear infinite;transform:scale(.88);}'
+      + '#ia-appel.parle .ia-orbe{animation:iaOrbeParle .55s ease-in-out infinite alternate;}'
+      + '#ia-appel.pause .ia-orbe{opacity:.45;transform:scale(.85);box-shadow:none;}'
+      + '@keyframes iaOrbeTourne{to{transform:scale(.88) rotate(360deg)}}'
+      + '@keyframes iaOrbeParle{0%{transform:scale(.96)}100%{transform:scale(1.1)}}'
+      + '#ia-appel .ia-ap-e{font-size:20px;font-weight:700;}'
+      + '#ia-appel .ia-ap-s{min-height:3.6em;max-width:520px;font-size:16px;line-height:1.4;opacity:.85;}'
+      + '#ia-appel .ia-ap-b{display:flex;gap:28px;}'
+      + '#ia-appel .ia-ap-b button{width:64px;height:64px;border-radius:50%;border:none;font-size:24px;color:#fff;background:rgba(255,255,255,.16);cursor:pointer;}'
+      + '#ia-appel .ia-ap-b button.fin{background:#E31B23;}'
+      + '#ia-appel .ia-ap-b button{position:relative;margin-bottom:22px;}'
+      + '#ia-appel .ia-ap-b small{position:absolute;top:72px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;opacity:.85;}'
       + '#ia-ov .ia-env:disabled{background:#d6d6e0;}'
       + '#ia-ov .ia-apercu{position:relative;display:inline-block;margin:2px 0 6px;}'
       + '#ia-ov .ia-apercu img{height:64px;border-radius:10px;border:1px solid #e4e4ee;display:block;}'
@@ -434,11 +453,11 @@
       + '#ia-btn{width:42px;height:42px;border:none;border-radius:50%;background:' + DEGRADE + ';display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 3px 10px rgba(0,133,63,.3);flex:none;}';
     document.head.appendChild(st);
   }
+  var SVG_ONDES = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/></svg>';
   var SVG_MICRO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
   var SVG_PLUS = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
   var SVG_HAUT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
   var SVG_HP = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
-  var SVG_HP_OFF = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>';
   var SVG_NOUV = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 
   // Mise en forme simple des réponses : **gras**, listes « - » / « 1. », paragraphes.
@@ -508,16 +527,19 @@
       + '<input type="file" id="ia-fic" accept="image/*" style="display:none" onchange="iaPhotoChoisie(this)">'
       + '<span class="ia-esp"></span>'
       + '<button type="button" class="ia-rond" title="Message vocal" onclick="iaMicro()">' + SVG_MICRO + '</button>'
-      + '<button type="button" class="ia-rond ia-env" id="ia-env" title="Envoyer" onclick="iaEnvoyer()">' + SVG_HAUT + '</button></div></div>'
+      + '<button type="button" class="ia-rond ia-env" id="ia-env" title="Envoyer" onclick="iaEnvoyer()">' + SVG_HAUT + '</button>'
+      + '<button type="button" class="ia-rond ia-conv" id="ia-conv" title="Parler avec Teranga" onclick="iaAppel()">' + SVG_ONDES + '</button></div></div>'
       + '<div class="ia-pied">L’IA peut se tromper : vérifie avant d’agir. Elle ne modifie rien.</div>';
     var ta = document.getElementById('ia-q'); ta.value = val; window.iaTape(ta);
   }
   window.iaTape = function(ta){
     ta.style.height = 'auto'; ta.style.height = Math.min(130, ta.scrollHeight) + 'px';
-    var b = document.getElementById('ia-env'); if(b) b.disabled = _enCours || !(ta.value.trim() || _photo);
+    var vide = !(ta.value.trim() || _photo), b = document.getElementById('ia-env'), c = document.getElementById('ia-conv');
+    if(b){ b.disabled = _enCours || vide; b.style.display = vide ? 'none' : ''; }
+    if(c){ c.style.display = vide ? '' : 'none'; c.disabled = _enCours; }
   };
   window.iaSuggestion = function(btn){ var ta = document.getElementById('ia-q'); if(!ta) return; ta.value = btn.textContent; window.iaTape(ta); ta.focus(); };
-  window.iaFermer = function(){ _modeConv = false; taire(); arreterMicro(); _enreg = null; var o = document.getElementById('ia-ov'); if(o) o.remove(); };
+  window.iaFermer = function(){ _appel = false; taire(); arreterMicro(); _enreg = null; var o = document.getElementById('ia-ov'); if(o) o.remove(); };
   window.iaOuvrir = function(){
     if(!autorise()) return;
     var uid = (window.currentUser || {}).id || 'x';
@@ -527,7 +549,7 @@
     o = document.createElement('div'); o.id = 'ia-ov';
     o.innerHTML = '<div class="ia-hd"><button type="button" class="ia-ic" title="Fermer" onclick="iaFermer()">‹</button>'
       + '<div class="ia-t"><b>' + icone(16, VERT) + 'Teranga</b><span class="ia-q"></span></div>'
-      + '<button type="button" class="ia-ic" id="ia-hp" title="Voix de Teranga" onclick="iaVoixMenu()">' + (voixOn() ? SVG_HP : SVG_HP_OFF) + '</button>'
+      + '<button type="button" class="ia-ic" id="ia-hp" title="Voix de Teranga" onclick="iaVoixMenu()">' + SVG_HP + '</button>'
       + '<button type="button" class="ia-ic" title="Nouvelle conversation" onclick="iaNouvelle()">' + SVG_NOUV + '</button></div>'
       + '<div class="ia-fil"></div><div class="ia-bas"></div>';
     document.body.appendChild(o);
@@ -550,8 +572,48 @@
      Cobey : « c'est possible que Teranga réponde avec sa voix ? comme quand je parle avec toi ? avec le micro activé ? » et « on peut choisir une voix ? ».
      Haut-parleur en haut : lire les réponses à voix haute (oui / non) + choix parmi les voix françaises du téléphone. Mode conversation :
      quand on a parlé au micro et que la voix est activée, Teranga répond à voix haute puis le micro se rouvre tout seul. */
-  var _modeConv = false;
-  function voixOn(){ try{ return localStorage.getItem('dct_ia_voix') === '1'; }catch(err){ return false; } }
+  var _appel = false, _appelPause = false;
+  /* 29/12/2026 — Cobey : « un mode où on peut envoyer un audio et un mode où on peut parler », « comme quand je lance avec toi … il y a
+     un petit truc qui s'affiche, comme si on était en conversation ». Le micro = message vocal (réponse écrite seulement) ; le bouton
+     « ondes » = mode conversation : écran plein avec un rond aux couleurs du Sénégal, Teranga répond à voix haute et le micro se rouvre. */
+  function etatAppel(et, sous){
+    var a = document.getElementById('ia-appel'); if(!a) return;
+    a.className = et;
+    var lib = { ecoute: 'Je t’écoute…', reflechit: 'Je réfléchis…', parle: 'Teranga parle', pause: 'En pause' };
+    a.querySelector('.ia-ap-e').textContent = lib[et] || '';
+    if(sous != null) a.querySelector('.ia-ap-s').textContent = sous;
+    var p = a.querySelector('.ia-ap-p');
+    if(p) p.innerHTML = et === 'pause' ? '▶<small>Reprendre</small>' : '❚❚<small>Pause</small>';
+    if(et !== 'ecoute'){ var o = a.querySelector('.ia-orbe'); if(o) o.style.transform = ''; }
+  }
+  window.iaAppel = function(){
+    var ov = document.getElementById('ia-ov'); if(!ov || _enCours) return;
+    debloquerVoix(); debloquerAudio();
+    var m = document.getElementById('ia-vm'); if(m) m.remove();
+    var a = document.getElementById('ia-appel'); if(a) a.remove();
+    a = document.createElement('div'); a.id = 'ia-appel';
+    a.innerHTML = '<div class="ia-ap-h">' + icone(15) + ' Teranga</div>'
+      + '<div class="ia-ap-c"><div class="ia-orbe"></div><div class="ia-ap-e"></div><div class="ia-ap-s"></div></div>'
+      + '<div class="ia-ap-b"><button type="button" class="ia-ap-p" onclick="iaAppelPause()"></button>'
+      + '<button type="button" class="fin" onclick="iaAppelFin()">✕<small>Terminer</small></button></div>';
+    ov.appendChild(a);
+    _appel = true; _appelPause = false;
+    etatAppel('ecoute', 'Parle normalement, je te réponds à voix haute.');
+    window.iaMicro(true);
+  };
+  window.iaAppelPause = function(){
+    if(!_appel) return;
+    if(_appelPause){ _appelPause = false; etatAppel('ecoute', ''); window.iaMicro(true); return; }
+    _appelPause = true; taire();
+    if(_enreg) window.iaMicroFin(false);
+    etatAppel('pause', 'Touche « Reprendre » pour continuer.');
+  };
+  window.iaAppelFin = function(){
+    _appel = false; _appelPause = false; taire();
+    if(_enreg) window.iaMicroFin(false);
+    var a = document.getElementById('ia-appel'); if(a) a.remove();
+    enBas();
+  };
   function voixFr(){
     var v = []; try{ v = (window.speechSynthesis && speechSynthesis.getVoices()) || []; }catch(err){}
     v = v.filter(function(x){ return /^fr/i.test(x.lang || ''); });
@@ -614,19 +676,13 @@
     taire();
     var l = voixFr(), ch = voixChoisie();
     m = document.createElement('div'); m.id = 'ia-vm'; m.className = 'ia-vm';
-    m.innerHTML = '<label><input type="checkbox" id="ia-vm-on"' + (voixOn() ? ' checked' : '') + ' onchange="iaVoixOn(this.checked)"> Lire les réponses à voix haute</label>'
-      + '<div style="font-weight:600">Voix</div><select id="ia-vm-v" onchange="iaVoixNom(this.value)">'
+    m.innerHTML = '<div style="font-weight:600">Voix de Teranga</div><select id="ia-vm-v" onchange="iaVoixNom(this.value)">'
       + '<option value="' + TERANGA + '"' + (voixTeranga() ? ' selected' : '') + '>Teranga — accent sénégalais (résumé court)</option>'
       + l.map(function(x){ return '<option value="' + e(x.name) + '"' + (!voixTeranga() && ch && ch.name === x.name ? ' selected' : '') + '>' + e(x.name) + ' (' + e(x.lang) + ') — voix du téléphone</option>'; }).join('') + '</select>'
       + '<button type="button" onclick="iaVoixEssai()">▶ Écouter un essai</button>'
       + (voixHorsService() && voixTeranga() ? '<small>Voix sénégalaise indisponible aujourd’hui (crédits du mois épuisés ou pas encore branchée) : voix du téléphone en attendant.</small>' : '')
-      + '<small>Avec la voix activée, quand tu parles au micro, Teranga te répond à voix haute puis le micro se rouvre tout seul : une vraie conversation. Pour une voix plus naturelle sur iPhone : Réglages › Accessibilité › Contenu énoncé › Voix › Français, télécharge une voix « améliorée ».</small>';
+      + '<small>Pour parler avec Teranga, touche le bouton <b>ondes</b> en bas à droite (quand rien n’est écrit) : il te répond à voix haute. Le micro, lui, envoie un message vocal et la réponse reste écrite.</small>';
     ov.appendChild(m);
-  };
-  window.iaVoixOn = function(on){
-    try{ localStorage.setItem('dct_ia_voix', on ? '1' : '0'); }catch(err){}
-    var b = document.getElementById('ia-hp'); if(b) b.innerHTML = on ? SVG_HP : SVG_HP_OFF;
-    if(on){ debloquerVoix(); debloquerAudio(); } else { _modeConv = false; taire(); }
   };
   window.iaVoixNom = function(n){ try{ localStorage.setItem('dct_ia_voix_nom', n); }catch(err){} window.iaVoixEssai(); };
   window.iaVoixEssai = function(){ debloquerVoix(); debloquerAudio(); var t = 'Bonjour, moi c’est Teranga, l’assistant de Dakar City Transport. Je t’écoute !'; parlerTeranga(t, t); };
@@ -663,7 +719,6 @@
   }
   window.iaMicro = function(auto){
     if(_enCours || _enreg) return;
-    if(!auto){ debloquerVoix(); debloquerAudio(); _modeConv = voixOn(); }
     taire();
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined'){
       try{ toast('⚠️ Micro indisponible ici : utilise le micro du clavier.'); }catch(err){} return;
@@ -680,6 +735,7 @@
       };
       rec.start();
       composer();
+      if(_appel){ if(_appelPause){ window.iaMicroFin(false); return; } etatAppel('ecoute'); }
       // 29/12/2026 — envoi tout seul après ~1,6 s de silence (comme une conversation) ; sans aucune parole pendant 8 s : on arrête.
       var ana = null, tampon = null;
       try{
@@ -697,17 +753,24 @@
             ana.getFloatTimeDomainData(tampon); var e2 = 0; for(var i = 0; i < tampon.length; i++) e2 += tampon[i] * tampon[i];
             var rms = Math.sqrt(e2 / tampon.length);
             if(rms > 0.025){ _enreg.parle = true; _enreg.dernierSon = Date.now(); }
+            if(_appel){ var orb = document.querySelector('#ia-appel .ia-orbe'); if(orb) orb.style.transform = 'scale(' + Math.min(1.35, 1 + rms * 4).toFixed(3) + ')'; }
             if(_enreg.parle && Date.now() - _enreg.dernierSon > 1600){ window.iaMicroFin(true); return; }
-            if(!_enreg.parle && Date.now() - _enreg.debut > 8000){ _modeConv = false; window.iaMicroFin(false); return; }
+            if(!_enreg.parle && Date.now() - _enreg.debut > (_appel ? 12000 : 8000)){
+              window.iaMicroFin(false);
+              if(_appel){ _appelPause = true; etatAppel('pause', 'Je ne t’entends plus. Touche « Reprendre » pour continuer.'); }
+              return;
+            }
           }catch(err){}
         }
         if(s >= 90) window.iaMicroFin(true);
       }, 150);
-    }).catch(function(){ try{ toast('⚠️ Autorise le micro pour l’appli (Réglages de l’iPhone > Safari > Micro).'); }catch(err){} });
+    }).catch(function(){
+      if(_appel){ _appelPause = true; etatAppel('pause', 'Micro refusé : autorise le micro pour l’appli.'); }
+      try{ toast('⚠️ Autorise le micro pour l’appli (Réglages de l’iPhone > Safari > Micro).'); }catch(err){}
+    });
   };
   window.iaMicroFin = function(garder){
     if(!_enreg) return;
-    if(!garder) _modeConv = false;
     _enreg.envoyer = !!garder;
     try{ if(_enreg.rec.state !== 'inactive') _enreg.rec.stop(); else { arreterMicro(); _enreg = null; composer(); } }catch(err){ arreterMicro(); _enreg = null; composer(); }
   };
@@ -751,7 +814,7 @@
       });
     });
   }
-  window.iaEnvoyer = function(){ debloquerVoix(); debloquerAudio(); _modeConv = false; var ta = document.getElementById('ia-q'); envoyer({ texte: ta ? ta.value.trim() : '' }); };
+  window.iaEnvoyer = function(){ var ta = document.getElementById('ia-q'); envoyer({ texte: ta ? ta.value.trim() : '' }); };
   function envoyer(o){
     if(_enCours) return;
     var texte = o.texte || '', photo = o.audio ? null : _photo;
@@ -763,11 +826,13 @@
     var ta = document.getElementById('ia-q'); if(ta && !o.audio) ta.value = '';
     composer();
     var dAtt = ajouter({ role: 'assistant', attente: o.audio ? 'J’écoute ton message…' : photo ? 'Je regarde la photo…' : 'Je regarde les fiches…' });
-    var etape = Promise.resolve(texte), lu = '';
+    var etape = Promise.resolve(texte), lu = '', enAppel = _appel && o.parVoix;
+    if(enAppel) etatAppel('reflechit', '');
     if(o.audio){
       etape = versWavB64(o.audio).then(function(b64){ return appel({ mode: 'audio', audio: b64 }); }).then(function(j){
         var t = String(j.texte || '').trim(); if(!t) throw { code: 'vide' };
         moi.content = t; moi.affiche = '🎤 ' + t;
+        if(enAppel && _appel) etatAppel('reflechit', '« ' + t + ' »');
         if(dMoi){ var nv = bulle(moi); dMoi.replaceWith(nv); dMoi = nv; }
         return t;
       });
@@ -791,7 +856,14 @@
       _hist.push(moi, { role: 'assistant', content: rep });
       garder();
       if(dAtt) dAtt.replaceWith(bulle({ role: 'assistant', content: rep }));
-      if(voixOn()) parlerTeranga(sep.voix, rep, function(){ if(o.parVoix && _modeConv && document.getElementById('ia-ov')) setTimeout(function(){ window.iaMicro(true); }, 350); });
+      if(enAppel && _appel && !_appelPause){
+        etatAppel('parle', sep.voix);
+        parlerTeranga(sep.voix, rep, function(){
+          if(!_appel || _appelPause || !document.getElementById('ia-ov')) return;
+          etatAppel('ecoute', '');
+          setTimeout(function(){ if(_appel && !_appelPause) window.iaMicro(true); }, 350);
+        });
+      }
     }).catch(function(err){
       var c = (err && err.code) || '';
       var msg = c === 'ia_absente' ? "L'IA n'est pas branchée sur Cloudflare (liaison Workers AI « AI » à ajouter au Worker)."
@@ -801,6 +873,7 @@
         : c === 'invalide' ? 'Le Worker n’accepte pas encore les photos / vocaux : il faut coller sa nouvelle version (v1.15.0).'
         : 'Pas de réponse (réseau ou Worker pas à jour). Réessaie.';
       if(dAtt) dAtt.replaceWith(bulle({ role: 'assistant', content: '⚠️ ' + msg, err: true }));
+      if(enAppel && _appel){ _appelPause = true; etatAppel('pause', msg); }
       console.error('assistant', err);
     }).then(function(){ _enCours = false; composer(); enBas(); });
   }

@@ -8590,3 +8590,10 @@ Cobey : « je veux une voix française avec l'accent sénégalais », « une voi
 Cobey : « c'était la voix 3, il n'a pas l'air d'avoir un accent » ; essai de la même voix avec le moteur v4 : « oui on entend là ».
 - cloudflare-worker.js : `VOIX_MODELES = ['eleven_v4', 'eleven_v3', 'eleven_multilingual_v2']` (v4 d'abord, les autres en secours), plus de code langue envoyé, la réponse dit le moteur utilisé (`modele`). Coût constaté : 1 crédit par lettre.
 - À faire par Cobey : recoller le Worker (v1.17.1). Rien à changer dans l'appli.
+
+## 29/12/2026 — v3.99.565 : Teranga, deux modes (message vocal / conversation) avec un écran « appel »
+Cobey : « il n'y a pas de mode où on peut envoyer un audio et un mode où on peut parler », « quand on met le mode conversation, comme quand je lance avec toi … il y a un petit truc qui s'affiche, comme si on était en conversation », puis « ok vas-y fais-le ».
+- 🎤 Micro = message vocal : transcrit, réponse ÉCRITE seulement (plus de voix).
+- Nouveau bouton « ondes » (noir, à la place d'Envoyer tant que rien n'est écrit) = mode conversation : écran plein sombre avec un rond aux couleurs du Sénégal (grossit avec ta voix, tourne quand il réfléchit, bat quand il parle), « Je t'écoute… / Je réfléchis… / Teranga parle / En pause », sous-titres (ta question, puis le résumé dit), boutons Pause/Reprendre et Terminer. Teranga lit le résumé court (voix sénégalaise), puis le micro se rouvre tout seul ; 12 s sans parole → pause.
+- Menu haut-parleur : plus de case « lire à voix haute », seulement le choix de la voix + essai.
+- Testé (Playwright, faux micro) : message vocal sans voix ; conversation écoute → réfléchit → parle → micro rouvert ; pause / reprendre / terminer. Balayage : PAGEERRORS [].
