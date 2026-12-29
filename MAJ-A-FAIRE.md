@@ -8585,3 +8585,8 @@ Cobey : « je veux une voix française avec l'accent sénégalais », « une voi
 - Note : la formule gratuite d'ElevenLabs est en principe non commerciale ; abonnement Starter (~5 $/mois) si l'équipe l'adopte.
 - À faire par Cobey : clé ElevenLabs + secret Cloudflare + recoller le Worker (CLOUDFLARE-A-FAIRE.md, v1.17.0).
 - Testé : Worker (node : voix ok, sans clé, quota) ; appli (Playwright : ligne VOIX cachée, résumé envoyé à la voix, lecture, micro rouvert). Balayage : PAGEERRORS [].
+
+## 29/12/2026 — Worker v1.17.1 : la voix de Teranga avec le moteur ElevenLabs v4 (l'accent revient)
+Cobey : « c'était la voix 3, il n'a pas l'air d'avoir un accent » ; essai de la même voix avec le moteur v4 : « oui on entend là ».
+- cloudflare-worker.js : `VOIX_MODELES = ['eleven_v4', 'eleven_v3', 'eleven_multilingual_v2']` (v4 d'abord, les autres en secours), plus de code langue envoyé, la réponse dit le moteur utilisé (`modele`). Coût constaté : 1 crédit par lettre.
+- À faire par Cobey : recoller le Worker (v1.17.1). Rien à changer dans l'appli.

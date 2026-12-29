@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════
    DCT — L'ENVOYEUR DE NOTIFICATIONS
-   v1.17.0 · 29/12/2026  (v1.14.0 : POST /ia, l'assistant « Poser une question » ; v1.15.0 : photos, vocaux, compteur du quota ; v1.16.0 : modèle plus fort ; v1.17.0 : la voix sénégalaise de Teranga — voir plus bas)
+   v1.17.1 · 29/12/2026  (v1.14.0 : POST /ia, l'assistant « Poser une question » ; v1.15.0 : photos, vocaux, compteur du quota ; v1.16.0 : modèle plus fort ; v1.17.0 : la voix sénégalaise de Teranga ; v1.17.1 : moteur v4, qui garde l'accent — voir plus bas)
 
    Ce fichier ne fait PAS partie du site. Il se colle chez Cloudflare, et
    il y tourne tout seul, une fois par minute. C'est lui qui envoie
@@ -982,7 +982,9 @@ function iaErreur(e, request, env){
    formule gratuite d'ElevenLabs (10 000 crédits / mois ≈ 1 crédit par lettre). Il faut la variable secrète ELEVENLABS_API_KEY sur le Worker.
    Sans clé, ou crédits du mois épuisés : { erreur:'voix_absente' | 'voix_quota' } → l'appli lit avec la voix gratuite du téléphone. */
 const VOIX_ID = 'oEGfykZVxkFTmuMKXZH7';
-const VOIX_MODELES = ['eleven_v3', 'eleven_multilingual_v2'];
+// v1.17.1 — Cobey : « il n'a pas l'air d'avoir un accent » avec eleven_v3 ; la voix a été créée avec le moteur v4, qui garde l'accent
+// (essai écouté par Cobey : « oui on entend là »). Les autres moteurs ne servent que de secours.
+const VOIX_MODELES = ['eleven_v4', 'eleven_v3', 'eleven_multilingual_v2'];
 async function traiterVoix(corps, request, env){
   if(!env.ELEVENLABS_API_KEY) return repJson({ erreur:'voix_absente' }, 503, request);
   const texte = String(corps.texte || '').replace(/\s+/g, ' ').trim().slice(0, 300);
@@ -993,12 +995,12 @@ async function traiterVoix(corps, request, env){
       const r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + VOIX_ID + '?output_format=mp3_44100_64', {
         method: 'POST',
         headers: { 'xi-api-key': env.ELEVENLABS_API_KEY, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
-        body: JSON.stringify({ text: texte, model_id: modele, language_code: 'fr' })
+        body: JSON.stringify({ text: texte, model_id: modele })   // langue devinée d'après le texte (un code langue peut être refusé par un moteur)
       });
       if(r.ok){
         const oct = new Uint8Array(await r.arrayBuffer());
         let bin = ''; for(let i = 0; i < oct.length; i += 0x8000) bin += String.fromCharCode.apply(null, oct.subarray(i, i + 0x8000));
-        return repJson({ audio: btoa(bin), lettres: texte.length }, 200, request);
+        return repJson({ audio: btoa(bin), lettres: texte.length, modele }, 200, request);
       }
       dernier = r.status + ' ' + (await r.text()).slice(0, 200);
       if(r.status === 401 && /quota|credit|limit/i.test(dernier)) return repJson({ erreur:'voix_quota' }, 502, request);
