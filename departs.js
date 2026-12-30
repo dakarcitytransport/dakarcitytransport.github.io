@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.219';
+var DEP_VERSION = 'v2.22.220';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -26981,11 +26981,11 @@ function _depCdBadge(m){
     var rond = m._icon.firstElementChild; if(!rond || rond.getAttribute('data-fut')) return;
     var label = String(rond.textContent || '').trim();
     rond.setAttribute('data-fut', '1');
-    rond.style.position = 'relative'; rond.style.fontSize = '18px';
+    rond.style.position = 'relative'; rond.classList.remove('i'); rond.classList.add('cd-fut');
     rond.innerHTML = '&#128738;&#65039;';
     if(/^\d+$/.test(label)){
       var b = document.createElement('span'); b.className = 'dep-cd-b';
-      b.style.cssText = 'position:absolute;top:-10px;left:-10px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:10px;background:#fff;color:#222;border:2px solid ' + (rond.style.background || '#8d5524') + ';display:flex;align-items:center;justify-content:center;font:800 11px/1 sans-serif;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.35);';
+      b.style.cssText = 'position:absolute;top:-9px;left:-9px;min-width:17px;height:17px;padding:0 3px;box-sizing:border-box;border-radius:10px;background:#fff;color:#222;border:2px solid ' + (rond.style.background || '#8d5524') + ';display:flex;align-items:center;justify-content:center;font:800 11px/1 sans-serif;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.35);';
       b.textContent = label;
       rond.appendChild(b);
     }
@@ -27005,8 +27005,7 @@ function _depCdRenum(){
       if(!m) return;
       pts.push(m.getLatLng());
       if(_mapSelection.some(function(s){ return s.id === mid; })) return;
-      m.setIcon(L.divIcon({ className: '', iconSize: [36, 36], iconAnchor: [18, 18],
-        html: '<div style="background:' + tc.color + ';color:#fff;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.4);cursor:pointer;font-family:sans-serif;">' + (j + 1) + '</div>' }));
+      m.setIcon(_cdPoint(tc.color, j + 1, 'n'));
       m._isAffected = true;
       _depCdBadge(m);
     });
@@ -27057,10 +27056,6 @@ function _depCdAfficher(){
       _ajouterMarqueur(e.id, data, lat, lng, !!e.k, asg, trks);
       var m = _mapMarkers[e.id]; if(!m) return fin();
       m._depFut = true;
-      try{ m._infoMarker.setPopupContent('<div style="font-family:sans-serif;min-width:160px;"><div style="font-weight:800;font-size:14px;margin-bottom:4px;">' + esc(x.nom || '') + '</div>'
-        + '<div style="font-size:12px;color:#5a3412;font-weight:700;">&#128738;&#65039; ' + (x.nb || 1) + ' f&ucirc;t' + ((x.nb || 1) > 1 ? 's' : '') + ' &agrave; livrer' + (x.ramadan ? ' &middot; Ramadan' : '') + '</div>'
-        + (x.adresse ? '<div style="font-size:12px;color:#555;">📍 ' + esc(x.adresse) + '</div>' : '') + '<div style="font-size:12px;color:#555;">' + esc((x.cp || '') + ' ' + (x.ville || '')) + '</div>'
-        + '<div style="margin-top:6px;font-size:11px;font-weight:700;color:' + (e.k ? '#006b2d' : '#c0392b') + ';">' + (e.k ? (e.fait ? '✅ Livré · ' : '🚛 ') + esc((trks[e.k] || {}).name || '') : '⬜ Pas encore dans un camion') + '</div></div>'); }catch(eP){}
       _depCdBadge(m);
       fin();
     };
@@ -27092,7 +27087,7 @@ function _depCdCacher(){
 function _depCdBoutonMaj(n, sansAdr, enCours){
   var b = $('dep-cdf-btn'); if(!b) return;
   b.innerHTML = _depCdOn ? '&#128738;&#65039; Cacher les f&ucirc;ts' + (n ? ' (' + n + ')' : '') + (enCours ? '…' : '') : '&#128738;&#65039; Afficher les f&ucirc;ts';
-  b.style.background = _depCdOn ? '#5d3711' : '#8d5524';
+  b.style.background = _depCdOn ? '#8d5524' : ''; b.style.color = _depCdOn ? '#fff' : '';
   var leg = $('dep-cd-leg'), filtres = $('carte-filtres');
   if(_depCdOn && !leg && filtres){
     leg = document.createElement('div'); leg.id = 'dep-cd-leg';
@@ -27108,11 +27103,10 @@ function _depCdBouton(){
   var col = null; try{ col = _depTourneeCollecte(); }catch(e){}
   if(!col || $('dep-cdf-btn')) return;
   var sel = $('carte-camion-select'); if(!sel) return;
-  var ligne = sel.parentNode;
-  var b = document.createElement('button'); b.type = 'button'; b.id = 'dep-cdf-btn';
-  b.style.cssText = 'width:100%;padding:11px;margin-bottom:8px;background:#8d5524;color:#fff;border:0;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);';
+  var outils = $('carte-outils'); if(!outils) return;
+  var b = document.createElement('button'); b.type = 'button'; b.id = 'dep-cdf-btn'; b.className = 'cd-b';
   b.onclick = function(){ if(_depCdOn) _depCdCacher(); else _depCdAfficher(); };
-  ligne.parentNode.insertBefore(b, ligne.nextSibling);
+  outils.insertBefore(b, outils.firstChild);
   _depCdBoutonMaj();
 }
 // Toucher un fût déjà dans un camion : il sort du camion (comme un colis) et passe en sélection.

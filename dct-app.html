@@ -72,7 +72,7 @@ if(/[?&]facture=/.test(location.search)){
 (function(){ try{ var t=localStorage.getItem('dct_look_test'), c=localStorage.getItem('dct_look_cache'), v=(t==='v1'||t==='v2')?t:c;
   var h=document.documentElement; if(v==='v2') h.classList.add('look-v2'); h.setAttribute('data-mode', localStorage.getItem('dct_look_mode')||'auto'); }catch(e){} })();
 </script>
-<link rel="stylesheet" href="look-v2.css?v=v3.99.566">
+<link rel="stylesheet" href="look-v2.css?v=v3.99.567">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -2385,7 +2385,7 @@ function _fusionnerListeCollectes(distant, local, supprimees){
 
 // ===== FIN FIREBASE =====
 
-var APP_VERSION = 'v3.99.566';
+var APP_VERSION = 'v3.99.567';
 var APP_UPDATE = '19/08/2026 à 13:40';
 var COLLABS = [
   {id:'IS',name:'Issyaka',   bg:'#FFE8CC',color:'#A04800'},
@@ -10667,11 +10667,11 @@ function _updateBtnAnnuler(){
   if(_mapHistorique.length === 0){
     btn.style.opacity = '0.4';
     btn.style.cursor = 'not-allowed';
-    btn.textContent = '↩️ Rien à annuler';
+    btn.textContent = '↩️ Annuler';
   } else {
     btn.style.opacity = '1';
     btn.style.cursor = 'pointer';
-    btn.textContent = '↩️ Annuler dernière action ('+_mapHistorique.length+')';
+    btn.textContent = '↩️ Annuler ('+_mapHistorique.length+')';
   }
 }
 
@@ -10696,7 +10696,9 @@ function annulerDerniereAction(){
     }
   }
   // Rafraîchir visuellement tous les marqueurs et tracés
+  _mapSelection = []; _cdFocus = null;
   _rafraichirCarte();
+  _cdMajCamions(); _updateSelectionUI();
   _updateBtnAnnuler();
   showToastNew('↩️ Action annulée !');
 }
@@ -10811,7 +10813,7 @@ function _ouvrirCarteModal(){
   document.body.appendChild(modal);
 
   // Camions pour le select
-  var truckOptions = '<option value="">-- Choisir un camion --</option>';
+  var truckOptions = '<option value="">Choisir un camion</option>';
   Object.keys(trks).forEach(function(k){
     truckOptions += '<option value="'+k+'">'+trks[k].name+'</option>';
   });
@@ -10821,26 +10823,24 @@ function _ouvrirCarteModal(){
       '<div style="font-size:15px;font-weight:800;">🗺️ Carte des clients</div>' +
       '<button onclick="fermerCarteDispatch()" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:var(--font);">✕ Fermer</button>' +
     '</div>' +
-    '<div style="background:#e3f2fd;padding:8px 14px;font-size:11px;color:#0d47a1;font-weight:600;flex-shrink:0;">' +
-      '👆 Clic = sélectionner · ℹ️ = détails client · 🔴 Non affecté · 🟢 Affecté' +
-    '</div>' +
+    '<div id="carte-mode" class="cd-seg"></div>' +
     '<div id="carte-filtres" style="background:#f5f5f5;padding:6px 10px;display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0;"></div>' +
-    '<div id="carte-map" style="flex:1;"></div>' +
-    '<div id="carte-bas" style="background:#fff;border-top:2px solid #e0e0e0;padding:12px;flex-shrink:0;">' +
-      '<div id="carte-selection" style="min-height:32px;margin-bottom:8px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;">' +
-        '<span style="font-size:12px;color:#aaa;font-style:italic;">Aucun client sélectionné</span>' +
+    '<div id="carte-map" style="flex:1;min-height:0;"></div>' +
+    '<div id="carte-auto" class="cd-bas" style="display:none;"></div>' +
+    '<div id="carte-bas" class="cd-bas">' +
+      '<div id="carte-selection"></div>' +
+      '<div class="cd-r">' +
+        '<select id="carte-camion-select">' + truckOptions + '</select>' +
+        '<button type="button" id="carte-btn-affecter" class="cd-b v" onclick="validerCarteSelection()">Affecter</button>' +
       '</div>' +
-      '<div style="display:flex;gap:8px;margin-bottom:8px;">' +
-        '<select id="carte-camion-select" style="flex:1;padding:10px;border:2px solid #0d47a1;border-radius:8px;font-size:13px;font-family:var(--font);font-weight:700;">' +
-          truckOptions +
-        '</select>' +
-        '<button onclick="validerCarteSelection()" style="padding:10px 16px;background:#009A44;color:#fff;border:2.5px solid #006b2d;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);">✅ Affecter</button>' +
+      '<div class="cd-r" id="carte-outils">' +
+        '<button type="button" id="btn-annuler-action" class="cd-b" onclick="annulerDerniereAction()">↩️ Annuler</button>' +
       '</div>' +
-      '<button onclick="_resetCarteSelection()" style="width:100%;padding:9px;background:#fde0e0;color:#c0392b;border:1.5px solid #c0392b;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:var(--font);">🗑️ Effacer la sélection</button>' +
-    '<div style="margin-top:8px;padding-top:8px;border-top:1px solid #e0e0e0;">' +
-      '<button id="btn-annuler-action" onclick="annulerDerniereAction()" style="width:100%;padding:9px;background:#ede7f6;color:#4527a0;border:1.5px solid #4527a0;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:var(--font);">↩️ Annuler dernière action</button>' +
-    '</div>' +
     '</div>';
+  _cdStyle();
+  _cdGeoFini = false; _cdFocus = null;
+  _updateSelectionUI(); _updateBtnAnnuler();
+  if(window._cdAutoInit) try{ window._cdAutoInit(); }catch(e){ console.error('camions auto', e); }
 
   // Init carte après que le DOM est rendu
   requestAnimationFrame(function(){
@@ -10857,11 +10857,14 @@ function _ouvrirCarteModal(){
           attribution: '© OSM', maxZoom:18
         }).addTo(_mapInstance);
 
+        // 30/12/2026 — les initiales n'apparaissent que zoomé (sinon elles se recouvrent)
+        var _cdZoom = function(){ var el = document.getElementById('carte-map'); if(el && _mapInstance) el.classList.toggle('cd-zoom', _mapInstance.getZoom() >= 12); };
+        _mapInstance.on('zoomend', _cdZoom); _cdZoom();
+
         // Marqueur DÉPART fixe - Emerainville 77184
         var iconDepart = L.divIcon({
           className:'',
-          html:'<div style="background:#00c853;color:#003d00;border-radius:10px;padding:5px 12px;font-size:12px;font-weight:800;border:3px solid #00e676;box-shadow:0 2px 10px rgba(0,200,83,0.5);white-space:nowrap;letter-spacing:0.5px;">🚛 DÉPART</div>',
-          iconAnchor:[35,16]
+          html:'<div class="cd-borne" style="background:#00853F;">🚛</div>', iconSize:[28,28], iconAnchor:[14,14]
         });
         // Géocodage précis du point de départ
         _geocodeAdresse('Emerainville', '77184', function(latD, lngD){
@@ -10874,8 +10877,7 @@ function _ouvrirCarteModal(){
         // Marqueur ARRIVÉE fixe - Mitry-Mory 77290
         var iconArrivee = L.divIcon({
           className:'',
-          html:'<div style="background:#d50000;color:#fff;text-shadow:0 0 4px #000,0 0 4px #000;border-radius:10px;padding:5px 12px;font-size:12px;font-weight:800;border:3px solid #ff5252;box-shadow:0 2px 10px rgba(213,0,0,0.5);white-space:nowrap;letter-spacing:0.5px;">🏁 ARRIVÉE</div>',
-          iconAnchor:[35,16]
+          html:'<div class="cd-borne" style="background:#c62828;">🏁</div>', iconSize:[28,28], iconAnchor:[14,14]
         });
         // Géocodage précis du point d'arrivée
         _geocodeAdresse('21 rue Gay Lussac, Mitry-Mory', '77290', function(latA, lngA){
@@ -10891,28 +10893,7 @@ function _ouvrirCarteModal(){
         }
 
         // Remplir les filtres camions
-        var filtresEl = document.getElementById('carte-filtres');
-        if(filtresEl){
-          var trksLocal = getTrucks();
-          // Boutons filtre créés via DOM pour éviter guillemets imbriqués
-          var btnStyle = 'border-radius:20px;padding:4px 12px;font-size:11px;font-weight:700;cursor:pointer;color:#fff;margin:2px;display:inline-block;';
-          var bTous = document.createElement('span');
-          bTous.id='filtre-tous'; bTous.style.cssText=btnStyle+'background:#0d47a1;';
-          bTous.textContent='Tous'; bTous.onclick=function(){_filtrerCarte(null);};
-          filtresEl.appendChild(bTous);
-          Object.keys(trksLocal).forEach(function(k){
-            var tc=getTc(k);
-            var btn=document.createElement('span');
-            btn.id='filtre-'+k; btn.style.cssText=btnStyle+'background:'+tc.color+';';
-            btn.textContent=trksLocal[k].name;
-            (function(kk){btn.onclick=function(){_filtrerCarte(kk);};})(k);
-            filtresEl.appendChild(btn);
-          });
-          var bNone=document.createElement('span');
-          bNone.id='filtre-none'; bNone.style.cssText=btnStyle+'background:#c0392b;';
-          bNone.textContent='Non affectés'; bNone.onclick=function(){_filtrerCarte('none');};
-          filtresEl.appendChild(bNone);
-        }
+        _cdMajCamions();
 
         // Réinitialiser les polylines
         _mapPolylines = {};
@@ -10939,6 +10920,7 @@ function _ouvrirCarteModal(){
           }
           if(geocoded >= total){
             if(spinEl2) spinEl2.remove();
+            _cdGeoFini = true;
             var bounds = Object.values(_mapMarkers).map(function(m){ return m.getLatLng(); });
             // Inclure les points départ et arrivée dans le zoom
             bounds.push(L.latLng(48.7739, 2.6158));
@@ -10968,7 +10950,7 @@ function _ouvrirCarteModal(){
               tk.clients.forEach(function(id, i){
                 var m = _mapMarkers[id];
                 if(!m) return;
-                var icon3 = L.divIcon({className:'',html:'<div style="background:'+tc3.color+';color:#fff;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.4);font-family:sans-serif;">'+(i+1)+'</div>',iconSize:[36,36],iconAnchor:[18,18]});
+                var icon3 = _cdPoint(tc3.color, i+1, 'n');
                 m.setIcon(icon3);
               });
             });
@@ -11783,41 +11765,16 @@ function _ajouterMarqueur(id, c, lat, lng, isAffected, asgn, trks){
   if(!_mapInstance) return;
   var col = _getCouleurMarqueur(id, isAffected, asgn, trks);
   var asgTruck = asgn[id] ? (trks[asgn[id]] ? trks[asgn[id]].name : '') : '';
-  var icon = L.divIcon({
-    className: '',
-    html: '<div style="background:'+col.bg+';color:#fff;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:3px solid '+col.border+';box-shadow:0 2px 6px rgba(0,0,0,0.35);cursor:pointer;font-family:sans-serif;">'+initiales(c.prenom,c.nom)+'</div>',
-    iconSize: [36, 36],
-    iconAnchor: [18, 18]
-  });
-  var marker = L.marker([lat, lng], {icon: icon}).addTo(_mapInstance);
-  // Popup avec infos client
-  var popupHtml = '<div style="font-family:sans-serif;min-width:160px;">'+
-    '<div style="font-weight:800;font-size:14px;margin-bottom:4px;">'+c.name+'</div>'+
-    (c.adresse ? '<div style="font-size:12px;color:#555;">📍 '+c.adresse+'</div>' : '')+
-    (c.cp||c.ville ? '<div style="font-size:12px;color:#555;">'+(c.cp||'')+' '+(c.ville||'')+'</div>' : '')+
-    (c.colis ? '<div style="font-size:12px;color:#555;margin-top:3px;">📦 '+c.colis+'</div>' : '')+
-    (c.prix ? '<div style="font-size:12px;font-weight:700;color:#006b2d;margin-top:3px;">💶 '+c.prix+' €</div>' : '')+
-    '<div style="margin-top:6px;font-size:11px;color:'+(isAffected?'#006b2d':'#c0392b')+';font-weight:700;">'+(isAffected?'\ud83d\ude9b '+asgTruck:'\u2b1c Non affect\u00e9')+'</div>'+
-    '</div>';
+  // Deux clients à la même adresse : on les écarte un peu, pour pouvoir toucher les deux en zoomant.
+  while(Object.keys(_mapMarkers).some(function(k){ var q = _mapMarkers[k].getLatLng(); return k !== id && Math.abs(q.lat - lat) < 0.00012 && Math.abs(q.lng - lng) < 0.00012; })) lng += 0.0003;
+  var marker = L.marker([lat, lng], {icon: _cdPoint(col.bg, initiales(c.prenom, c.nom), 'i')}).addTo(_mapInstance);
   marker._clientId = id;
   marker._clientData = c;
   marker._isAffected = isAffected;
   marker._asgTruck = asgn[id]||null;
 
-  // Clic simple sur le marqueur = sélectionner/désélectionner
-  marker.on('click', function(){ _toggleClientSelection(id, c, marker); });
-
-  // Bouton "i" décalé à côté du marqueur pour voir les détails
-  var infoIcon = L.divIcon({
-    className: '',
-    html: '<div style="background:#546e7a;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.4);cursor:pointer;font-family:serif;font-style:italic;">i</div>',
-    iconSize: [26, 26],
-    iconAnchor: [-8, 30]
-  });
-  var infoMarker = L.marker([lat, lng], {icon: infoIcon, zIndexOffset: 500, interactive: true}).addTo(_mapInstance);
-  infoMarker.bindPopup(popupHtml, {maxWidth: 220});
-  // Stocker le marqueur info pour pouvoir le supprimer plus tard
-  marker._infoMarker = infoMarker;
+  // 30/12/2026 — toucher = voir ce qu'il a (la fiche en bas) ; un client pas encore placé est aussi sélectionné.
+  marker.on('click', function(){ _cdTouche(id, c, marker); });
 
   _mapMarkers[id] = marker;
 }
@@ -11914,11 +11871,7 @@ function _redessinerTraceCamion(truckKey){
   truck.clients.forEach(function(id, i){
     var m = _mapMarkers[id];
     if(!m) return;
-    var icon = L.divIcon({
-      className:'',
-      html:'<div style="background:'+tc.color+';color:#fff;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.4);font-family:sans-serif;">'+(i+1)+'</div>',
-      iconSize:[36,36], iconAnchor:[18,18]
-    });
+    var icon = _cdPoint(tc.color, i+1, 'n');
     m.setIcon(icon);
     m._isAffected = true;
   });
@@ -11957,12 +11910,7 @@ function _updateMarkerIcon(id, marker, selected){
   var trks = getTrucks();
   var col = selected ? {bg:'#e65100',border:'#fff'} : _getCouleurMarqueur(id, isAffected, asgn, trks);
   var label = selected ? (ordre + 1) + '' : initiales(marker._clientData.prenom, marker._clientData.nom);
-  var icon = L.divIcon({
-    className: '',
-    html: '<div style="background:'+col.bg+';color:#fff;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:'+(selected?'14':'11')+'px;font-weight:800;border:3px solid '+col.border+';box-shadow:0 2px 8px rgba(0,0,0,0.4);cursor:pointer;font-family:sans-serif;">'+label+'</div>',
-    iconSize: [36, 36],
-    iconAnchor: [18, 18]
-  });
+  var icon = _cdPoint(selected ? '#1a1a2e' : col.bg, label, selected ? 's' : 'i');
   marker.setIcon(icon);
 }
 
@@ -11971,23 +11919,7 @@ function _updateNumeros(){
   _mapSelection.forEach(function(s, i){
     var marker = _mapMarkers[s.id];
     if(!marker) return;
-    var icon = L.divIcon({
-      className: '',
-      html: '<div style="'+
-        'background:#e65100;'+
-        'color:#fff;'+
-        'border-radius:50%;'+
-        'width:36px;height:36px;'+
-        'display:flex;align-items:center;justify-content:center;'+
-        'font-size:14px;font-weight:800;'+
-        'border:3px solid #fff;'+
-        'box-shadow:0 2px 8px rgba(0,0,0,0.4);'+
-        'cursor:pointer;'+
-        'font-family:sans-serif;'+
-        '">'+(i+1)+'</div>',
-      iconSize: [36, 36],
-      iconAnchor: [18, 18]
-    });
+    var icon = _cdPoint('#1a1a2e', i+1, 's');
     marker.setIcon(icon);
   });
 }
@@ -12028,7 +11960,7 @@ function _calculerRouteReelle(){
   if(coords.length < 2) return;
 
   var el = document.getElementById('carte-distance');
-  if(el) el.textContent = '📏 calcul de l\'itinéraire…';
+  if(el) el.textContent = '· …';
 
   fetch('https://api.openrouteservice.org/v2/directions/driving-car/geojson', {
     method : 'POST',
@@ -12046,7 +11978,7 @@ function _calculerRouteReelle(){
     var km   = (Math.round(sum.distance / 100) / 10).toFixed(1).replace('.', ',');
     var mins = Math.round(sum.duration / 60);
     var d = document.getElementById('carte-distance');
-    if(d) d.textContent = '📏 ' + km + ' km · ⏱ ' + mins + ' min · par la route';
+    if(d) d.textContent = '· ' + km + ' km · ' + mins + ' min';
 
     // Le tracé suit désormais les routes, en trait plein.
     var g = f.geometry && f.geometry.coordinates;
@@ -12074,7 +12006,7 @@ function _routeEchouee(raison){
   }
   var km = Math.round(totalDist/1000*1.3);
   var el = document.getElementById('carte-distance');
-  if(el) el.textContent = '📏 ~' + km + ' km · ⏱ ~' + Math.round(km*2.2) + ' min · à vol d\'oiseau';
+  if(el) el.textContent = '· ~' + km + ' km';
 }
 
 function _updateSelectionUI(){
@@ -12093,63 +12025,128 @@ function _updateSelectionUI(){
     }
   }
 
-  zone.innerHTML = '';
-
-  if(_mapSelection.length === 0){
-    var empty = document.createElement('span');
-    empty.style.cssText = 'font-size:12px;color:#aaa;font-style:italic;';
-    empty.textContent = 'Aucun client sélectionné';
-    zone.appendChild(empty);
-    return;
-  }
-
-  // Distance : estimation immédiate à vol d'oiseau, puis — si une clé de
-  // routage est configurée — la vraie distance par la route (v3.62.0).
-  if(_mapSelection.length > 1){
+  var n = _mapSelection.length, h = '';
+  if(_cdFocus && !_mapMarkers[_cdFocus]) _cdFocus = null;
+  if(n){
     var totalDist = 0;
-    for(var i=0;i<_mapSelection.length-1;i++){
-      var mA = _mapMarkers[_mapSelection[i].id];
-      var mB = _mapMarkers[_mapSelection[i+1].id];
+    for(var i=0;i<n-1;i++){
+      var mA = _mapMarkers[_mapSelection[i].id], mB = _mapMarkers[_mapSelection[i+1].id];
       if(mA && mB) totalDist += mA.getLatLng().distanceTo(mB.getLatLng());
     }
     var km = Math.round(totalDist/1000*1.3);
-    var mins = Math.round(km*2.2);
-    var dist = document.createElement('div');
-    dist.id = 'carte-distance';
-    dist.style.cssText = 'font-size:11px;color:#e65100;font-weight:700;margin-bottom:6px;width:100%;';
-    dist.textContent = '📏 ~'+km+' km · ⏱ ~'+mins+' min · à vol d\'oiseau';
-    zone.appendChild(dist);
-    _demanderRouteReelle();
+    h += '<div class="cd-nb"><b>' + n + ' client' + (n>1?'s':'') + ' s\u00e9lectionn\u00e9' + (n>1?'s':'') + (n>1 ? ' <span id="carte-distance">\u00b7 ~' + km + ' km</span>' : '') + '</b><u onclick="_resetCarteSelection()">Effacer</u></div>';
   }
-
-  // Pills clients sélectionnés
-  var wrap = document.createElement('div');
-  wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:5px;align-items:center;';
-
-  _mapSelection.forEach(function(s, i){
-    var pill = document.createElement('span');
-    pill.style.cssText = 'background:#e65100;color:#fff;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:4px;';
-    var txt = document.createTextNode((i+1)+'. '+s.data.name+' ');
-    pill.appendChild(txt);
-    var x = document.createElement('span');
-    x.textContent = '✕';
-    x.style.cssText = 'cursor:pointer;opacity:0.8;';
-    (function(sid){ x.onclick = function(){ _retirerSelection(sid); }; })(s.id);
-    pill.appendChild(x);
-    wrap.appendChild(pill);
-  });
-
-  // Bouton annuler dernier
-  var btnUndo = document.createElement('span');
-  btnUndo.textContent = '↩️';
-  btnUndo.title = 'Annuler dernier';
-  btnUndo.style.cssText = 'background:#856404;color:#fff;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;';
-  btnUndo.onclick = _annulerDernierClic;
-  wrap.appendChild(btnUndo);
-
-  zone.appendChild(wrap);
+  if(_cdFocus) h += _cdFicheHtml(_cdFocus);
+  else if(!n) h += '<div class="cd-vide">Touche les clients \u00e0 mettre dans un camion.</div>';
+  zone.innerHTML = h;
+  if(n > 1) _demanderRouteReelle();
+  var ba = document.getElementById('carte-btn-affecter');
+  if(ba){ ba.textContent = n > 1 ? 'Affecter les ' + n : 'Affecter'; ba.style.opacity = n ? '1' : '.45'; }
+  _cdAnneau(); _cdRecadrer(_cdFocus);
 }
 
+// ===== 30/12/2026 — carte lisible à 30-40 clients (Cobey : « faire ses camions, c'est un peu compliqué », « le i, c'était pour
+// que quand on clique on ait facilement la vue sur quel client et qu'est-ce qu'il a », « code-le avec les initiales au zoom »).
+// Petits points, plus de rond « i » : toucher un point affiche la fiche en bas. Le mode Auto est dans camions-auto.js.
+var _cdFocus = null, _cdGeoFini = false;
+// type : 'i' = initiales (visibles seulement zoomé), 'n' = numéro d'ordre, 's' = sélectionné
+function _cdPoint(bg, label, type){
+  return L.divIcon({ className:'', iconSize:[36,36], iconAnchor:[18,18],
+    html:'<div class="cd-pt ' + (type||'i') + '" style="background:' + bg + ';">' + _esc(String(label)) + '</div>' });
+}
+function _cdStyle(){
+  if(document.getElementById('cd-style')) return;
+  var st = document.createElement('style'); st.id = 'cd-style';
+  st.textContent = '.cd-pt{box-sizing:border-box;width:20px;height:20px;margin:8px;border-radius:50%;border:2.5px solid #fff;color:#fff;display:flex;align-items:center;justify-content:center;font:800 11px/1 sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.4);cursor:pointer}'
+    + '.cd-pt.i{font-size:0}.cd-pt.n,.cd-pt.s,.cd-pt.cd-fut{width:24px;height:24px;margin:6px;border-width:2px;font-size:11px}'
+    + '.cd-zoom .cd-pt{width:34px;height:34px;margin:1px;font-size:12px}.cd-zoom .cd-pt.cd-fut{font-size:17px}'
+    + '.cd-pt.s,.cd-pt.f{box-shadow:0 0 0 3px #fff,0 0 0 6px #1a1a2e}'
+    + '.cd-borne{box-sizing:border-box;width:28px;height:28px;border-radius:8px;border:2.5px solid #fff;display:flex;align-items:center;justify-content:center;font-size:13px;box-shadow:0 1px 5px rgba(0,0,0,.4)}'
+    + '.cd-seg{display:flex;gap:0;margin:8px 12px;padding:3px;background:#e6e9f0;border-radius:12px;flex-shrink:0}.cd-seg:empty{display:none}'
+    + '.cd-seg button{flex:1;border:0;background:none;padding:9px;border-radius:9px;font:700 14px var(--font);color:#667;cursor:pointer}.cd-seg button.on{background:#fff;color:#1a1a2e;box-shadow:0 1px 4px rgba(0,0,0,.18)}'
+    + '.cd-bas{background:#fff;color:#1a1a2e;border-top:1px solid #e0e0e0;padding:10px 12px max(12px,env(safe-area-inset-bottom));flex-shrink:0;max-height:52vh;overflow-y:auto;font-family:var(--font)}'
+    + '.cd-r{display:flex;gap:8px;margin-top:8px}.cd-r select{flex:2;min-width:0;padding:11px 10px;border:1.5px solid #c9cfdd;border-radius:10px;font:700 14px var(--font);background:#fff;color:#1a1a2e}'
+    + '.cd-b{flex:1;min-width:0;padding:11px 8px;border:0;border-radius:10px;background:#eceff5;color:#1a1a2e;font:700 13px var(--font);text-align:center;text-decoration:none;cursor:pointer}.cd-b.v{background:#00853F;color:#fff}'
+    + '.cd-vide{font-size:13px;color:#667;padding:4px 0}.cd-nb{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-bottom:8px}.cd-nb span{font-weight:600;color:#667}.cd-nb u{color:#c62828;font-weight:700;font-size:13px;padding:6px 0 6px 14px;cursor:pointer}'
+    + '.cd-fi{background:#f4f6fa;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45}.cd-fi .t{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.cd-fi .t b{font-size:16px}.cd-fi .t span{color:#667;font-size:13px;text-align:right}.cd-fi .cd-b{background:#dfe4ee;padding:9px 8px}';
+  document.head.appendChild(st);
+}
+// Le camion d'un point : colis (collecte) ou fût (livraison du jour, departs.js)
+function _cdCamionDe(id){
+  var f = window._depCdInfo ? window._depCdInfo(id) : null;
+  return f ? (f.k || null) : (getAssigned()[id] || null);
+}
+function _cdTouche(id, c, marker){
+  if(window._cdAutoActif && window._cdAutoActif()) return;
+  var sel = function(){ return _mapSelection.some(function(s){ return s.id === id; }); };
+  if(!sel() && _cdCamionDe(id)){ _cdFocus = (_cdFocus === id) ? null : id; _updateSelectionUI(); return; }   // déjà placé : on regarde seulement
+  _cdFocus = sel() ? null : id;
+  _toggleClientSelection(id, c, marker);
+  if(!sel()){ var d = _mapSelection[_mapSelection.length - 1]; _cdFocus = d ? d.id : null; _updateSelectionUI(); }
+}
+function _cdSortir(id){
+  var m = _mapMarkers[id]; if(!m) return;
+  _toggleClientSelection(id, m._clientData, m);   // le sort du camion et le met en sélection
+}
+// La fiche rapide d'un client. plus : lignes ajoutées (mode Auto).
+function _cdFicheHtml(id, plus, sansBouton){
+  var m = _mapMarkers[id]; if(!m) return '';
+  var f = window._depCdInfo ? window._depCdInfo(id) : null, c = f ? m._clientData : (getClients()[id] || m._clientData), q = _esc(String(id)).replace(/'/g, '');
+  var k = _cdCamionDe(id), tk = k ? getTrucks()[k] : null, l = '';
+  if(f) l += '<div>\ud83d\udee2\ufe0f ' + (f.x.nb||1) + ' f\u00fbt' + ((f.x.nb||1)>1?'s':'') + ' \u00e0 livrer' + (f.x.ramadan ? ' \u00b7 Ramadan' : '') + '</div>';
+  else {
+    l += '<div>\ud83d\udce6 ' + (_esc(c.colis||'') || 'Colis pas encore not\u00e9') + '</div>';
+    var p = {total:parseFloat(c.prix)||0, reste:parseFloat(c.prix)||0}; try{ if(window.depCalculerPaiement) p = window.depCalculerPaiement(c); }catch(e){}
+    l += '<div>\ud83d\udcb6 ' + (p.total > 0 ? p.total + ' \u20ac \u00b7 ' + (p.reste > 0 ? '<b style="color:#c62828;">reste ' + p.reste + ' \u20ac</b>' : '<b style="color:#00853F;">pay\u00e9</b>') : 'Prix pas encore not\u00e9') + '</div>';
+    var note = String(c.note || c.infos || '').trim(); if(note) l += '<div>\ud83d\udcdd ' + _esc(note) + '</div>';
+  }
+  if(c.adresse) l += '<div style="color:#667;font-size:13px;">\ud83d\udccd ' + _esc(c.adresse) + '</div>';
+  if(plus) l += plus;
+  else if(tk){ var h = f ? '' : ((tk.hours||{})[id]||''); l += '<div>\ud83d\ude9b ' + _esc(tk.name||k) + (h ? ' \u00b7 ' + _esc(h) : '') + '</div>'; }
+  var tel = String((f ? f.x.tel : c.tel) || '').replace(/[^+\d]/g, '');
+  return '<div class="cd-fi"><div class="t"><b>' + _esc(c.name||'Client') + '</b><span>' + _esc(((c.cp||'') + ' ' + (c.ville||'')).trim()) + '</span></div>' + l
+    + '<div class="cd-r">' + (tel ? '<a class="cd-b" href="tel:' + tel + '">\ud83d\udcde Appeler</a>' : '')
+    + (!f || k ? '<button type="button" class="cd-b" onclick="_cdOuvrirFiche(\'' + q + '\')">\ud83d\udcc4 Voir la fiche</button>' : '')
+    + (k && !sansBouton ? '<button type="button" class="cd-b" onclick="_cdSortir(\'' + q + '\')">Sortir du camion</button>' : '') + '</div></div>';
+}
+function _cdOuvrirFiche(id){
+  var f = window._depCdInfo ? window._depCdInfo(id) : null;
+  var k = f && f.k;
+  fermerCarteDispatch();
+  if(f){ if(k && window.depTourneeFiche) window.depTourneeFiche(k, String(id).slice(2)); return; }
+  openClientFiche(id, 's-collecte');
+}
+// Anneau noir autour du client dont on lit la fiche
+function _cdAnneau(){
+  Object.keys(_mapMarkers).forEach(function(id){
+    var m = _mapMarkers[id], el = m && m._icon && m._icon.firstElementChild; if(!el) return;
+    var on = id === _cdFocus; el.classList.toggle('f', on);
+    m.setZIndexOffset(on || el.classList.contains('s') ? 900 : 0);
+  });
+}
+// La zone du bas change de hauteur : la carte se remet à la taille, et le client touché reste visible.
+function _cdRecadrer(id){
+  if(!_mapInstance) return;
+  requestAnimationFrame(function(){
+    if(!_mapInstance) return;
+    try{ _mapInstance.invalidateSize({pan:false}); var m = id && _mapMarkers[id]; if(m) _mapInstance.panInside(m.getLatLng(), {padding:[45,45]}); }catch(e){}
+  });
+}
+// Filtres et liste des camions (ouverture, camion créé par le mode Auto, annulation)
+function _cdMajCamions(){
+  var trks = getTrucks(), sel = document.getElementById('carte-camion-select'), fl = document.getElementById('carte-filtres');
+  if(sel){ var v = sel.value; sel.innerHTML = '<option value="">Choisir un camion</option>' + Object.keys(trks).map(function(k){ return '<option value="' + _esc(k) + '">' + _esc(trks[k].name) + '</option>'; }).join(''); if(trks[v]) sel.value = v; }
+  if(!fl) return;
+  fl.innerHTML = '';
+  var chip = function(id, txt, coul, val){
+    var b = document.createElement('span'); b.id = 'filtre-' + id; b.textContent = txt;
+    b.style.cssText = 'border-radius:20px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;color:#fff;margin:2px;display:inline-block;background:' + coul + ';';
+    b.onclick = function(){ _filtrerCarte(val); }; fl.appendChild(b);
+  };
+  chip('tous', 'Tous', '#0d47a1', null);
+  Object.keys(trks).forEach(function(k){ chip(k, trks[k].name, getTc(k).color, k); });
+  chip('none', 'Non affect\u00e9s', '#c0392b', 'none');
+}
 
 function _annulerDernierClic(){
   if(_mapSelection.length === 0) return;
@@ -12176,7 +12173,7 @@ function _resetCarteSelection(){
   // Copier la sélection avant de la vider
   var oldSelection = _mapSelection.slice();
   // Vider la sélection EN PREMIER pour que _updateMarkerIcon ne les trouve plus
-  _mapSelection = [];
+  _mapSelection = []; _cdFocus = null;
   // Maintenant remettre chaque marqueur à sa vraie couleur
   oldSelection.forEach(function(s){
     var marker = _mapMarkers[s.id];
@@ -12184,12 +12181,7 @@ function _resetCarteSelection(){
       marker._isAffected = !!asgn[s.id];
       var col = _getCouleurMarqueur(s.id, marker._isAffected, asgn, trks);
       var label = initiales(marker._clientData.prenom, marker._clientData.nom);
-      var icon = L.divIcon({
-        className: '',
-        html: '<div style="background:'+col.bg+';color:#fff;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:3px solid '+col.border+';box-shadow:0 2px 8px rgba(0,0,0,0.4);cursor:pointer;font-family:sans-serif;">'+label+'</div>',
-        iconSize: [36, 36],
-        iconAnchor: [18, 18]
-      });
+      var icon = _cdPoint(col.bg, label, 'i');
       marker.setIcon(icon);
     }
   });
@@ -12290,11 +12282,7 @@ function validerCarteSelection(){
       truck.clients.forEach(function(id, i){
         var m = _mapMarkers[id];
         if(!m) return;
-        var icon = L.divIcon({
-          className:'',
-          html:'<div style="background:'+tc2.color+';color:#fff;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.4);font-family:sans-serif;">'+(i+1)+'</div>',
-          iconSize:[36,36], iconAnchor:[18,18]
-        });
+        var icon = _cdPoint(tc2.color, i+1, 'n');
         m.setIcon(icon);
         m._isAffected = true;
       });
@@ -12306,11 +12294,11 @@ function validerCarteSelection(){
     var marker = _mapMarkers[s.id];
     if(marker) marker._isAffected = true;
   });
-  _mapSelection = [];
+  _mapSelection = []; _cdFocus = null;
   _updateSelectionUI();
 
   // Rafraîchir le sélecteur
-  var truckOptions = '<option value="">-- Choisir un camion --</option>';
+  var truckOptions = '<option value="">Choisir un camion</option>';
   Object.keys(trks).forEach(function(k){
     truckOptions += '<option value="'+k+'">'+trks[k].name+'</option>';
   });
@@ -12352,7 +12340,7 @@ function fermerCarteDispatch(){
   _mapPolylines = {};
   if(_mapInstance){ try{_mapInstance.remove();}catch(e){} _mapInstance = null; }
   _mapMarkers = {};
-  _mapSelection = [];
+  _mapSelection = []; _cdFocus = null;
   renderDispatchTab();
 }
 
@@ -16692,6 +16680,7 @@ setTimeout(function(){
      departs.js bump AUSSI APP_VERSION, même si dct-app.html lui-même ne
      change pas d'une ligne — sinon ce fichier ne se retélécharge pas. -->
 <script>document.write('<script src="departs.js?v=' + encodeURIComponent(APP_VERSION) + '"><\/script>');</script>
+<script>document.write('<script src="camions-auto.js?v=' + encodeURIComponent(APP_VERSION) + '"><\/script>');</script>
 <script>document.write('<script src="look.js?v=' + encodeURIComponent(APP_VERSION) + '"><\/script>');</script>
 <script>document.write('<script src="photos.js?v=' + encodeURIComponent(APP_VERSION) + '"><\/script>');</script>
 <script>document.write('<script src="bandeau.js?v=' + encodeURIComponent(APP_VERSION) + '"><\/script>');</script>
