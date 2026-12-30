@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.220';
+var DEP_VERSION = 'v2.22.221';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -25843,7 +25843,7 @@ window._depAuteursRamadan = function(){
     var p = ''; try{ p = window._ramadanInscritPar(c.tel, c.tel2) || ''; }catch(e){}
     if(!p || p === c.by) return;
     c.by = p;
-    if(!_depAuteursFaits[chemin]){ _depAuteursFaits[chemin] = 1; maj[chemin + '/by'] = p; }
+    if(!_depAuteursFaits[chemin]){ _depAuteursFaits[chemin] = 1; maj[chemin] = p; }
   };
   try{
     [window.clientsParCollecte, window.clientsLiv].forEach(function(tout){
@@ -25851,7 +25851,10 @@ window._depAuteursRamadan = function(){
     });
     var dp = window.depotClients || {}; Object.keys(dp).forEach(function(k){ voir(dp[k], 'dct_depot/' + k); });
   }catch(e){}
-  if(Object.keys(maj).length && window.db && window.currentUser){ try{ window._lastWriteTime = Date.now(); db.ref().update(maj).catch(function(){}); }catch(e){} }
+  // 30/12/2026 : la fiche est relue dans la base avant : écrire « by » sur une fiche supprimée la recréait, vide.
+  if(window.db && window.currentUser) Object.keys(maj).forEach(function(chemin){
+    try{ db.ref(chemin).once('value').then(function(sn){ var b = sn && sn.val(); if(!b || !b.ramadan || b.by === maj[chemin]) return; window._lastWriteTime = Date.now(); return db.ref(chemin).update({ by: maj[chemin] }); }).catch(function(){}); }catch(e){}
+  });
 };
 window._depSeparerLivraisons = function(){
   // 25/12/2026 — Cobey (Mme Fall, « Fiche introuvable, réessayez ») : une fiche passée d'une livraison à une collecte gardait son
@@ -26134,14 +26137,14 @@ window._depRetirerFichesDesiste = function(tel, quand){
     if(!_depFicheRamadanSeule(x.c)){ out.gardes.push(x.c.name || 'Client'); return; }
     var L = _depColFuts(x.lid) || {};
     try{ window._depCorbeille('clientCol', x.lid + '_' + x.cid, { titre: x.c.name || 'Client', sous: 'Fût Ramadan · désistement (' + (x.lid === DEP_LIV_ATTENTE ? 'À placer' : 'livraison du ' + (L.date || '')) + ')',
-      departId: x.c.departId || '', ecritures: [{ p: 'dct/clients/' + x.lid + '/' + x.cid, v: x.c }] }); }catch(e){}
+      departId: x.c.departId || '', ecritures: [{ p: 'dct/clients/' + x.lid + '/' + x.cid, v: x.c }], apres: ['dct_supprimes/' + x.lid + '/' + x.cid] }); }catch(e){}
     _depRetirerDuCamionLiv(x.lid, x.cid);
     delete window.clientsLiv[x.lid][x.cid];
     touchees[x.lid] = 1; out.n++;
   });
   window._lastWriteTime = Date.now();
   // la fiche est effacée directement (pas seulement par comparaison avec la dernière copie reçue de la base)
-  var efface = {}; l.forEach(function(x){ if(!(window.clientsLiv[x.lid] || {})[x.cid]){ efface['dct/clients/' + x.lid + '/' + x.cid] = null; efface['dct/dispatch/' + x.lid + '/assigned/' + x.cid] = null; } });
+  var efface = {}; l.forEach(function(x){ if(!(window.clientsLiv[x.lid] || {})[x.cid]){ efface['dct/clients/' + x.lid + '/' + x.cid] = null; efface['dct/dispatch/' + x.lid + '/assigned/' + x.cid] = null; efface['dct_supprimes/' + x.lid + '/' + x.cid] = true; } });
   try{ if(Object.keys(efface).length) db.ref().update(efface).catch(function(e){ toast('❌ Échec : ' + ((e && e.message) || 'écriture refusée')); }); }catch(e){ console.error('fûts: désistement', e); }
   Object.keys(touchees).forEach(function(lid){ try{ _depEcrireLivraison(lid); }catch(e){ console.error('fûts: désistement', e); } });
   if(out.n){ try{ depActivite('&#128465;&#65039;', 'a retir&eacute; ' + out.n + ' fiche' + (out.n > 1 ? 's' : '') + ' f&ucirc;t Ramadan (d&eacute;sistement) : le f&ucirc;t redevient libre'); }catch(e){} }
@@ -26150,33 +26153,68 @@ window._depRetirerFichesDesiste = function(tel, quand){
 };
 /* Rattrapage (17/12/2026, une fois par ouverture, téléphones qui ont la case Fûts) : les fiches Ramadan des livraisons de fûts créées avant
    la ligne automatique « Fut 270 L » à 130 € la reçoivent (seulement s'il en manque ; rien n'est retiré). */
-var _depRattrapageTransportFait = false;
+/* 30/12/2026 — Cobey : « je vois cette notification en me connectant mais je n'ai même pas fait cette action ». À l'ouverture, un téléphone
+   travaille d'abord sur sa vieille copie : ce rattrapage y a trouvé 3 fiches supprimées le 17/12 (désistements) et, en écrivant quelques champs,
+   les a recréées dans la base sans nom ni téléphone. Règle : une correction automatique relit TOUJOURS la fiche dans la base avant d'écrire ;
+   si elle n'y est plus, rien n'est écrit et la vieille copie est jetée. Et elle est notée « Correction automatique », pas au nom de la personne. */
+function _depActiviteAuto(emoji, texte){
+  try{
+    if(!window.db || !window.firebaseReady) return;
+    var now = new Date();
+    db.ref('activite_items').push({ ts: Date.now(), emoji: emoji, bg: '#eceff5', text: '<strong style="color:#555">Correction automatique</strong> : ' + texte,
+      timeLabel: now.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'}) + ' à ' + now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}) });
+  }catch(e){}
+}
+// Une fiche sans nom, ni téléphone, ni adresse, ni date de création, ni paiement n'est pas un client : c'est un reste d'écriture partielle.
+function _depFicheVide(c){
+  return !!c && typeof c === 'object' && !c.name && !c.nom && !c.prenom && !c.tel && !c.tel2 && !c.adresse && !c.creeLe
+    && !(c.versements && Object.keys(c.versements).length) && !(c.versementsLivraison && Object.keys(c.versementsLivraison).length);
+}
+var _depRattrapageEnCours = {};
 window._depRattrapageTransportRamadan = function(){
   // Refait à chaque passage (toutes les 4 s) : si un téléphone pas à jour a effacé la ligne, elle revient. Une fiche marquée
   // envoiRamadan (ligne déjà ajoutée une fois) n'est plus touchée : si quelqu'un retire la ligne exprès, elle ne revient pas.
   if(!window.db || !window.firebaseReady || !_depPeutCase('futs')) return;
   var cl = window.clientsLiv || {}; if(!Object.keys(cl).length) return;
   if(Date.now() - (window._lastWriteTime || 0) < 3000) return;   // pas pendant une écriture en cours
-  var u = window.currentUser || {}, noms = [];
   Object.keys(cl).forEach(function(lid){
     var m = cl[lid] || {};
     Object.keys(m).forEach(function(cid){
-      var c = m[cid]; if(!c || !c.ramadan || c.envoiRamadan) return;
-      var avant = _depLignesColis(c), apres = _depAvecTransportRamadan(avant);
-      if(apres.length === avant.length) return;
-      // la description (colis) est mise à jour AVANT : sinon _depLignesColis la juge plus récente que le détail et retire la ligne (bug du 17/12, v3.99.529-530)
-      var trR = _depColisTransportes(null, apres);
-      c.colisDetail = apres; c.colis = trR.colis; c.nbColis = trR.nb; c.prix = depArrondi2(apres.reduce(function(t, l){ return t + (l.total || 0); }, 0)); c.envoiRamadan = true;
-      var hist = Array.isArray(c.hist) ? c.hist.slice() : [];
-      hist.push({ q: u.name || u.id || '', a: 'a ajout&eacute; l\'envoi du f&ucirc;t rempli (Fut 270 L &middot; 130 &euro;, Offre Ramadan)', ts: Date.now(), type: 'modif' });
-      c.hist = hist;
-      _depEcrireClient({ collecteId: lid, clientId: cid }, { colisDetail: c.colisDetail, prix: c.prix, colis: c.colis, nbColis: c.nbColis, hist: hist, envoiRamadan: true });
-      // ce téléphone note la fiche comme « reçue » : il ne la renverra pas comme une modification à lui
-      try{ var bs = window._baseSync; if(bs && bs.clients && bs.clients[lid]){ var o = JSON.parse(bs.clients[lid]) || {}; o[cid] = JSON.parse(JSON.stringify(c)); bs.clients[lid] = JSON.stringify(o); } }catch(e){}
-      noms.push(c.name || 'Client');
+      var c = m[cid], cle = lid + '/' + cid; if(!c || _depRattrapageEnCours[cle]) return;
+      var vide = _depFicheVide(c);
+      if(!vide && (!c.ramadan || c.envoiRamadan || _depAvecTransportRamadan(_depLignesColis(c)).length === _depLignesColis(c).length)) return;
+      _depRattrapageEnCours[cle] = 1;
+      db.ref('dct/clients/' + cle).once('value').then(function(sn){
+        var b = sn && sn.val(), ici = (window.clientsLiv || {})[lid];
+        if(!b || _depFicheVide(b)){
+          if(!b && c.creeLe && Date.now() - c.creeLe < 120000){ delete _depRattrapageEnCours[cle]; return; }   // vient d'être créée ici : son écriture est peut-être en route
+          if(ici) delete ici[cid];
+          var dl = window.dispatchLiv && window.dispatchLiv[lid]; if(dl && dl.assigned) delete dl.assigned[cid];
+          try{ var bs0 = window._baseSync; if(bs0 && bs0.clients && bs0.clients[lid]){ var o0 = JSON.parse(bs0.clients[lid]) || {}; delete o0[cid]; bs0.clients[lid] = JSON.stringify(o0); } }catch(e){}
+          if(b){   // reste sans nom dans la base : retiré, et marqué supprimé pour qu'aucun téléphone ne le renvoie
+            var mj = {}; mj['dct/clients/' + cle] = null; mj['dct/dispatch/' + lid + '/assigned/' + cid] = null; mj['dct_supprimes/' + cle] = true;
+            window._lastWriteTime = Date.now();
+            db.ref().update(mj).catch(function(e){ console.error('fûts: fiche vide', e); });
+          }
+          try{ var sc = document.querySelector('.screen.active'); if(sc && sc.id === 's-dep-futs') depRenderFuts(); }catch(e){}
+          return;
+        }
+        if(!b.ramadan || b.envoiRamadan) return;   // déjà fait, ou ce n'est plus une fiche Ramadan
+        var avant = _depLignesColis(b), apres = _depAvecTransportRamadan(avant); if(apres.length === avant.length) return;
+        // la description (colis) est mise à jour AVANT : sinon _depLignesColis la juge plus récente que le détail et retire la ligne (bug du 17/12, v3.99.529-530)
+        var trR = _depColisTransportes(null, apres), hist = Array.isArray(b.hist) ? b.hist.slice() : [];
+        hist.push({ q: 'Correction automatique', a: 'a ajout&eacute; l\'envoi du f&ucirc;t rempli (Fut 270 L &middot; 130 &euro;, Offre Ramadan)', ts: Date.now(), type: 'modif' });
+        var ch = { colisDetail: apres, colis: trR.colis, nbColis: trR.nb, prix: depArrondi2(apres.reduce(function(t, l){ return t + (l.total || 0); }, 0)), hist: hist, envoiRamadan: true };
+        window._lastWriteTime = Date.now();
+        _depEcrireClient({ collecteId: lid, clientId: cid }, ch);
+        if(ici && ici[cid]) Object.assign(ici[cid], JSON.parse(JSON.stringify(ch)));
+        // ce téléphone note la fiche comme « reçue » : il ne la renverra pas comme une modification à lui
+        try{ var bs = window._baseSync; if(bs && bs.clients && bs.clients[lid]){ var o = JSON.parse(bs.clients[lid]) || {}; o[cid] = Object.assign({}, b, JSON.parse(JSON.stringify(ch))); bs.clients[lid] = JSON.stringify(o); } }catch(e){}
+        _depActiviteAuto('&#127769;', 'envoi du f&ucirc;t (130 &euro;) ajout&eacute; &agrave; la fiche Ramadan de ' + esc(b.name || 'Client'));
+      }).catch(function(e){ console.error('fûts: rattrapage envoi Ramadan', e); })
+        .then(function(){ setTimeout(function(){ delete _depRattrapageEnCours[cle]; }, 60000); });
     });
   });
-  if(noms.length){ window._lastWriteTime = Date.now(); try{ depActivite('&#127769;', 'a ajout&eacute; l\'envoi du f&ucirc;t (130 &euro;) aux fiches Ramadan : ' + esc(noms.join(', '))); }catch(e){} }
 };
 /* Rattrapage (une fois par ouverture, bureau seulement) : les désistements déjà faits avant ce correctif. On relit la Corbeille :
    un inscrit Ramadan retiré (désistement) qui n'est plus sur la liste mais garde une fiche non livrée, créée avant son désistement. */
@@ -31125,7 +31163,8 @@ window.depCorbRetablir = function(cle){
     return;
   }
   var maj = {}, n = 0;
-  (e.ecritures || []).forEach(function(w){ if(w && w.p && w.v != null){ maj[w.p] = w.v; n++; } });
+  (e.ecritures || []).forEach(function(w){ if(w && w.p && w.v != null){ maj[w.p] = w.v; n++;
+    var mS = /^dct\/clients\/(liv_[^\/]+\/[^\/]+)$/.exec(w.p); if(mS) maj['dct_supprimes/' + mS[1]] = null; } });   // 30/12/2026 : sinon la fiche rétablie serait aussitôt re-supprimée
   (e.apres || []).forEach(function(p){ maj[p] = null; });
   if(!n){ toast('Copie vide.'); return; }
   var existe = (e.type === 'clientFr' || e.type === 'clientDepot') && e.ecritures[0] && (function(){

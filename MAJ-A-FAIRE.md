@@ -8611,3 +8611,12 @@ Cobey : « on a beaucoup de clients, donc faire ses camions, c'est un peu compli
 - Mode Auto (camions-auto.js) : nombre de camions au choix, une couleur par camion, arrêts numérotés, heures à partir de 8h00 (30 min au moins entre deux clients, rien après 22h30), façon de faire d'Abdoulaye (de proche en proche d'Émerainville à Mitry-Mory). Toucher un client permet de le changer de camion. Brouillon : rien n'est écrit avant « Utiliser cette proposition » ; « Annuler » remet tout comme avant. Les clients déjà placés à la main gardent camion, ordre et heure. Si un collègue a modifié les camions entre-temps, nouvelle proposition au lieu d'écraser. Adresse introuvable : listée, à placer à la main.
 - Limites : distances à vol d'oiseau × 1,3, ni bouchons, ni place dans le camion, ni disponibilité des clients. Les fûts se placent en manuel. Pas d'Auto sur une collecte terminée ni sur une livraison de fûts.
 - Testé : calcul sur 8 vraies journées (aucun client perdu) ; écran avec 32 clients inventés (manuel, auto, retour, collègue, annuler, fiche, écriture) ; fûts mêlés aux colis. Balayage : PAGEERRORS [].
+
+## 30/12/2026 — v3.99.568 (DEP v2.22.221) : une fiche supprimée ne revient plus à cause d'une correction automatique
+Cobey : « je vois cette notification en me connectant mais j'ai même pas fait cette action » (activité « a ajouté l'envoi du fût (130 €) aux fiches Ramadan » à son nom), puis « ok ».
+- Cause : à l'ouverture, le téléphone travaille d'abord sur sa vieille copie. Le rattrapage du 17/12 (ligne « Fut 270 L » à 130 €) y a trouvé 3 fiches supprimées le 17/12 (désistements) et, en écrivant quelques champs, les a recréées dans « À placer », sans nom ni téléphone.
+- Le rattrapage (et la correction du champ « by ») relit la fiche dans la base avant d'écrire : absente = rien n'est écrit, la vieille copie est jetée.
+- Les fiches de livraison totalement vides (ni nom, ni téléphone, ni adresse, ni date de création, ni paiement) sont retirées automatiquement et marquées supprimées (`dct_supprimes`). Les originaux restent dans la Corbeille.
+- Un désistement marque aussi la fiche comme supprimée ; « Rétablir » dans la Corbeille enlève cette marque.
+- Activité et historique : « Correction automatique » au lieu du nom de la personne connectée.
+- Testé (base simulée) : vieille copie, fiches vides, vraie fiche, désistement puis rétablissement ; désistement et envoi Ramadan ; balayage PAGEERRORS [].
