@@ -8627,3 +8627,9 @@ Cobey : « il y a une 51e personne à qui on a livré un fût […] on a pris ce
 - Pas assez de fûts au total : message avec les deux stocks. S'il reste des fûts Ramadan, ils partent d'abord, sans question.
 - Inchangé : l'écran « vente de fût » ne mélange toujours pas Ramadan et 35 €.
 - Testé sur une copie des données (refus, accord, stock insuffisant, collecte, nouveau lot Ramadan) ; balayage PAGEERRORS [].
+
+## 31/12/2026 — v3.99.570 : Offre Ramadan, limite à 51 fûts
+Cobey : « l'offre est terminée, mais du coup, on a rajouté une 51e personne. Donc, autant la rajouter, non, pour que ce soit cohérent ».
+- `NB_FUTS` = 51 (ramadan.js) : 50 fûts du lot Ramadan + 1 fût classique. Les textes suivent ce nombre. Teranga le sait aussi.
+- Constat : la liste comptait 50 fûts, alors que 51 sont donnés : une personne a reçu son fût sans avoir été inscrite. À inscrire à la main par Cobey (→ 51 / 51).
+- Testé sur une copie de la liste : 50 / 51, puis 51 / 51 après inscription, sans deuxième fût à livrer ; le 52e va en liste d'attente. Balayage PAGEERRORS [].

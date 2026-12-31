@@ -11,7 +11,8 @@
    ═══════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
-  var K = 'dct_ramadan', NB_FUTS = 50;
+  var K = 'dct_ramadan', NB_FUTS = 51;   // 31/12/2026 — Cobey : « l'offre est terminée, mais on a rajouté une 51e personne, autant la rajouter pour que ce soit cohérent » (50 fûts Ramadan + 1 classique)
+ 
   var ETAPES = [
     { k: 'inscrit',   ico: '📝', lib: 'Inscrit · en attente du fût' },
     { k: 'fut_remis', ico: '🛢️', lib: 'Fût vide remis' },
@@ -239,7 +240,7 @@
     var cf = function(nc, nf){ return nc + ' client' + (nc > 1 ? 's' : '') + ' · ' + nf + ' fût' + (nf > 1 ? 's' : ''); };
     var h = '<div class="rm-tete"><div class="rm-lune">🌙</div><div><div class="rm-gros' + (n >= NB_FUTS ? ' plein' : '') + '">' + n + ' / ' + NB_FUTS + '</div><div class="rm-sous">fûts attribués · <b>' + (n >= NB_FUTS ? 'plus aucun fût libre' : 'il reste ' + (NB_FUTS - n) + ' fût' + (NB_FUTS - n > 1 ? 's' : '')) + '</b>' + (att ? ' · ' + att + ' en attente' : '') + '</div></div></div>'
       + '<div class="rm-barre"><span style="width:' + Math.round(n / NB_FUTS * 100) + '%"></span></div>'
-      + (n >= NB_FUTS ? '<div class="rm-plein">Les 50 fûts sont attribués. Les nouveaux inscrits vont en liste d’attente.</div>'
+      + (n >= NB_FUTS ? '<div class="rm-plein">Les ' + NB_FUTS + ' fûts sont attribués. Les nouveaux inscrits vont en liste d’attente.</div>'
           : att ? '<div class="rm-plein">Le 1er en attente veut plus de fûts qu’il n’en reste : réduis son nombre de fûts ou attends un désistement.</div>' : '')
       + '<div class="rm-2b"><button type="button" class="rm-nouveau" id="rm-nouveau">＋ Inscrire un client</button>'
       +   '<button type="button" class="rm-nouveau rm-carte-b" id="rm-carte">🗺️ Carte des livraisons</button></div>'
@@ -281,7 +282,7 @@
   function ouvrirInscription(){
     var p = places(), reste = (p.attente ? 0 : NB_FUTS - p.donnes);
     fenetre('<h2>🌙 Inscrire un client</h2>'
-      + (reste <= 0 ? '<div class="rm-alerte">' + (p.donnes >= NB_FUTS ? 'Les 50 fûts sont déjà attribués' : 'La liste d’attente est ouverte') + ' : ce client ira en liste d’attente.</div>' : '<div class="rm-aide">Il reste <b>' + reste + ' fût' + (reste > 1 ? 's' : '') + '</b> sur ' + NB_FUTS + '. Seul le numéro est obligatoire.</div>')
+      + (reste <= 0 ? '<div class="rm-alerte">' + (p.donnes >= NB_FUTS ? 'Les ' + NB_FUTS + ' fûts sont déjà attribués' : 'La liste d’attente est ouverte') + ' : ce client ira en liste d’attente.</div>' : '<div class="rm-aide">Il reste <b>' + reste + ' fût' + (reste > 1 ? 's' : '') + '</b> sur ' + NB_FUTS + '. Seul le numéro est obligatoire.</div>')
       + champ('rm-tel', 'Téléphone *', 'tel', 'ex. 06 12 34 56 78') + champ('rm-prenom', 'Prénom') + champ('rm-nom', 'Nom')
       + champ('rm-adresse', 'Adresse', 'text', 'ex. 4 allée des Lilas') + champ('rm-cp', 'Code postal', 'text', 'ex. 77184') + champ('rm-ville', 'Ville', 'text', 'ex. Émerainville')
       + champ('rm-nb', 'Nombre de fûts', 'number')
@@ -371,7 +372,7 @@
   function ouvrirNb(id){
     var r = data[id]; if(!r) return;
     fenetre('<h2>🛢️ Nombre de fûts · ' + esc(nomAff(r)) + '</h2>'
-      + '<div class="rm-aide">Combien de fûts Ramadan pour ce client ? Le compteur des 50 fûts se met à jour.</div>'
+      + '<div class="rm-aide">Combien de fûts Ramadan pour ce client ? Le compteur des ' + NB_FUTS + ' fûts se met à jour.</div>'
       + champ('rm-nb2', 'Nombre de fûts', 'number')
       + '<button type="button" class="rm-btn" id="rm-nb-ok">Enregistrer</button><button type="button" class="rm-btn g" id="rm-annul">Annuler</button>');
     var t = $('rm-nb2'); t.value = String(nbDe(r)); t.min = '1'; t.max = String(NB_FUTS); t.setAttribute('inputmode', 'numeric');
