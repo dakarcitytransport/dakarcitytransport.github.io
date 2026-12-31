@@ -11,7 +11,7 @@
    ═══════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
-  var K = 'dct_ramadan', NB_FUTS = 51;   // 31/12/2026 — Cobey : « l'offre est terminée, mais on a rajouté une 51e personne, autant la rajouter pour que ce soit cohérent » (50 fûts Ramadan + 1 classique)
+  var K = 'dct_ramadan', NB_FUTS = 50;
  
   var ETAPES = [
     { k: 'inscrit',   ico: '📝', lib: 'Inscrit · en attente du fût' },
@@ -56,6 +56,23 @@
       plein = true; att++; return { r: r, nb: nb, att: att };
     });
     out.donnes = cumul; out.attente = att; return out;
+  }
+  /* 31/12/2026 — Cobey : « mets plutôt 50. Calcule plutôt en nombre de fûts. Donc 51 fûts sur 50 ». Le compteur = fûts des inscrits + fûts de l'offre
+     réellement sortis pour quelqu'un qui n'est plus (ou pas) sur la liste (ex. désistement, mais sa fiche avec le fût offert existe encore).
+     Si cette fiche est supprimée, le compteur redescend tout seul. Ne sert qu'à l'affichage : la liste d'attente ne change pas. */
+  function horsListe(){
+    var out = { nb: 0, noms: [] };
+    try{
+      if(!window._ramadanCharge) return out;
+      var l = liste();
+      window._depFichesFuts().forEach(function(f){
+        var c = f.c || {}, nb = 0;
+        window._depLignesColis(c).forEach(function(x){ var t = String((x && x.nom) || ''); if(RE_ACHAT.test(t) && /ramadan/i.test(t)) nb += Math.max(1, parseInt(x.qte, 10) || 1); });
+        if(!nb || l.some(function(r){ return memeTel(c.tel, r.tel) || memeTel(c.tel2, r.tel); })) return;
+        out.nb += nb; out.noms.push(c.name || 'Client');
+      });
+    }catch(e){}
+    return out;
   }
   function placeDe(id){ var l = places(); for(var i = 0; i < l.length; i++){ if(l[i].r.id === id) return l[i]; } return null; }
   function placeTxt(x){ return !x ? '' : x.att ? 'Liste d’attente' : x.nb > 1 ? x.nb + ' fûts (n°' + x.de + '-' + x.a + ' / ' + NB_FUTS + ')' : 'Fût ' + x.a + ' / ' + NB_FUTS; }
@@ -179,7 +196,7 @@
   function majSous(){
     try{
       var el = $('dep-case-sub-ramadan'); if(!el) return;
-      var p = places(), n = p.donnes, att = p.attente;
+      var p = places(), n = p.donnes + horsListe().nb, att = p.attente;
       el.innerHTML = '<b' + (n >= NB_FUTS ? ' style="color:#C0392B;"' : '') + '>' + n + ' / ' + NB_FUTS + '</b> fûts offerts' + (att ? '<br>' + att + ' en attente' : '');
     }catch(e){}
   }
@@ -230,7 +247,7 @@
   var MOTS = ['Inscrit', 'Fût remis', 'Récupéré', 'Container'];
   var FILTRE_LIB = ['Inscrits · attendent leur fût', 'Fût vide remis', 'Fût rempli récupéré', 'Dans le container'];
   function pageHtml(){
-    var l = places(), n = l.donnes, att = l.attente;
+    var l = places(), hl = horsListe(), n = l.donnes + hl.nb, att = l.attente;
     // 17/12/2026 — Cobey : « le détail n'est pas très clair, je crois que c'est à cause des clients qui ont deux fûts » → clients ET fûts.
     var parEt = [0, 0, 0, 0], futsEt = [0, 0, 0, 0], futsTous = 0, futsAtt = 0, cat = {}, nCat = {}, fCat = {};
     l.forEach(function(x){ futsTous += x.nb; if(x.att){ futsAtt += x.nb; return; } var e = etapeDe(x.r); parEt[e]++; futsEt[e] += x.nb;
@@ -238,8 +255,8 @@
     // 24/12/2026 — Cobey : « une liste des fûts livrés, pour savoir où on en est » : où sont les fûts, en un coup d'œil (toucher = filtrer).
     var SUIVI = [['inscrit', 'À livrer'], ['chez', 'Chez le client'], ['prevu', 'Ramasse prévue'], ['recupere', 'Récupérés'], ['container', 'Dans le container']];
     var cf = function(nc, nf){ return nc + ' client' + (nc > 1 ? 's' : '') + ' · ' + nf + ' fût' + (nf > 1 ? 's' : ''); };
-    var h = '<div class="rm-tete"><div class="rm-lune">🌙</div><div><div class="rm-gros' + (n >= NB_FUTS ? ' plein' : '') + '">' + n + ' / ' + NB_FUTS + '</div><div class="rm-sous">fûts attribués · <b>' + (n >= NB_FUTS ? 'plus aucun fût libre' : 'il reste ' + (NB_FUTS - n) + ' fût' + (NB_FUTS - n > 1 ? 's' : '')) + '</b>' + (att ? ' · ' + att + ' en attente' : '') + '</div></div></div>'
-      + '<div class="rm-barre"><span style="width:' + Math.round(n / NB_FUTS * 100) + '%"></span></div>'
+    var h = '<div class="rm-tete"><div class="rm-lune">🌙</div><div><div class="rm-gros' + (n >= NB_FUTS ? ' plein' : '') + '">' + n + ' / ' + NB_FUTS + '</div><div class="rm-sous">fûts attribués · <b>' + (n >= NB_FUTS ? 'plus aucun fût libre' : 'il reste ' + (NB_FUTS - n) + ' fût' + (NB_FUTS - n > 1 ? 's' : '')) + '</b>' + (att ? ' · ' + att + ' en attente' : '') + (hl.nb ? '<br>dont ' + hl.nb + ' hors liste : ' + esc(hl.noms.join(', ')) : '') + '</div></div></div>'
+      + '<div class="rm-barre"><span style="width:' + Math.min(100, Math.round(n / NB_FUTS * 100)) + '%"></span></div>'
       + (n >= NB_FUTS ? '<div class="rm-plein">Les ' + NB_FUTS + ' fûts sont attribués. Les nouveaux inscrits vont en liste d’attente.</div>'
           : att ? '<div class="rm-plein">Le 1er en attente veut plus de fûts qu’il n’en reste : réduis son nombre de fûts ou attends un désistement.</div>' : '')
       + '<div class="rm-2b"><button type="button" class="rm-nouveau" id="rm-nouveau">＋ Inscrire un client</button>'

@@ -8633,3 +8633,9 @@ Cobey : « l'offre est terminée, mais du coup, on a rajouté une 51e personne. 
 - `NB_FUTS` = 51 (ramadan.js) : 50 fûts du lot Ramadan + 1 fût classique. Les textes suivent ce nombre. Teranga le sait aussi.
 - Constat : la liste comptait 50 fûts, alors que 51 sont donnés : une personne a reçu son fût sans avoir été inscrite. À inscrire à la main par Cobey (→ 51 / 51).
 - Testé sur une copie de la liste : 50 / 51, puis 51 / 51 après inscription, sans deuxième fût à livrer ; le 52e va en liste d'attente. Balayage PAGEERRORS [].
+
+## 31/12/2026 — v3.99.571 : Offre Ramadan, le compteur compte les fûts réellement sortis (51 / 50)
+Cobey : « Non, mets plutôt 50. Calcule plutôt en nombre de fûts. Donc 51 fûts sur 50 ».
+- La limite revient à 50. Le compteur (accueil et case Ramadan) = fûts des inscrits + fûts de l'offre sortis pour quelqu'un qui n'est plus sur la liste (« dont N hors liste : … »). Un client qui a 2 fûts compte pour 2.
+- Si la fiche hors liste est supprimée, le compteur redescend tout seul à 50 / 50. La liste d'attente ne change pas.
+- Testé sur une copie des données : 51 / 50, puis 50 / 50 sans la fiche hors liste ; balayage PAGEERRORS [].
