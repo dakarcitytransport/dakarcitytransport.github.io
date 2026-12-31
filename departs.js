@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.221';
+var DEP_VERSION = 'v2.22.222';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -26242,6 +26242,20 @@ function _depInscritsSansFiche(){
   try{ return (typeof window._ramadanALivrer === 'function' ? window._ramadanALivrer() : []).filter(function(x){ return x && x.id && !x.fiche; }); }catch(e){ return []; }
 }
 window._depInscritsSansFiche = _depInscritsSansFiche;
+/* 31/12/2026 — Cobey : « à la base il y avait 50 clients Ramadan, il y a une 51e personne […] on a pris ce fût dans les fûts classiques […] est-ce que c'est
+   possible de transformer ce fût classique en offre Ramadan ? Parce que là, on est bloqué ». Quand il n'y a plus assez de fûts Ramadan, on propose de compléter avec les
+   fûts classiques : l'offre reste la même (fût à 0 €, envoi à 130 €), seul le lot noté sur la fiche (futLots) est classique → c'est ce stock-là qui baisse.
+   Retourne les lots à utiliser (Ramadan d'abord), ou null si refusé / plus rien en stock (message déjà affiché). */
+function _depLotsPourOffre(besoin){
+  var tous = _depLotsFuts().filter(function(l){ return l.restants > 0; }), som = function(t, l){ return t + l.restants; };
+  var rm = tous.filter(_depLotRamadan), cl = tous.filter(function(l){ return !_depLotRamadan(l); });
+  var dR = rm.reduce(som, 0), dC = cl.reduce(som, 0), manque = besoin - dR, s = function(n){ return n > 1 ? 's' : ''; };
+  if(manque <= 0) return rm;
+  if(manque > dC){ toast('⛔ Pas assez de fûts : ' + besoin + ' à donner, il reste ' + dR + ' Ramadan et ' + dC + ' classique' + s(dC) + '. Ajoutez l’achat de fûts ou choisissez moins de clients.'); return null; }
+  if(!confirm((dR ? 'Il ne reste que ' + dR + ' fût' + s(dR) + ' Ramadan pour ' + besoin + ' à donner.' : 'Plus de fût Ramadan en stock.')
+    + '\n\nPrendre ' + manque + ' fût' + s(manque) + ' classique' + s(manque) + ' ? (' + dC + ' restant' + s(dC) + ')\nL’offre ne change pas : le fût reste offert au client.')) return null;
+  return rm.concat(cl);
+}
 function _depPlacerListeFuts(ids, toId){
   if(!_depPeutCase('futs')){ toast('⛔ Réservé.'); return; }
   if(!window.db || !window.firebaseReady){ toast('⚠️ Connexion indisponible, réessayez.'); return; }
@@ -26257,9 +26271,8 @@ function _depPlacerListeFuts(ids, toId){
   if(insc.length){
     var parId = {}; _depInscritsSansFiche().forEach(function(x){ parId['R:' + x.id] = x; });
     var liste = insc.map(function(id){ return parId[id]; }).filter(Boolean);
-    var lots = _depLotsFuts().filter(function(l){ return _depLotRamadan(l) && l.restants > 0; });
-    var besoin = liste.reduce(function(t, x){ return t + (Math.max(1, parseInt(x.nb, 10) || 1)); }, 0), dispo = lots.reduce(function(t, l){ return t + l.restants; }, 0);
-    if(besoin > dispo){ toast('⛔ Il reste ' + dispo + ' fût' + (dispo > 1 ? 's' : '') + ' Ramadan en stock pour ' + besoin + ' à donner.'); return; }
+    var lots = _depLotsPourOffre(liste.reduce(function(t, x){ return t + (Math.max(1, parseInt(x.nb, 10) || 1)); }, 0));
+    if(!lots) return;
     if(_livOuverte) window.depSortirLivraison();
     var pris = {}, maj = {}, dIso = (function(){ var d = _depParseDateSure(L.date); return (d instanceof Date && !isNaN(d.getTime())) ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : new Date().toISOString().slice(0, 10); })();
     Object.keys(window.clientsParCollecte || {}).forEach(function(k){ Object.keys(window.clientsParCollecte[k] || {}).forEach(function(i){ pris[i] = 1; }); });
@@ -26473,10 +26486,9 @@ function _depPlacerFutsJour(label, clients, opts){
   if(!window.db || !window.firebaseReady){ toast('⚠️ Connexion indisponible, réessayez.'); return null; }
   clients = (clients || []).filter(Boolean);
   if(!clients.length){ toast('⚠️ Touche d’abord les clients à livrer.'); return null; }
-  var lots = _depLotsFuts().filter(function(l){ return _depLotRamadan(l) && l.restants > 0; });
-  var besoin = 0, dispo = lots.reduce(function(t, l){ return t + l.restants; }, 0);
+  var besoin = 0;
   clients.forEach(function(c){ c.nb = Math.max(1, parseInt(c.nb, 10) || 1); if(!c.fiche) besoin += c.nb; });
-  if(besoin > dispo){ toast('⛔ Il reste ' + dispo + ' fût' + (dispo > 1 ? 's' : '') + ' Ramadan en stock pour ' + besoin + ' à donner : ajoutez l’achat des fûts Ramadan (type « Fût 270 L Ramadan ») ou sélectionnez moins de clients.'); return null; }
+  var lots = _depLotsPourOffre(besoin); if(!lots) return null;
   if(_livOuverte) window.depSortirLivraison();
   var L = _depLivraisonDuJour(label);
   var id = L ? L.id : 'liv_' + Date.now(), nouvelle = !L;
@@ -27872,8 +27884,7 @@ window.depFutRamadanOffert = function(){
   if(!c || ctx.depot || ctx.france || String(colId || '').indexOf('liv_') === 0){ toast('⚠️ Seulement pour un client de collecte.'); return; }
   if(_depFicheARamadanOffert(c)){ toast('ℹ️ Ce client a déjà son fût Ramadan.'); return; }
   if(!window.db || !window.firebaseReady){ toast('⚠️ Connexion indisponible, réessayez.'); return; }
-  var lot = _depLotsFuts().filter(function(l){ return _depLotRamadan(l) && l.restants > 0; })[0];
-  if(!lot){ toast('⛔ Plus de fût Ramadan en stock.'); return; }
+  var lot = (_depLotsPourOffre(1) || [])[0]; if(!lot) return;
   if(!confirm('🌙 Donner un fût Ramadan offert à ' + (c.name || 'ce client') + ' ?\n\nIl s’ajoute à sa fiche (0 €) et le client entre dans la liste Ramadan (« Fût remis »).')) return;
   var u = window.currentUser || {};
   var lignes = _depAvecTransportRamadan(_depLignesColis(c).concat([{ nom: DEP_NOM_FUT_RAMADAN, qte: 1, pu: 0, total: 0 }]));

@@ -8620,3 +8620,10 @@ Cobey : « je vois cette notification en me connectant mais j'ai même pas fait 
 - Un désistement marque aussi la fiche comme supprimée ; « Rétablir » dans la Corbeille enlève cette marque.
 - Activité et historique : « Correction automatique » au lieu du nom de la personne connectée.
 - Testé (base simulée) : vieille copie, fiches vides, vraie fiche, désistement puis rétablissement ; désistement et envoi Ramadan ; balayage PAGEERRORS [].
+
+## 31/12/2026 — v3.99.569 (DEP v2.22.222) : plus de fût Ramadan → on peut prendre un fût classique
+Cobey : « il y a une 51e personne à qui on a livré un fût […] on a pris ce fût dans les fûts classiques […] est-ce que c'est possible de transformer ce fût classique en offre Ramadan ? Parce que là, on est bloqué », puis « Oui ».
+- Placer un client Ramadan (Fûts › Clients, carte, camion) ou « Fût Ramadan offert » sur une fiche de collecte : s'il manque des fûts Ramadan, l'appli demande « Prendre N fût(s) classique(s) ? (X restants) ». Oui = l'offre ne change pas (fût 0 €, envoi 130 €) et c'est le stock classique qui baisse. Non = rien n'est fait.
+- Pas assez de fûts au total : message avec les deux stocks. S'il reste des fûts Ramadan, ils partent d'abord, sans question.
+- Inchangé : l'écran « vente de fût » ne mélange toujours pas Ramadan et 35 €.
+- Testé sur une copie des données (refus, accord, stock insuffisant, collecte, nouveau lot Ramadan) ; balayage PAGEERRORS [].
