@@ -72,7 +72,7 @@ if(/[?&]facture=/.test(location.search)){
 (function(){ try{ var t=localStorage.getItem('dct_look_test'), c=localStorage.getItem('dct_look_cache'), v=(t==='v1'||t==='v2')?t:c;
   var h=document.documentElement; if(v==='v2') h.classList.add('look-v2'); h.setAttribute('data-mode', localStorage.getItem('dct_look_mode')||'auto'); }catch(e){} })();
 </script>
-<link rel="stylesheet" href="look-v2.css?v=v3.99.571">
+<link rel="stylesheet" href="look-v2.css?v=v3.99.572">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -347,6 +347,7 @@ html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--t
 
 /* RENAME */
 .rename-zone{display:none;padding:10px 14px;border-top:1px solid #ececec;background:#F9F9F7;}
+.qp-btn{font-size:12px;cursor:pointer;padding:4px 10px;background:#fff;border-radius:8px;color:#1a237e;font-weight:800;border:1px solid #1a237e;white-space:nowrap;}
 .rename-zone.show{display:flex;gap:8px;align-items:center;}
 .rename-input{flex:1;padding:8px 11px;border:2px solid var(--green);border-radius:8px;font-size:13px;font-family:var(--font);color:var(--text);}
 
@@ -2385,7 +2386,7 @@ function _fusionnerListeCollectes(distant, local, supprimees){
 
 // ===== FIN FIREBASE =====
 
-var APP_VERSION = 'v3.99.571';
+var APP_VERSION = 'v3.99.572';
 var APP_UPDATE = '19/08/2026 à 13:40';
 var COLLABS = [
   {id:'IS',name:'Issyaka',   bg:'#FFE8CC',color:'#A04800'},
@@ -10555,14 +10556,10 @@ function renderDispatchTab(){
     card.innerHTML='<div class="truck-head">'
       +'<div style="display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;flex-wrap:wrap;">'
       +'<span class="truck-name">\ud83d\ude9b '+tk.name+'</span>'
-      +'<span onclick="event.stopPropagation();toggleRename(\''+k+'\')" style="font-size:11px;cursor:pointer;padding:2px 8px;background:#e0e0e0;border-radius:6px;color:#333;font-weight:700;border:1px solid #bbb;">✏️</span>'
+      +(isLocked()?'':'<span class="qp-btn" onclick="event.stopPropagation();quiPart(\''+k+'\')">👤 Qui part ?</span>')
       +'<span onclick="event.stopPropagation();demanderSupprimerCamion(\''+k+'\')" style="font-size:11px;cursor:pointer;padding:2px 8px;background:#fde0e0;border-radius:6px;color:#c0392b;font-weight:700;border:1px solid #c0392b;">🗑️</span>'
       +'</div>'
       +'<span class="truck-count" style="flex-shrink:0;background:'+tc.bg+';color:'+tc.color+';border-color:'+tc.color+';">'+tk.clients.length+' client'+(tk.clients.length!==1?'s':'')+'</span>'
-      +'</div>'
-      +'<div class="rename-zone" id="rz-'+k+'" onclick="event.stopPropagation()">'
-      +'<input class="rename-input" id="ri-'+k+'" value="'+tk.name+'">'
-      +'<button onclick="confirmRename(\''+k+'\')" style="padding:8px 14px;background:#009A44;color:#fff;border:2px solid #006b2d;border-radius:8px;font-size:13px;cursor:pointer;font-weight:700;">OK</button>'
       +'</div>'
       +'<div class="truck-finance" onclick="event.stopPropagation()">'
       +'<div class="truck-fin-row"><span class="truck-fin-label">💰 Prévu</span><span class="truck-fin-val" style="color:'+tc.color+';">'+total+' €</span></div>'
@@ -12347,27 +12344,6 @@ function fermerCarteDispatch(){
 // ===== FIN CARTE DISPATCH =====
 
 // CAMION RENAME + ADD + SUPPRIMER
-function toggleRename(k){
-  var rz=document.getElementById('rz-'+k);if(!rz)return;
-  var open=rz.classList.contains('show');
-  document.querySelectorAll('.rename-zone').forEach(function(z){z.classList.remove('show');});
-  if(!open){
-    rz.classList.add('show');
-    var ri=document.getElementById('ri-'+k);
-    if(ri){
-      ri.focus();
-      ri.onkeydown=function(e){if(e.key==='Enter')confirmRename(k);};
-    }
-  }
-}
-function confirmRename(k){
-  var v=document.getElementById('ri-'+k);if(!v||!v.value.trim())return;
-  var trks=getTrucks();
-  var ancienNomCamion = trks[k] ? trks[k].name : '';
-  if(trks[k])trks[k].name=v.value.trim();
-  addActivity('✏️',currentUser.bg,'<strong style="color:'+currentUser.color+'">'+currentUser.name+'</strong> a renommé le camion <strong>'+ancienNomCamion+'</strong> en <strong>'+v.value.trim()+'</strong>'+_sufColl(),"À l'instant");
-  sauvegarder();renderDispatchTab();
-}
 function addTruck(){
   // Ouvrir modal de création avec nom personnalisé
   var modal = document.getElementById('modal-add-truck');
@@ -16680,6 +16656,7 @@ setTimeout(function(){
      departs.js bump AUSSI APP_VERSION, même si dct-app.html lui-même ne
      change pas d'une ligne — sinon ce fichier ne se retélécharge pas. -->
 <script>document.write('<script src="departs.js?v=' + encodeURIComponent(APP_VERSION) + '"><\/script>');</script>
+<script>document.write('<script src="qui-part.js?v=' + encodeURIComponent(APP_VERSION) + '"><\/script>');</script>
 <script>document.write('<script src="camions-auto.js?v=' + encodeURIComponent(APP_VERSION) + '"><\/script>');</script>
 <script>document.write('<script src="look.js?v=' + encodeURIComponent(APP_VERSION) + '"><\/script>');</script>
 <script>document.write('<script src="photos.js?v=' + encodeURIComponent(APP_VERSION) + '"><\/script>');</script>

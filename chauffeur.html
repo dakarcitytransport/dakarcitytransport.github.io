@@ -186,7 +186,7 @@ input{width:100%;padding:14px;border:1.5px solid var(--border);border-radius:10p
 // Repère visible en bas de l'écran de tournée (#tr-version) pour vérifier
 // rapidement qu'une mise à jour est bien en ligne, sans deviner via le
 // comportement — même principe que "Module départs vX.X.X" dans departs.js.
-var CHAUFFEUR_VERSION = 'v1.10.3';
+var CHAUFFEUR_VERSION = 'v1.10.4';
 
 function $(id){ return document.getElementById(id); }
 function esc(s){
@@ -546,6 +546,14 @@ function ouvrirTournee(){
     ctx = { collecteId: v.collecteId, camion: v.camion, nom: v.nom || '', code: code, france: !!v.france };
     chargerCatalogue();   // v1.2.0 : les articles proposés au chauffeur
     chargerTruck();
+    // 01/01/2027 — « Qui part ? » dans l'appli : si le camion est donné à quelqu'un d'autre, ce code s'arrête ; si les camions sont échangés, la page suit.
+    db.ref('dct_codes_externe/' + code).on('value', function(s){
+      var n = s.val();
+      if(n && n.collecteId === ctx.collecteId && n.camion === ctx.camion) return;
+      if(n && n.collecteId && n.camion){ location.replace(location.pathname + '?code=' + encodeURIComponent(code)); return; }
+      db.ref(_cheminTruck()).off(); $('ecran-tournee').hidden = true; $('ecran-code').hidden = false;
+      afficherErreurCode('Ce code ne marche plus : la tournée a été donnée à quelqu\'un d\'autre.');
+    });
   }).catch(function(e){
     console.error('chauffeur: lecture code', e);
     afficherErreurCode('Connexion impossible. Réessaie.');

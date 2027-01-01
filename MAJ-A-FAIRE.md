@@ -8639,3 +8639,12 @@ Cobey : « Non, mets plutôt 50. Calcule plutôt en nombre de fûts. Donc 51 fû
 - La limite revient à 50. Le compteur (accueil et case Ramadan) = fûts des inscrits + fûts de l'offre sortis pour quelqu'un qui n'est plus sur la liste (« dont N hors liste : … »). Un client qui a 2 fûts compte pour 2.
 - Si la fiche hors liste est supprimée, le compteur redescend tout seul à 50 / 50. La liste d'attente ne change pas.
 - Testé sur une copie des données : 51 / 50, puis 50 / 50 sans la fiche hors liste ; balayage PAGEERRORS [].
+
+## 01/01/2027 — v3.99.572 : Dispatch, bouton « 👤 Qui part ? » sur chaque camion (chauffeur v1.10.4)
+Cobey : « des fois, un camion ne correspond pas à la bonne personne. Donc, on ne peut pas modifier […] il veut attribuer un camion à un chauffeur externe avec un code. Il peut pas », puis « ok vas-y ajoute le bouton ».
+- Nouveau fichier `qui-part.js`. Le bouton remplace le crayon ✏️ (collectes Sénégal). Équipe, chauffeur externe (code + lien créés), ou échange de deux camions. Clients, ordre et heures restent au camion.
+- Aussi dans la proposition Auto, avant « Utiliser cette proposition » : rien n'est écrit et aucun code n'est créé avant.
+- Le code d'un externe le suit lors d'un échange ; il est effacé si le camion est donné à quelqu'un d'autre, et `chauffeur.html` se ferme alors tout de suite. Un code déjà pris n'est jamais repris.
+- Les fûts d'un camion restent sur sa tournée (le nom suit) ; avertissement si on met un externe sur un camion qui a des fûts, car son lien ne les montre pas.
+- « Annuler » sur la carte remet les clients, pas les personnes.
+- Testé (fausse base) : équipe, externe, échange, même personne, externe → équipe, Auto sans camion puis avec camions créés avant, annulation, page du chauffeur avec code retiré ; balayage PAGEERRORS []. Pas testé : vrai iPhone, avertissement fûts.

@@ -746,7 +746,8 @@ html.look-v2 .lk-cam .truck-head{grid-column:1 / -1;padding:13px 14px !important
 html.look-v2 .lk-cam .truck-name{font-size:17px;font-weight:800;letter-spacing:-.01em;color:var(--text) !important}
 html.look-v2 .lk-cam .truck-head [onclick*="toggleRename"],html.look-v2 .lk-cam .truck-head [onclick*="demanderSupprimerCamion"]{width:34px;height:34px;padding:0 !important;border-radius:11px !important;background:#fff !important;border:0 !important;box-shadow:0 2px 6px rgba(0,0,0,.08);display:inline-flex;align-items:center;justify-content:center;font-size:14px !important}
 html.look-v2 .lk-cam .truck-count{border:0 !important;border-radius:99px !important;background:#fff !important;font-weight:800;padding:5px 11px;box-shadow:0 2px 6px rgba(0,0,0,.08)}
-html.look-v2 .lk-cam .rename-zone{grid-column:1 / -1}
+html.look-v2 .lk-cam .truck-head [onclick*="demanderSupprimerCamion"]{flex:none}
+html.look-v2 .qp-btn{flex:none;border:0 !important;border-radius:11px !important;padding:8px 11px !important;font:800 12.5px var(--font);color:#26338f !important;background:#fff !important;box-shadow:0 2px 6px rgba(0,0,0,.1)}
 html.look-v2 .lk-cam .truck-finance{margin:12px 4px 0 14px !important;padding:9px 12px !important;border-radius:14px;background:rgba(120,135,128,.1) !important;border:0 !important}
 html.look-v2 .lk-cam .truck-ramasse{margin:12px 14px 0 4px !important;padding:9px 12px !important;border-radius:14px;background:rgba(120,135,128,.1) !important;border:0 !important}
 html.look-v2 .lk-cam .truck-pills-wrap{display:none !important}

@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.222';
+var DEP_VERSION = 'v2.22.223';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -26576,6 +26576,11 @@ function _depTourneeFuts(k){
   var v = T.validated || []; if(!Array.isArray(v)) v = Object.values(v);
   return { col: col, liv: L.id, livK: 'L' + k, T: T, cl: cl, ids: ids, valides: v };
 }
+// 01/01/2027 — « Qui part ? » (qui-part.js) : les fûts d'un camion restent sur sa tournée, seul le nom affiché suit.
+window._depFutsDuCamion = function(k){ var F = _depTourneeFuts(k); return F ? F.ids.length : 0; };
+window._depFutsRenommerCamions = function(liste, maj){
+  liste.forEach(function(c){ var F = _depTourneeFuts(c.k); if(!F) return; F.T.name = c.nom; maj['dct/dispatch/' + F.liv + '/trucks/' + F.livK + '/name'] = c.nom; });
+};
 function _depTourneeHeureMin(h){ var m = /^(\d{1,2})\D(\d{2})$/.exec(String(h || '')); return m ? (+m[1]) * 60 + (+m[2]) : -1; }
 function _depTourneeHeureTxt(min){ min = Math.max(0, Math.min(23 * 60 + 59, min)); return String(Math.floor(min / 60)).padStart(2, '0') + 'h' + String(min % 60).padStart(2, '0'); }
 // Ordre de passage mêlé : les heures d'abord (collecte et fûts ensemble), puis ceux sans heure (collecte, puis fûts).

@@ -124,7 +124,7 @@
     var cls = getClients(), asgn = getAssigned(), trks = getTrucks(), o = { pts: {}, libres: [], perdus: [], camions: [] };
     Object.keys(cls).forEach(function(id){ var m = _mapMarkers[id]; if(m){ var p = m.getLatLng(); o.pts[id] = [p.lat, p.lng]; }
       if(asgn[id] && trks[asgn[id]]) return; if(m) o.libres.push(id); else o.perdus.push(id); });
-    Object.keys(trks).forEach(function(k){ var t = trks[k]; o.camions.push({ k: k, nom: t.name || k, coul: getTc(k).color, tous: (t.clients || []).slice(), fixes: (t.clients || []).filter(function(i){ return o.pts[i]; }), h: Object.assign({}, t.hours || {}) }); });
+    Object.keys(trks).forEach(function(k){ var t = trks[k]; o.camions.push({ k: k, nom: t.name || k, externe: !!t.externe, code: t.codeExterne || '', ville: t.villeDepart || '', commence: [t.validated, t.refused, t.chauffeurStatuts].some(function(x){ return !!x && Object.keys(x).length > 0; }), coul: getTc(k).color, tous: (t.clients || []).slice(), fixes: (t.clients || []).filter(function(i){ return o.pts[i]; }), h: Object.assign({}, t.hours || {}) }); });
     o.libres.sort(); o.sig = currentCollecteId + '#' + o.libres.join() + '#' + o.camions.map(function(c){ return c.k + ':' + c.nom + ':' + c.tous.join() + JSON.stringify(c.h); }).join('/');
     return o;
   }
@@ -153,6 +153,7 @@
     cs.sort(function(a, b){ return a.k < b.k ? -1 : 1; });
     var R = calculer(E.pts, E.libres, cs);
     cs.forEach(function(c, i){ c.r = R[i] || []; });
+    S.X = E.camions.filter(function(c){ return !cs.some(function(x){ return x.k === c.k; }); }).map(function(c){ return Object.assign({}, c); });   // camions vides laissés de côté
     S.K = K; S.C = cs; S.vue = null; S.seul = null; garde = S; compter(); dessiner(true);
   }
   function compter(){
@@ -204,12 +205,18 @@
     S.C.forEach(function(c, i){
       var hs = c.r.map(function(x){ return heure(c, x); }).filter(Boolean);
       h += '<div onclick="cdAutoSeul(' + i + ')" style="display:flex;align-items:center;gap:9px;padding:5px 6px;border-radius:9px;cursor:pointer;font-size:14px;' + (S.seul === i ? 'background:#eef1f7;' : '') + '"><span style="width:16px;height:16px;border-radius:50%;flex:none;background:' + e(c.coul) + ';"></span><div style="flex:1;min-width:0;line-height:1.3;"><b>' + e(c.nom) + '</b><div style="color:#667;font-size:13px;">'
-        + (c.r.length ? c.r.length + ' client' + (c.r.length > 1 ? 's' : '') + (hs.length ? ' · ' + hs[0] + ' → ' + hs[hs.length - 1] : '') + ' · ~' + c.km + ' km' : 'vide') + '</div></div></div>';
+        + (c.r.length ? c.r.length + ' client' + (c.r.length > 1 ? 's' : '') + (hs.length ? ' · ' + hs[0] + ' → ' + hs[hs.length - 1] : '') + ' · ~' + c.km + ' km' : 'vide') + '</div></div><button type="button" class="qp-btn" onclick="event.stopPropagation();cdAutoQui(' + i + ')">👤 Qui part ?</button></div>';
     });
     if(S.C.some(function(c){ return c.r.some(function(i){ return S.pose[i] && !c.neuves[i]; }); })) h += '<div style="background:#fde8e8;color:#a11b1b;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:700;margin-top:4px;">⚠️ Trop de clients pour finir avant 22h30 : ajoute un camion avec « + ».</div>';
     z.innerHTML = h + perdus + '<div class="cd-r">' + retour + '<button type="button" class="cd-b v" onclick="cdAutoUtiliser()">Utiliser cette proposition</button></div>';
   }
   window.cdAutoNombre = function(n){ if(S && S.C && S.K + n >= S.mini && S.K + n <= MAXI) lancer(S.K + n); };
+  // Qui part dans ce camion (qui-part.js) : dans le brouillon seulement, écrit avec « Utiliser cette proposition ».
+  window.cdAutoQui = function(i){
+    if(!S || !S.C) return; var s = S, l = s.C.concat(s.X || []);
+    l.forEach(function(c){ var hs = (c.r || []).map(function(x){ return heure(c, x); }).filter(Boolean); c.n = (c.r || []).length; c.hTxt = hs.length ? hs[0] + ' → ' + hs[hs.length - 1] : ''; });
+    quiPartOuvrir(l, i, function(){ if(S === s) dessiner(); }, true);
+  };
   window.cdAutoSeul = function(i){ if(!S || !S.C) return; S.seul = S.seul === i ? null : i; dessiner(); };
   window.cdAutoVue = function(){ if(!S) return; S.vue = null; dessiner(); };
   window.cdAutoBouger = function(x){
@@ -225,11 +232,19 @@
     mode(false);
     _filtrerCarte(null); _rafraichirCarte(); _cdMajCamions(); _updateSelectionUI();
   };
+  var envoi = false;
   window.cdAutoUtiliser = function(){
-    if(!S || !S.C) return;
+    if(!S || !S.C || envoi) return;
     if(!possible()){ showToastNew('⚠️ Cette collecte est terminée.'); return; }
     // Entre-temps, un collègue a pu placer un client ou changer un camion : on refait la proposition plutôt que d'écraser son travail.
     if(etat().sig !== S.E.sig){ var K = S.K; garde = null; S = { vue: null }; attendre(K); showToastNew('🔄 Quelqu’un a modifié les camions : voici une nouvelle proposition.'); return; }
+    var qui = S.C.concat(S.X || []).filter(function(c){ return c.change && (!c.neuf || c.r.length); }), s = S;
+    if(!qui.length){ appliquer([], []); return; }
+    envoi = true;
+    quiPartCodes(qui).then(function(){ envoi = false; if(S !== s) return; if(etat().sig !== s.E.sig){ window.cdAutoUtiliser(); return; }
+      appliquer(qui, qui.filter(function(c){ return c.externe && c.change; })); }).catch(function(x){ envoi = false; console.error('auto : qui part', x); showToastNew('❌ Pas enregistré : ' + ((x && x.message) || 'connexion')); });
+  };
+  function appliquer(qui, externes){
     var C = S.C, ids = S.E.libres.slice(), pose = S.pose;
     getTrucks(); getAssigned();
     var D = dispatchParCollecte[currentCollecteId]; if(!D.trucks) D.trucks = {}; if(!D.assigned) D.assigned = {};
@@ -244,9 +259,10 @@
       neufs.forEach(function(i){ D.assigned[i] = c.k; t.hours[i] = c.neuves[i] || ''; });
     });
     truckCount = Object.keys(D.trucks).length;
-    sauvegarder();
+    if(qui.length) quiPartPoser(qui, true).catch(function(x){ console.error('auto : qui part', x); showToastNew('❌ Pas enregistré : ' + ((x && x.message) || 'connexion')); }); else sauvegarder();
     addActivity('✨', currentUser.bg, '<strong style="color:' + currentUser.color + '">' + currentUser.name + '</strong> a utilisé la proposition automatique : <strong>' + ids.length + ' client' + (ids.length > 1 ? 's' : '') + '</strong> dans ' + C.filter(function(c){ return c.r.length; }).length + ' camion(s)' + _sufColl(), "À l'instant");
     garde = null; window.cdAutoFermer();
     showToastNew('✅ Camions remplis. Tu peux ajuster, ou « Annuler » pour revenir en arrière.');
-  };
+    quiPartMontrerCodes(externes.map(function(c){ return { nom: c.nom, code: c.code }; }));
+  }
 })();
