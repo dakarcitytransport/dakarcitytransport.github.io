@@ -389,7 +389,7 @@
    1. CONSTANTES ET ÉTAT
    ───────────────────────────────────────────── */
 
-var DEP_VERSION = 'v2.22.223';
+var DEP_VERSION = 'v2.22.224';
 
 // v1.21.5 : voir points 41-42 du changelog ci-dessus. Doit s'exécuter le
 // plus tôt possible (avant même demarrer()/greffer(), qui n'arrivent
@@ -593,29 +593,19 @@ function depEtapesTransportPour(pays){ return DEP_ETAPES_TRANSPORT[pays] || DEP_
 var DEP_ADRESSE_DEPOT = 'Parcelle Assainie, Unité 8, Dakar';
 var DEP_CONTACT_DEPOT = { nom: 'Mamadou Niass', tel: '+221 78 432 36 17' };
 
-// v3.99.45 — Cobey : « le RIB à ajouter sur les factures, juste en
-// dessous des montants totaux, et aussi sur les messages de relance
-// WhatsApp pour les clients qui ont des retards de paiement. » Décision
-// prise avec lui : IBAN + BIC + titulaire seulement (pas tout le RIB
-// détaillé — code banque/agence/compte/clé est redondant avec l'IBAN,
-// qui le contient déjà, et ça alourdit inutilement un message WhatsApp
-// lu sur mobile) ; rien sur le devis, qui n'est qu'indicatif, jamais une
-// demande de paiement. Une seule constante, réutilisée partout — dupliquée
-// à l'identique dans facture.html, comme DEP_ADRESSE_DEPOT ci-dessus.
-var DEP_RIB = { titulaire: 'ISSYAKA DIALLO', iban: 'FR05 3000 2014 4100 0002 2158 A52', bic: 'CRLYFRPP' };
+// 01/01/2027 — plus de RIB (Issyaka) : espèces de préférence, sinon virement Wero uniquement. Même numéro dans facture.html.
+var DEP_WERO = '06 69 18 30 01';
 // Bloc HTML, affiché juste sous les montants totaux sur une facture.
-function _depBlocRibFacture(){
+function _depBlocReglement(){
   return '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #ddd;font-size:10.5px;color:#555;">'
-    + '<div style="font-weight:700;color:#333;margin-bottom:3px;">Coordonn&eacute;es bancaires (virement)</div>'
-    + '<div>IBAN&nbsp;: ' + DEP_RIB.iban + '</div>'
-    + '<div>BIC&nbsp;: ' + DEP_RIB.bic + '</div>'
-    + '<div>Titulaire&nbsp;: ' + esc(DEP_RIB.titulaire) + '</div>'
+    + '<div style="font-weight:700;color:#333;margin-bottom:3px;">Comment r&eacute;gler</div>'
+    + '<div>&#128182; De pr&eacute;f&eacute;rence en esp&egrave;ces</div>'
+    + '<div>&#128241; Sinon, par virement Wero uniquement&nbsp;: <b style="white-space:nowrap;">' + DEP_WERO + '</b></div>'
     + '</div>';
 }
 // Même bloc, en texte brut, pour un message WhatsApp.
-function _depTexteRib(){
-  return '💳 Vous pouvez régler par virement :\nIBAN : ' + DEP_RIB.iban
-    + '\nBIC : ' + DEP_RIB.bic + '\nTitulaire : ' + DEP_RIB.titulaire;
+function _depTexteReglement(){
+  return '💶 Merci de régler de préférence en espèces.\nSinon, par virement, uniquement avec Wero au ' + DEP_WERO + '.';
 }
 
 // Statut de paiement d'une facture — jamais choisi à la main, toujours
@@ -11049,7 +11039,7 @@ function depRenderFacturePublique(c, ctx, cbApresQR){
     // par ce même mécanisme. Corrigé en mettant le RIB DANS .fac-totaux
     // (dernier élément du bloc, pas un frère) : il reste groupé avec les
     // totaux quelle que soit la largeur d'écran.
-    +       _depBlocRibFacture()
+    +       _depBlocReglement()
     +       '</div>'
     +     '</div>'
 
@@ -11364,7 +11354,7 @@ function _depTexteRelancePaiement(c, d, p, estLiv){
   return 'Bonjour ' + prenom + ' \u{1F44B}\n\n'
     + intro + '\n\n'
     + demande + '\n\n'
-    + _depTexteRib() + '\n\n'
+    + _depTexteReglement() + '\n\n'
     + 'Merci de votre confiance !\nL’équipe Dakar City Transport';
 }
 
@@ -29259,7 +29249,7 @@ function depRenderFactureManuelleDoc(f){
     // (depRenderFacturePublique, plus haut) : RIB mis DANS .fac-totaux,
     // pas en frère, sinon flex-wrap:wrap-reverse le fait remonter
     // au-dessus du total sur mobile.
-    +       _depBlocRibFacture()
+    +       _depBlocReglement()
     +       '</div>'
     +     '</div>'
 

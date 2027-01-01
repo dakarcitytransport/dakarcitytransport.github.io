@@ -8648,3 +8648,10 @@ Cobey : « des fois, un camion ne correspond pas à la bonne personne. Donc, on 
 - Les fûts d'un camion restent sur sa tournée (le nom suit) ; avertissement si on met un externe sur un camion qui a des fûts, car son lien ne les montre pas.
 - « Annuler » sur la carte remet les clients, pas les personnes.
 - Testé (fausse base) : équipe, externe, échange, même personne, externe → équipe, Auto sans camion puis avec camions créés avant, annulation, page du chauffeur avec code retiré ; balayage PAGEERRORS []. Pas testé : vrai iPhone, avertissement fûts.
+
+## 01/01/2027 — v3.99.573 : Wero à la place du RIB, et montant payé des livraisons chez Mamadou (v1.25.6)
+Cobey : « qu'il puisse voir combien a payé un client sur ses livraisons. Que pour ses livraisons. Sur ses colis, on ne change pas » ; « de préférence […] un paiement en espèces. Sinon, c'est un virement, mais uniquement Wero » ; « on va enlever le rib aussi » ; « Ok, c'est bon, on peut coder ».
+- Relances de paiement (colis et livraison, WhatsApp et Copier) : texte validé par Issyaka, sans IBAN. Factures (appli, PDF, page publique) : bloc « Comment régler ». Une constante `DEP_WERO`, la même dans departs.js et facture.html.
+- Les liens de factures déjà envoyés montrent aussi Wero ; les PDF déjà enregistrés ne changent pas. Un paiement Wero se note en « Virement ».
+- Mamadou : ligne verte « Livraison payée » (ou « Déjà payé sur la livraison » si partiel) sur la carte, et le montant dans la fiche. Le payé des colis reste caché.
+- Testé (fausse base) : 6 cas chez Mamadou, les deux relances, Copier, facture publique et PDF ; balayage PAGEERRORS [].

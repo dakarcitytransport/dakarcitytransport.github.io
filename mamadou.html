@@ -145,7 +145,7 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
 /* v1.22.0 — Cobey, 04/12/2026 : « avoir quelque chose qui ressemble aux nouvelles
    interfaces de DCT tout en gardant ses codes » ; « c'est super gros » (aperçu) → version
    compacte. Look DCT V2 pour la liste d'un container ; ses règles ne changent pas
-   (jamais le total ni le payé : seulement « Reste à payer » ou « Soldé »). */
+   (colis : jamais le total ni le payé, seulement « Reste à payer » ou « Soldé » ; livraison : le payé aussi, 01/01/2027). */
 #ecran-container-detail > .pad{background:linear-gradient(160deg,#e4f3ea 0%,#f4f1f8 45%,#fbefe2 100%);}
 #ecran-container-detail .filtres{display:grid;grid-template-columns:repeat(3,1fr);gap:0;background:rgba(255,255,255,.65);border-radius:14px;padding:3px;}
 #ecran-container-detail .filtre{border:0;border-radius:11px;background:transparent;text-align:center;font-size:12.5px;padding:7px 4px;color:#4a5650;}
@@ -196,6 +196,7 @@ input,select{width:100%;padding:13px;border:1.5px solid var(--border);border-rad
 .mc-ct{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:10px;font-weight:800;letter-spacing:.05em;color:#26332e;margin-bottom:3px;}
 .mc-ctt{font-size:11px;letter-spacing:0;font-weight:800;background:#26332e;color:#fff;border-radius:8px;padding:2px 8px;white-space:nowrap;}
 .mc-cd{font-size:16px;font-weight:800;color:#111;overflow-wrap:anywhere;}
+.mc-livp{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:2px 10px;background:#e4f5ea;color:#0b5a2b;border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700;}.mc-livp b{font-size:15px;white-space:nowrap;}.mc-livp i{font-style:normal;font-weight:600;white-space:nowrap;}
 .mc-bloc.solde{background:#f1f3f2;}.mc-bloc.solde b{color:#222;font-size:14.5px;}
 /* v1.24.1 — Cobey : « tous les verts qu'on voit là, c'est ça qui est gênant » → un seul vert par carte (le haut). */
 .mc .cli-liv.cli-liv-soldee.mc-remis{background:transparent !important;color:#5b6b62;font-weight:700;padding:0;font-size:12.5px;}
@@ -598,7 +599,7 @@ body.mn-cristal{background:linear-gradient(180deg,rgba(4,40,22,.55) 0%,rgba(4,30
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.25.5';
+var MAMADOU_VERSION = 'v1.25.6';
 // Version affichée sous le titre de l'accueil (Cobey, 03/12/2026 : « c'est quelle version là ? »).
 document.addEventListener('DOMContentLoaded', function(){ var e = document.getElementById('mn-version'); if(e) e.textContent = 'Version ' + MAMADOU_VERSION; });
 function $(id){ return document.getElementById(id); }
@@ -1908,6 +1909,8 @@ function cdAppliquerFiltres(){
       ? '<div class="mc-bloc mc-bloc3"><div class="mc-bt">RESTE À PAYER</div>' + colMt('COLIS', resteCol) + (avecLiv ? colMt('LIVRAISON', resteLiv) : '')
         + '<div class="mc-tot"><small>TOTAL À ENCAISSER</small><span><b>' + depFormatCFA(totEur) + '</b><i>' + totEur + ' €</i></span></div></div>'
       : '<div class="mc-bloc solde"><b>✅ Soldé</b></div>';
+    // 01/01/2027 — Cobey : « qu'il puisse voir combien a payé un client sur ses livraisons. Que pour ses livraisons. Sur ses colis, on ne change pas ».
+    if(avecLiv && pLiv.paye > 0) blocArgent += '<div class="mc-livp"><span>🚚 ' + (resteLiv > 0 ? 'Déjà payé sur la livraison' : 'Livraison payée') + '</span><span><b>' + depFormatCFA(pLiv.paye) + '</b> <i>' + pLiv.paye + ' €</i></span></div>';
     var bouton = !dejaArrivee
       ? '<button type="button" class="mc-btn voir" onclick="event.stopPropagation();' + ouvrir + '">👁️ Voir</button>'
       : (c.remisAuClient ? '' : '<button type="button" class="mc-btn rem" onclick="event.stopPropagation();' + ouvrir + '">📷 Remettre au client</button>');
@@ -2074,8 +2077,8 @@ function ouvrirFiche(ref, silencieux, provenance){
     var adresseLiv = [c.livraisonAdresse, (c.livraisonVille || c.livraisonVilleAutre)].filter(Boolean).join(' — ');
     $('f-liv-adresse').textContent = adresseLiv || '—';
     var hLiv = '';
-    if(payL.statut === 'paye') hLiv = '<div class="statut-badge statut-vert">✅ Livraison payée</div>';
-    else if(payL.statut === 'partiel') hLiv = '<div class="statut-badge statut-orange">⚠️ Reste '+mnMontantHtml(payL.reste, true)+' sur la livraison</div>';
+    if(payL.statut === 'paye') hLiv = '<div class="statut-badge statut-vert">✅ Livraison payée'+(payL.paye > 0 ? ' : '+mnMontantHtml(payL.paye, false) : '')+'</div>';
+    else if(payL.statut === 'partiel') hLiv = '<div class="statut-badge statut-orange">⚠️ Reste '+mnMontantHtml(payL.reste, true)+' sur la livraison<br>✅ Déjà payé : '+mnMontantHtml(payL.paye, false)+'</div>';
     else hLiv = '<div class="statut-badge statut-rouge">❌ Livraison non payée — '+mnMontantHtml(payL.total, true)+' dus</div>';
     $('f-liv-statut').innerHTML = hLiv;
     $('f-encaisser-liv').innerHTML = payL.reste > 0 ? _htmlEncaisser('liv', payL.reste) : '';
