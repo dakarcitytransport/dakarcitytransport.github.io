@@ -8660,3 +8660,6 @@ Cobey : « qu'il puisse voir combien a payé un client sur ses livraisons. Que p
 Cobey : « on le voit uniquement quand on clique avec livraison, faut le voir partout ».
 - Dans un container, « Livraison : toutes » : le groupe « Retrait sur place » (en premier) est replié d'office, les villes sont ouvertes. Un appui l'ouvre. S'il n'y a que du retrait, il reste ouvert ; la recherche ouvre tout.
 - Testé (fausse base) : toutes, avec, sans livraison, soldés, recherche, ouvrir / replier.
+
+## 02/01/2027 — Mamadou v1.25.8 : « ✅ Colis payés » à la place de « ✅ Soldé » sur les cartes
+Cobey : « que veut dire le soldé affiché », puis « ok vas-y ». Sans montant. Un colis sans prix garde « Soldé ». Le filtre « Soldés » ne change pas (tout est payé).

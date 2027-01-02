@@ -599,7 +599,7 @@ body.mn-cristal{background:linear-gradient(180deg,rgba(4,40,22,.55) 0%,rgba(4,30
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.25.7';
+var MAMADOU_VERSION = 'v1.25.8';
 // Version affichée sous le titre de l'accueil (Cobey, 03/12/2026 : « c'est quelle version là ? »).
 document.addEventListener('DOMContentLoaded', function(){ var e = document.getElementById('mn-version'); if(e) e.textContent = 'Version ' + MAMADOU_VERSION; });
 function $(id){ return document.getElementById(id); }
@@ -1908,7 +1908,7 @@ function cdAppliquerFiltres(){
     var blocArgent = totEur > 0
       ? '<div class="mc-bloc mc-bloc3"><div class="mc-bt">RESTE À PAYER</div>' + colMt('COLIS', resteCol) + (avecLiv ? colMt('LIVRAISON', resteLiv) : '')
         + '<div class="mc-tot"><small>TOTAL À ENCAISSER</small><span><b>' + depFormatCFA(totEur) + '</b><i>' + totEur + ' €</i></span></div></div>'
-      : '<div class="mc-bloc solde"><b>✅ Soldé</b></div>';
+      : '<div class="mc-bloc solde"><b>✅ ' + (pay.total > 0 ? 'Colis payés' : 'Soldé') + '</b></div>';   // 02/01/2027 : « Soldé » prêtait à confusion à côté de « Livraison payée »
     // 01/01/2027 — Cobey : « qu'il puisse voir combien a payé un client sur ses livraisons. Que pour ses livraisons. Sur ses colis, on ne change pas ».
     if(avecLiv && pLiv.paye > 0) blocArgent += '<div class="mc-livp"><span>🚚 ' + (resteLiv > 0 ? 'Déjà payé sur la livraison' : 'Livraison payée') + '</span><span><b>' + depFormatCFA(pLiv.paye) + '</b> <i>' + pLiv.paye + ' €</i></span></div>';
     var bouton = !dejaArrivee
