@@ -599,7 +599,7 @@ body.mn-cristal{background:linear-gradient(180deg,rgba(4,40,22,.55) 0%,rgba(4,30
    chiffrement). Lecture seule de toute la base utile aux livraisons,
    écriture limitée aux versements et à la validation d'une livraison.
 */
-var MAMADOU_VERSION = 'v1.25.6';
+var MAMADOU_VERSION = 'v1.25.7';
 // Version affichée sous le titre de l'accueil (Cobey, 03/12/2026 : « c'est quelle version là ? »).
 document.addEventListener('DOMContentLoaded', function(){ var e = document.getElementById('mn-version'); if(e) e.textContent = 'Version ' + MAMADOU_VERSION; });
 function $(id){ return document.getElementById(id); }
@@ -1944,7 +1944,7 @@ function cdAppliquerFiltres(){
   });
   var rechercheActive = !!recherche;
   _cdClesRegion.forEach(function(k, i){
-    var ouvert = (_cdOuv[k] !== undefined) ? _cdOuv[k] : (i === 0 || rechercheActive);
+    var ouvert = (_cdOuv[k] !== undefined) ? _cdOuv[k] : _cdOuvertDefaut(k, rechercheActive);
     var t = totReg[k] || { n: groupes[k].length, colis: 0 }, f = infoFiltre[k] || t;
     var titre = k === '__retrait' ? '🏠 Retrait sur place' : '📍 ' + esc(k);
     // v1.22.1 — Cobey : « tout est les uns en bas des autres, c'est pas agréable à l'œil » → une tuile par région ;
@@ -1956,10 +1956,13 @@ function cdAppliquerFiltres(){
   });
   $('cd-liste').innerHTML = h;
 }
+// 02/01/2027 — Cobey : « on le voit uniquement quand on clique avec livraison, faut le voir partout » (montant payé des livraisons).
+// Les villes sont ouvertes d'office ; « Retrait sur place » (souvent 40 à 65 clients, en premier) reste replié, sinon il cache les livraisons.
+function _cdOuvertDefaut(k, recherche){ return recherche || k !== '__retrait' || _cdClesRegion.length === 1; }
 function cdBasculerRegion(i){
   var k = _cdClesRegion[i]; if(k === undefined) return;
   var recherche = ($('cd-recherche').value || '').trim();
-  var actuel = (_cdOuv[k] !== undefined) ? _cdOuv[k] : (i === 0 || !!recherche);
+  var actuel = (_cdOuv[k] !== undefined) ? _cdOuv[k] : _cdOuvertDefaut(k, !!recherche);
   _cdOuv[k] = !actuel;
   cdAppliquerFiltres();
 }

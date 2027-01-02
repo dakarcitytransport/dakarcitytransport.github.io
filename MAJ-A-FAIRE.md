@@ -8655,3 +8655,8 @@ Cobey : « qu'il puisse voir combien a payé un client sur ses livraisons. Que p
 - Les liens de factures déjà envoyés montrent aussi Wero ; les PDF déjà enregistrés ne changent pas. Un paiement Wero se note en « Virement ».
 - Mamadou : ligne verte « Livraison payée » (ou « Déjà payé sur la livraison » si partiel) sur la carte, et le montant dans la fiche. Le payé des colis reste caché.
 - Testé (fausse base) : 6 cas chez Mamadou, les deux relances, Copier, facture publique et PDF ; balayage PAGEERRORS [].
+
+## 02/01/2027 — Mamadou v1.25.7 : les livraisons payées visibles sans filtre
+Cobey : « on le voit uniquement quand on clique avec livraison, faut le voir partout ».
+- Dans un container, « Livraison : toutes » : le groupe « Retrait sur place » (en premier) est replié d'office, les villes sont ouvertes. Un appui l'ouvre. S'il n'y a que du retrait, il reste ouvert ; la recherche ouvre tout.
+- Testé (fausse base) : toutes, avec, sans livraison, soldés, recherche, ouvrir / replier.
