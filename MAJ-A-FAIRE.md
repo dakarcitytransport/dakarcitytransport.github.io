@@ -8663,3 +8663,9 @@ Cobey : « on le voit uniquement quand on clique avec livraison, faut le voir pa
 
 ## 02/01/2027 — Mamadou v1.25.8 : « ✅ Colis payés » à la place de « ✅ Soldé » sur les cartes
 Cobey : « que veut dire le soldé affiché », puis « ok vas-y ». Sans montant. Un colis sans prix garde « Soldé ». Le filtre « Soldés » ne change pas (tout est payé).
+
+## 02/01/2027 — facture.html : le lien du client affichait « 0 € payé » alors que c'était payé (France & Europe)
+Cobey : « nous dans l'application, on voit que c'est payé. Mais sur le lien envoyé au client, il dit impayé », puis « Oui ».
+- Cause : pour un client France déjà parti, la page publique lisait la copie d'archive, figée au départ du container, à la place de la fiche à jour. 3 clients avaient un montant payé faux.
+- Maintenant la fiche à jour gagne toujours ; l'archive ne donne que le détail des colis. Ces factures suivent aussi les paiements en direct, comme les autres. Les liens déjà envoyés se corrigent seuls. `APP_VERSION` ne change pas.
+- Testé (fausse base) : avant (0 €) / après (240 €), paiement en direct, archive absente, client non archivé, lien inconnu.

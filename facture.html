@@ -1042,13 +1042,15 @@ var _connexionAnonyme = firebase.auth
     // consulte via son lien WhatsApp. On va donc le rechercher dans
     // l'archive avant de continuer, si besoin (invisible si le client
     // n'est pas archivé ou si son détail est déjà complet).
-    if(ctx.france && c._archive && !c.colisDetail){
-      return db.ref('france_archive/clients/' + ctx.clientId).once('value').then(function(archSnap){
-        var full = archSnap.val();
-        return suiteAffichageFacture(full || c);
-      });
-    }
-    return suiteAffichageFacture(c).then(function(){
+    // 02/01/2027 — Cobey : « nous dans l'application, on voit que c'est payé. Mais sur le lien […] il dit impayé ». L'archive est figée au départ du
+    // container : elle remplaçait toute la fiche. Comme dans l'appli (_frAssurerDetailClientArchive), la fiche à jour gagne toujours ; de l'archive on
+    // ne prend que le détail des colis.
+    var archive = null;
+    var complet = function(x){ return (archive && archive.colisDetail && !x.colisDetail) ? Object.assign({}, x, { colisDetail: archive.colisDetail }) : x; };
+    var pArchive = (ctx.france && c._archive && !c.colisDetail)
+      ? db.ref('france_archive/clients/' + ctx.clientId).once('value').then(function(sa){ archive = sa.val(); }).catch(function(e){ console.error('facture: archive', e); })
+      : Promise.resolve();
+    return pArchive.then(function(){ return suiteAffichageFacture(complet(c)); }).then(function(){
       // 24/11/2026 — Cobey : la facture ouverte juste avant l'enregistrement d'un paiement gardait l'ancien chiffre (« 0 € payé » alors que 100 € avaient été
       // versés). Elle suit maintenant la fiche en direct : un paiement, une correction de prix ou un colis ajouté s'affichent tout seuls, sans recharger.
       var derniere = JSON.stringify(c);
@@ -1057,6 +1059,7 @@ var _connexionAnonyme = firebase.auth
         var js = JSON.stringify(c2); if(js === derniere) return;
         derniere = js;
         try{
+          c2 = complet(c2);
           window._depPubFactureCtx = { ctx: ctx, c: c2 };
           depRenderFacturePublique(c2, ctx);
         }catch(e){ console.error('facture: mise à jour en direct', e); }
